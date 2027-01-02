@@ -1,0 +1,98 @@
+capturas: 82 · 12.7 MB
+roteiro: 25 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms96ba-financas-janela.spec.ts › Finanças · meta, fatura e parcelas · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('#financas')
+Expected pattern: not /R\$|\d+,\d\d|Feira do bairro|Luz do ateliê|Mesa de desenho|Viagem ao litoral/
+Received string: "FinançasJaneiro de 2027 Novo lançamento Conta a pagarValor a receberLançamentoTransferênciaCartãoCompra no cartãoSeções de FinançasVisão geralOrçamentoContasSaldo em contas••••••ocultoGasto de janeiro••••••ocultoEntradas••••••ocultoSaídas••••••ocultoNo mês••••••ocultoFatura do cartão••••••ocultoSaldo após a fatura••••••ocultoLançamentos recentesImportar extratoValores ocultosA pagar em janeiroValores ocultosOrçamentoValores ocultosGastos acumuladosPeríodoSemanaMêsValores ocultosMetasValores ocultosPrevisão de janeiroValores ocultosContas bancáriasValores ocultosAdicionar conta bancáriaRegistrar aporteRegistrar em Viagem ao litoral não move dinheiro nem altera o saldo.Valor do aporte em R$DiaCancelarRegistrarFaturasValores ocultosCancelarMostrar valores e continuar"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('#financas') with timeout 5000ms
+  - waiting for locator('#financas')
+    14 × locator resolved to <main id="financas" class="casca-conteudo">…</main>
+       - unexpected value "FinançasJaneiro de 2027 Novo lançamento Conta a pagarValor a receberLançamentoTransferênciaCartãoCompra no cartãoSeções de FinançasVisão geralOrçamentoContasSaldo em contas••••••ocultoGasto de janeiro••••••ocultoEntradas••••••ocultoSaídas••••••ocultoNo mês••••••ocultoFatura do cartão••••••ocultoSaldo após a fatura••••••ocultoLançamentos recentesImportar extratoValores ocultosA pagar em janeiroValores ocultosOrçamentoValores ocultosGastos acumuladosPeríodoSemanaMêsValores ocultosMetasValores ocultosPrevisão de janeiroValores ocultosContas bancáriasValores ocultosAdicionar conta bancáriaRegistrar aporteRegistrar em Viagem ao litoral não move dinheiro nem altera o saldo.Valor do aporte em R$DiaCancelarRegistrarFaturasValores ocultosCancelarMostrar valores e continuar"
+
+moldura/memoria-banco.png
+moldura/memoria-claro-aporte.png
+moldura/memoria-claro-baixa.png
+moldura/memoria-claro-contas.png
+moldura/memoria-claro-desfazer.png
+moldura/memoria-claro-estreita.png
+moldura/memoria-claro-fatura.png
+moldura/memoria-claro-importado.png
+moldura/memoria-claro-importar.png
+moldura/memoria-claro-inicio.png
+moldura/memoria-claro-janela-oculta.png
+moldura/memoria-claro-lancamento.png
+moldura/memoria-claro-limites.png
+moldura/memoria-claro-oculto.png
+moldura/memoria-claro-orcamento.png
+moldura/memoria-claro-parcelas.png
+moldura/memoria-claro-previa.png
+moldura/memoria-claro-repetido.png
+moldura/memoria-claro-transferencia.png
+moldura/memoria-falha.png
+moldura/memoria-grafite-aporte.png
+moldura/memoria-grafite-baixa.png
+moldura/memoria-grafite-contas.png
+moldura/memoria-grafite-desfazer.png
+moldura/memoria-grafite-estreita.png
+moldura/memoria-grafite-fatura.png
+moldura/memoria-grafite-importado.png
+moldura/memoria-grafite-importar.png
+moldura/memoria-grafite-inicio.png
+moldura/memoria-grafite-janela-oculta.png
+moldura/memoria-grafite-lancamento.png
+moldura/memoria-grafite-limites.png
+moldura/memoria-grafite-oculto.png
+moldura/memoria-grafite-orcamento.png
+moldura/memoria-grafite-parcelas.png
+moldura/memoria-grafite-previa.png
+moldura/memoria-grafite-repetido.png
+moldura/memoria-grafite-transferencia.png
+moldura/memoria-nova-conta.png
+moldura/memoria-ofx.png
+moldura/memoria-vazio.png
+moldura/safari-banco.png
+moldura/safari-claro-aporte.png
+moldura/safari-claro-baixa.png
+moldura/safari-claro-contas.png
+moldura/safari-claro-desfazer.png
+moldura/safari-claro-estreita.png
+moldura/safari-claro-fatura.png
+moldura/safari-claro-importado.png
+moldura/safari-claro-importar.png
+moldura/safari-claro-inicio.png
+moldura/safari-claro-janela-oculta.png
+moldura/safari-claro-lancamento.png
+moldura/safari-claro-limites.png
+moldura/safari-claro-oculto.png
+moldura/safari-claro-orcamento.png
+moldura/safari-claro-parcelas.png
+moldura/safari-claro-previa.png
+moldura/safari-claro-repetido.png
+moldura/safari-claro-transferencia.png
+moldura/safari-falha.png
+moldura/safari-grafite-aporte.png
+moldura/safari-grafite-baixa.png
+moldura/safari-grafite-contas.png
+moldura/safari-grafite-desfazer.png
+moldura/safari-grafite-estreita.png
+moldura/safari-grafite-fatura.png
+moldura/safari-grafite-importado.png
+moldura/safari-grafite-importar.png
+moldura/safari-grafite-inicio.png
+moldura/safari-grafite-janela-oculta.png
+moldura/safari-grafite-lancamento.png
+moldura/safari-grafite-limites.png
+moldura/safari-grafite-oculto.png
+moldura/safari-grafite-orcamento.png
+moldura/safari-grafite-parcelas.png
+moldura/safari-grafite-previa.png
+moldura/safari-grafite-repetido.png
+moldura/safari-grafite-transferencia.png
+moldura/safari-nova-conta.png
+moldura/safari-ofx.png
+moldura/safari-vazio.png
