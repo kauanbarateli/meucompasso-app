@@ -404,9 +404,10 @@ describe("Projetos no aparelho", () => {
       if (!id.startsWith("copia.projeto_da_tarefa~")) continue;
       expect(JSON.parse(texto)).toMatchObject({ version: 3, fields: { project: null } });
     }
-    expect(await enviar(abrir(), "restaurarProjeto", saem[0] ?? "", 2, restauracao)).toMatchObject(
-      { result: "rejected", code: "nao_encontrado" },
-    );
+    expect(await enviar(abrir(), "restaurarProjeto", saem[0] ?? "", 2, restauracao)).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
     expect(await nomes(abrir())).toEqual(["Fica"]);
   });
 });
