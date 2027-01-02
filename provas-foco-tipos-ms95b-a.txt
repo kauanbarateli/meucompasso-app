@@ -1,0 +1,50 @@
+provas/foco-tipos-ms95b-a (bd5d3cf867d9b41fa07000e0a839d1eb00fd6d1a): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/tests/importacoes-locais.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      27 27 │   it("limita os campos da procura e só aceita números de capa na resposta", async () => {
+      28 28 │     const book = { title: "Norte", author: null, cover_id: 731, year: null };
+      29    │ - ··const·postMessage·=·vi.fn().mockResolvedValueOnce(ok([book])).mockResolvedValueOnce(ok(true));
+         29 │ + ··const·postMessage·=·vi
+         30 │ + ····.fn()
+         31 │ + ····.mockResolvedValueOnce(ok([book]))
+         32 │ + ····.mockResolvedValueOnce(ok(true));
+      30 33 │     const catalog = capasDoMac({ postMessage });
+      31 34 │     const input = { title: "Norte", author: "Exemplo" };
+      32 35 │     const full = { ...input, notes: "Privada", owner_id: 1 };
+      33 36 │     expect(await catalog.procurar(full)).toEqual([book]);
+      34    │ - ··expect(postMessage).toHaveBeenCalledWith({·contract,·type:·"capasLocais",·action:·"procurar",·input·});
+         37 │ + ··expect(postMessage).toHaveBeenCalledWith({
+         38 │ + ····contract,
+         39 │ + ····type:·"capasLocais",
+         40 │ + ····action:·"procurar",
+         41 │ + ····input,
+         42 │ + ··});
+      35 43 │     await catalog.guardar(731);
+      36 44 │     expect(postMessage).toHaveBeenCalledWith({
+      ····· │
+      40 48 │       cover_id: 731,
+      41 49 │     });
+      42    │ - ··for·(const·wrong·of·[{·...book,·url:·"externa"·},·{·...book,·cover_id:·-1·}])·{
+         50 │ + ··for·(const·wrong·of·[
+         51 │ + ····{·...book,·url:·"externa"·},
+         52 │ + ····{·...book,·cover_id:·-1·},
+         53 │ + ··])·{
+      43 54 │       postMessage.mockResolvedValueOnce(ok([wrong]));
+      44 55 │       await expect(catalog.procurar(input)).rejects.toMatchObject({ codigo: "indisponivel" });
+  packages/cliente/mac.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      2132 2132 │       throw new FalhaDeDados("sem_resposta", "O Mac não confirmou a leitura do extrato.");
+      2133 2133 │     }
+      2134      │ - ··const·reply·=·await·canal.postMessage({·contract:·CONTRATO,·type:·"escolherExtrato"·}).catch(fail);
+           2134 │ + ··const·reply·=·await·canal
+           2135 │ + ····.postMessage({·contract:·CONTRATO,·type:·"escolherExtrato"·})
+           2136 │ + ····.catch(fail);
+      2135 2137 │     if (!objeto(reply) || reply.contract !== CONTRATO) return fail();
+      2136 2138 │     if (
+  Checked 2610 files in 1931ms. No fixes applied.
+  Found 2 errors.
