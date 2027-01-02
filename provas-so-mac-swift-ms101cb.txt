@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms101cb (cf15329356ad0b9ea6218070319c1173a0849b07): VERDE
+minutos: 6
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 315 s, 627 passaram, 0 falharam, 3 pulados
