@@ -1,0 +1,146 @@
+capturas: 120 · 17.3 MB
+roteiro: 36 passaram, 2 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms96bb-financas-janela.spec.ts › Finanças · Excluídas, restaurar e esvaziar a pedido · claro
+Error: expect(locator).toBeFocused() failed
+
+Locator: getByRole('alertdialog').getByRole('button', { name: 'Cancelar', exact: true })
+Expected: focused
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeFocused" getByRole('alertdialog').getByRole('button', { name: 'Cancelar', exact: true }) with timeout 5000ms
+  - waiting for getByRole('alertdialog').getByRole('button', { name: 'Cancelar', exact: true })
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96bb-financas-janela.spec.ts › Finanças · Excluídas, restaurar e esvaziar a pedido · grafite
+Error: expect(locator).toBeFocused() failed
+
+Locator: getByRole('alertdialog').getByRole('button', { name: 'Cancelar', exact: true })
+Expected: focused
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeFocused" getByRole('alertdialog').getByRole('button', { name: 'Cancelar', exact: true }) with timeout 5000ms
+  - waiting for getByRole('alertdialog').getByRole('button', { name: 'Cancelar', exact: true })
+
+moldura/memoria-banco.png
+moldura/memoria-claro-aporte.png
+moldura/memoria-claro-baixa.png
+moldura/memoria-claro-borda-aberto.png
+moldura/memoria-claro-borda.png
+moldura/memoria-claro-capsula.png
+moldura/memoria-claro-contas.png
+moldura/memoria-claro-desfazer.png
+moldura/memoria-claro-estreita.png
+moldura/memoria-claro-excluidas.png
+moldura/memoria-claro-fatura.png
+moldura/memoria-claro-importado.png
+moldura/memoria-claro-importar.png
+moldura/memoria-claro-indice.png
+moldura/memoria-claro-inicio.png
+moldura/memoria-claro-janela-oculta.png
+moldura/memoria-claro-lancamento.png
+moldura/memoria-claro-limites.png
+moldura/memoria-claro-oculto.png
+moldura/memoria-claro-orcamento.png
+moldura/memoria-claro-parcelas.png
+moldura/memoria-claro-previa.png
+moldura/memoria-claro-repetido.png
+moldura/memoria-claro-tarefas.png
+moldura/memoria-claro-transferencia.png
+moldura/memoria-claro-veleiro-aberto.png
+moldura/memoria-claro-veleiro.png
+moldura/memoria-falha.png
+moldura/memoria-grafite-aporte.png
+moldura/memoria-grafite-baixa.png
+moldura/memoria-grafite-borda-aberto.png
+moldura/memoria-grafite-borda.png
+moldura/memoria-grafite-capsula.png
+moldura/memoria-grafite-contas.png
+moldura/memoria-grafite-desfazer.png
+moldura/memoria-grafite-estreita.png
+moldura/memoria-grafite-excluidas.png
+moldura/memoria-grafite-fatura.png
+moldura/memoria-grafite-importado.png
+moldura/memoria-grafite-importar.png
+moldura/memoria-grafite-indice.png
+moldura/memoria-grafite-inicio.png
+moldura/memoria-grafite-janela-oculta.png
+moldura/memoria-grafite-lancamento.png
+moldura/memoria-grafite-limites.png
+moldura/memoria-grafite-oculto.png
+moldura/memoria-grafite-orcamento.png
+moldura/memoria-grafite-parcelas.png
+moldura/memoria-grafite-previa.png
+moldura/memoria-grafite-repetido.png
+moldura/memoria-grafite-tarefas.png
+moldura/memoria-grafite-transferencia.png
+moldura/memoria-grafite-veleiro-aberto.png
+moldura/memoria-grafite-veleiro.png
+moldura/memoria-nova-conta.png
+moldura/memoria-ofx.png
+moldura/memoria-receber.png
+moldura/memoria-teclado.png
+moldura/memoria-vazio.png
+moldura/safari-banco.png
+moldura/safari-claro-aporte.png
+moldura/safari-claro-baixa.png
+moldura/safari-claro-borda-aberto.png
+moldura/safari-claro-borda.png
+moldura/safari-claro-capsula.png
+moldura/safari-claro-contas.png
+moldura/safari-claro-desfazer.png
+moldura/safari-claro-estreita.png
+moldura/safari-claro-esvaziar.png
+moldura/safari-claro-excluidas.png
+moldura/safari-claro-fatura.png
+moldura/safari-claro-importado.png
+moldura/safari-claro-importar.png
+moldura/safari-claro-indice.png
+moldura/safari-claro-inicio.png
+moldura/safari-claro-janela-oculta.png
+moldura/safari-claro-lancamento.png
+moldura/safari-claro-limites.png
+moldura/safari-claro-oculto.png
+moldura/safari-claro-orcamento.png
+moldura/safari-claro-parcelas.png
+moldura/safari-claro-previa.png
+moldura/safari-claro-repetido.png
+moldura/safari-claro-tarefas.png
+moldura/safari-claro-transferencia.png
+moldura/safari-claro-veleiro-aberto.png
+moldura/safari-claro-veleiro.png
+moldura/safari-falha.png
+moldura/safari-grafite-aporte.png
+moldura/safari-grafite-baixa.png
+moldura/safari-grafite-borda-aberto.png
+moldura/safari-grafite-borda.png
+moldura/safari-grafite-capsula.png
+moldura/safari-grafite-contas.png
+moldura/safari-grafite-desfazer.png
+moldura/safari-grafite-estreita.png
+moldura/safari-grafite-esvaziar.png
+moldura/safari-grafite-excluidas.png
+moldura/safari-grafite-fatura.png
+moldura/safari-grafite-importado.png
+moldura/safari-grafite-importar.png
+moldura/safari-grafite-indice.png
+moldura/safari-grafite-inicio.png
+moldura/safari-grafite-janela-oculta.png
+moldura/safari-grafite-lancamento.png
+moldura/safari-grafite-limites.png
+moldura/safari-grafite-oculto.png
+moldura/safari-grafite-orcamento.png
+moldura/safari-grafite-parcelas.png
+moldura/safari-grafite-previa.png
+moldura/safari-grafite-repetido.png
+moldura/safari-grafite-tarefas.png
+moldura/safari-grafite-transferencia.png
+moldura/safari-grafite-veleiro-aberto.png
+moldura/safari-grafite-veleiro.png
+moldura/safari-nova-conta.png
+moldura/safari-ofx.png
+moldura/safari-receber.png
+moldura/safari-teclado.png
+moldura/safari-vazio.png
