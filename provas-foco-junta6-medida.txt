@@ -1,0 +1,8 @@
+provas/foco-junta6-medida (3167ad8d93fc42fb45f73be5ac97e4b99a4757dd): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 24 s, 1 passaram, 4 falharam, 0 pulados
+  1x linha 0 ⇒ Error: JUNTA6 r1 preparo=752 passadas=523,171,57 | a=58/60 ; manutencao 4321=52/53 ; nada disso=50/53 ; jardim=50/52 ; adubo=51/53 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta6.test.ts:114:11 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules
+  1x linha 1 ⇒ Error: JUNTA6 r2 preparo=641 passadas=491,151 | a=54/58 ; manutencao 4321=48/49 ; nada disso=48/49 ; jardim=47/49 ; adubo=50/53 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta6.test.ts:114:11 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.p
+  1x linha 2 ⇒ Error: JUNTA6 r3 preparo=618 passadas=470,149 | a=52/56 ; manutencao 4321=48/50 ; nada disso=51/56 ; jardim=49/51 ; adubo=50/52 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta6.test.ts:114:11 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.p
+  1x linha 3 ⇒ Error: JUNTA6 r4 preparo=591 passadas=464,128 | a=48/50 ; manutencao 4321=46/48 ; nada disso=46/48 ; jardim=45/46 ; adubo=45/46 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta6.test.ts:114:11 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.p
