@@ -1,0 +1,73 @@
+capturas: 31 · 1.5 MB
+roteiro: 11 passaram, 3 falharam, 0 pulados
+vermelho: [safari] tarefas-moldura-mc30-01ms104c-primeira-abertura.spec.ts › Primeira abertura · teclado, prévias e retomada · claro
+Error: expect(locator).toBeChecked() failed
+
+Locator:  getByRole('radio', { name: 'Trabalho' })
+Expected: checked
+Received: unchecked
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeChecked" getByRole('radio', { name: 'Trabalho' }) with timeout 5000ms
+  - waiting for getByRole('radio', { name: 'Trabalho' })
+    14 × locator resolved to <input type="radio" value="work" name="model"/>
+       - unexpected value "unchecked"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms104c-primeira-abertura.spec.ts › Primeira abertura · teclado, prévias e retomada · grafite
+Error: expect(locator).toBeChecked() failed
+
+Locator:  getByRole('radio', { name: 'Trabalho' })
+Expected: checked
+Received: unchecked
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeChecked" getByRole('radio', { name: 'Trabalho' }) with timeout 5000ms
+  - waiting for getByRole('radio', { name: 'Trabalho' })
+    14 × locator resolved to <input type="radio" value="work" name="model"/>
+       - unexpected value "unchecked"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms104c-primeira-abertura.spec.ts › Primeira abertura · voltar, cancelar e recuperar · grafite
+Error: expect(locator).toBeFocused() failed
+
+Locator: locator('#entrada-recuperacao')
+Expected: focused
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeFocused" locator('#entrada-recuperacao') with timeout 5000ms
+  - waiting for locator('#entrada-recuperacao')
+
+primeira-abertura/memoria-claro-autonomo.png
+primeira-abertura/memoria-claro-conferir.png
+primeira-abertura/memoria-claro-estreita.png
+primeira-abertura/memoria-claro-faculdade.png
+primeira-abertura/memoria-claro-falha.png
+primeira-abertura/memoria-claro-inicio.png
+primeira-abertura/memoria-claro-modelo-estreito.png
+primeira-abertura/memoria-claro-painel.png
+primeira-abertura/memoria-claro-pasta.png
+primeira-abertura/memoria-claro-trabalho.png
+primeira-abertura/memoria-claro-vidapessoal.png
+primeira-abertura/memoria-grafite-autonomo.png
+primeira-abertura/memoria-grafite-estreita.png
+primeira-abertura/memoria-grafite-faculdade.png
+primeira-abertura/memoria-grafite-falha.png
+primeira-abertura/memoria-grafite-inicio.png
+primeira-abertura/memoria-grafite-modelo-estreito.png
+primeira-abertura/memoria-grafite-painel.png
+primeira-abertura/memoria-grafite-pasta.png
+primeira-abertura/memoria-grafite-trabalho.png
+primeira-abertura/memoria-grafite-vidapessoal.png
+primeira-abertura/safari-claro-conferir.png
+primeira-abertura/safari-claro-estreita.png
+primeira-abertura/safari-claro-inicio.png
+primeira-abertura/safari-claro-modelo-estreito.png
+primeira-abertura/safari-claro-pasta.png
+primeira-abertura/safari-grafite-conferir.png
+primeira-abertura/safari-grafite-estreita.png
+primeira-abertura/safari-grafite-inicio.png
+primeira-abertura/safari-grafite-modelo-estreito.png
+primeira-abertura/safari-grafite-pasta.png
