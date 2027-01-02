@@ -1,0 +1,10 @@
+provas/foco-ms96a-4 (19a33b909968651e24b8444b380d3964697c6960): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 105 s, 954 passaram, 1 falharam, 226 pulados
+  1x contas, lançamentos e saldo transfere sem mudar o total, numa gravação só ⇒ AssertionError: expected { oculto: false, …(8) } to match object { saldo: 100000, …(1) } (17 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
+  diferença: -       "saldo": 75000,
+  diferença: +       "saldo": 25000,
+  diferença: -       "saldo": 25000,
+  diferença: +       "saldo": 75000,
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":3976,"a":363,"manutencao 4321":324,"nada disso":321}}
