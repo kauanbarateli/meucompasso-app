@@ -1,4 +1,5 @@
-provas/so-mac-testes-app-local-ms85b-juntahabitos (63fe58b1b7bb55ec595d8731edeb9500407e6cac): VERMELHO
-minutos: 0
+provas/so-mac-testes-app-local-ms85b-juntahabitos (f86868d9a0b618462d9d814465e900f63e94297b): VERMELHO
+minutos: 11
 Só o Mac (testes-mac): o Linux não rodou nesta rodada
-sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+testes-mac: failure, 634 s, 494 passaram, 1 falharam, 75 pulados
+  apps/mac/tests/instalacao-retomada.test.ts › travas da instalação Ctrl-C no abrir.sh enquanto o serviço sobe não deixa processo que ninguém reconhece ⇒ TestTimeoutError: Test timed out in 30000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types
