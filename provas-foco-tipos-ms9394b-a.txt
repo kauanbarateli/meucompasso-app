@@ -1,0 +1,49 @@
+provas/foco-tipos-ms9394b-a (e0f5e78e07ba97a9d6aa1576494290e2200a19ed): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 44 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/moldura.spec.tsx:592:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      590 │   const antes = await painel.evaluate((el) => el.scrollTop);
+      591 │   expect(antes).toBeGreaterThan(0);
+    > 592 │   pasta.porFora.escrever("Diário.md", longa + "\n\nFim do diário.");
+          │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      593 │   await avisarMudanca(page);
+      594 │   await expect(texto(page)).toContainText("Fim do diário.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      590 590 │     const antes = await painel.evaluate((el) => el.scrollTop);
+      591 591 │     expect(antes).toBeGreaterThan(0);
+      592     │ - ··pasta.porFora.escrever("Diário.md",·longa·+·"\n\nFim·do·diário.");
+          592 │ + ··pasta.porFora.escrever("Diário.md",·`${longa}\n\nFim·do·diário.`);
+      593 593 │     await avisarMudanca(page);
+      594 594 │     await expect(texto(page)).toContainText("Fim do diário.");
+  Checked 2572 files in 3s. No fixes applied.
+  Found 1 info.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ tokens-visuais: apps/mac/local/tela/copia.css → font
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  1 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
