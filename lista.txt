@@ -1,0 +1,23 @@
+capturas: 14 · 2.3 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms9091bb-panorama-janela.spec.ts › Captura, busca e preferências do Painel em quatro aberturas
+Error: início janela aberta página pronta ordem e bloco oculto preservados foto busca-claro foto busca-grafite foto original-claro foto original-grafite busca sem acento abriu o original foto excluidas-claro foto excluidas-grafite Prova photoRead: Error: Espera por fechar / Captura rápida   ⌘ ↵ Guardar Pendentes Arquivadas Convertidas Excluídas Amostras de papel Converter Editar Arquivar Excluir 
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 65
+panorama/busca-claro.png
+panorama/busca-grafite.png
+panorama/captura-claro.png
+panorama/captura-grafite.png
+panorama/convertida-claro.png
+panorama/convertida-grafite.png
+panorama/excluidas-claro.png
+panorama/excluidas-grafite.png
+panorama/ordem-claro.png
+panorama/ordem-grafite.png
+panorama/original-claro.png
+panorama/original-grafite.png
+panorama/painel-claro.png
+panorama/painel-grafite.png

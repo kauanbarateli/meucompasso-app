@@ -1,0 +1,39 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto painel-claro
+photoCreate foto painel-grafite
+photoCreate foto captura-claro
+photoCreate foto captura-grafite
+photoCreate foto convertida-claro
+photoCreate foto convertida-grafite
+photoCreate capturou, editou, converteu, desfez, reconverteu e excluiu a segunda
+photoCreate foto ordem-claro
+photoCreate foto ordem-grafite
+photoCreate encerrar
+photoRead início
+photoRead janela aberta
+photoRead página pronta
+photoRead ordem e bloco oculto preservados
+photoRead foto busca-claro
+photoRead foto busca-grafite
+photoRead foto original-claro
+photoRead foto original-grafite
+photoRead busca sem acento abriu o original
+photoRead foto excluidas-claro
+photoRead foto excluidas-grafite
+photoRead Prova photoRead: Error: Espera por fechar / Captura rápida
+photoRead 
+photoRead 
+photoRead ⌘ ↵
+photoRead Guardar
+photoRead Pendentes
+photoRead Arquivadas
+photoRead Convertidas
+photoRead Excluídas
+photoRead Amostras de papel
+photoRead Converter
+photoRead Editar
+photoRead Arquivar
+photoRead Excluir
+photoRead 
