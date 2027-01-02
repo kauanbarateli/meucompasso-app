@@ -1,0 +1,50 @@
+provas/foco-tipos-ms88-a2 (6f77b112c8f111f5b3f616caca7ea046d9e0810f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 34 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/moldura.spec.tsx:590:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      588 │   const antes = await painel.evaluate((el) => el.scrollTop);
+      589 │   expect(antes).toBeGreaterThan(0);
+    > 590 │   pasta.porFora.escrever("Diário.md", longa + "\n\nFim do diário.");
+          │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      591 │   await avisarMudanca(page);
+      592 │   await expect(texto(page)).toContainText("Fim do diário.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      588 588 │     const antes = await painel.evaluate((el) => el.scrollTop);
+      589 589 │     expect(antes).toBeGreaterThan(0);
+      590     │ - ··pasta.porFora.escrever("Diário.md",·longa·+·"\n\nFim·do·diário.");
+          590 │ + ··pasta.porFora.escrever("Diário.md",·`${longa}\n\nFim·do·diário.`);
+      591 591 │     await avisarMudanca(page);
+      592 592 │     await expect(texto(page)).toContainText("Fim do diário.");
+  modules/agenda/lib/montagem.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      126 126 │         Number.POSITIVE_INFINITY,
+      127 127 │       );
+      128     │ - ····tomados.push(
+      129     │ - ······...occurrences.filter(({·schedule·})·=>·schedule.time·!==·null),
+      130     │ - ······...externos(dia),
+      131     │ - ····);
+          128 │ + ····tomados.push(...occurrences.filter(({·schedule·})·=>·schedule.time·!==·null),·...externos(dia));
+      132 129 │     }
+      133 130 │     return periodosOcupados(tomados, fusoDaConta, de, ate);
+  modules/estudos/lib/montagem.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      120 120 │     const materia = curso.subjects.find((item) => item.id === estado.subject_id);
+      121 121 │     return Boolean(
+      122     │ - ····materia·&&
+      123     │ - ······(!estado.lesson_id·||·materia.lessons.some((aula)·=>·aula.id·===·estado.lesson_id)),
+          122 │ + ····materia·&&·(!estado.lesson_id·||·materia.lessons.some((aula)·=>·aula.id·===·estado.lesson_id)),
+      124 123 │     );
+      125 124 │   }
+      ······· │
+      464 463 │     { materia, momento, pedido }: PlanoReunido,
+      465 464 │   ) {
+      466     │ - ··if·(pedido.prova·<=·momento.hoje·||·provaDistante(pedido.prova,·momento))
+      467     │ - ····return·PLANO_A_CONFERIR;
+          465 │ + ··if·(pedido.prova·<=·momento.hoje·||·provaDistante(pedido.prova,·momento))·return·PLANO_A_CONFERIR;
+      468 466 │     const aulas = nomesDasAulas(materia);
+      469 467 │     if (sessoes.some(({ kind, lesson_id }) => kind === "aula" && !aulas.has(lesson_id ?? "")))
