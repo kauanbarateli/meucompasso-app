@@ -1,0 +1,42 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto painel-claro
+photoCreate foto painel-grafite
+photoCreate foto captura-claro
+photoCreate foto captura-grafite
+photoCreate foto convertida-claro
+photoCreate foto convertida-grafite
+photoCreate capturou, editou, converteu, desfez, reconverteu e excluiu a segunda
+photoCreate foto ordem-claro
+photoCreate foto ordem-grafite
+photoCreate encerrar
+photoRead início
+photoRead janela aberta
+photoRead página pronta
+photoRead ordem e bloco oculto preservados
+photoRead foto busca-claro
+photoRead foto busca-grafite
+photoRead foto original-claro
+photoRead foto original-grafite
+photoRead busca sem acento abriu o original
+photoRead foto excluidas-claro
+photoRead foto excluidas-grafite
+photoRead encerrar
+photoRestore início
+photoRestore janela aberta
+photoRestore página pronta
+photoRestore ordem e bloco oculto preservados
+photoRestore captura restaurada persistiu
+photoRestore foto confirmacao-claro
+photoRestore foto confirmacao-grafite
+photoRestore encerrar
+photoFinal início
+photoFinal janela aberta
+photoFinal página pronta
+photoFinal ordem e bloco oculto preservados
+photoFinal foto recentes-claro
+photoFinal foto recentes-grafite
+photoFinal excluídas vazias, conversão e recente preservados na quarta abertura
+photoFinal OK photoFinal
+OK quatro aberturas e 18 capturas
