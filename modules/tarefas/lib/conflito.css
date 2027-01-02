@@ -1,0 +1,30 @@
+/* Cada lado com o nome dele, o valor inteiro e a hora: empilhados, servem à janela estreita. */
+.conflito fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-8);
+  margin-block: var(--mc-space-8);
+}
+.conflito-lado {
+  display: grid;
+  gap: var(--mc-space-4);
+  min-width: 0;
+}
+.conflito-valor {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conflito-lado small {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.conflito dl {
+  margin: var(--mc-space-12) 0;
+}
+.conflito dt {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.conflito dd {
+  margin: 0 0 var(--mc-space-8);
+}
