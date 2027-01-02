@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests", "modules/financas/tests", "modules/painel/tests", "packages/sync/tests", "apps/web/tests/financas.banco.test.ts", "apps/web/tests/repeticoes.banco.test.ts"]}
