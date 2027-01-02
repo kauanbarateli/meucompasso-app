@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests/financas-no-mac.test.ts", "apps/mac/tests/paridade-financas-local.banco.test.ts", "modules/financas/tests/id-da-ocorrencia.test.ts"]}
