@@ -1,0 +1,4 @@
+provas/foco-tipos-j3c (9a214501001b0002023964325565c7c67baa9519): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
