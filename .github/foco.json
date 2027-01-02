@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests/copia-local.test.ts", "apps/mac/tests/fotos-locais.test.ts", "modules/notas/tests/arquivos.test.ts", "modules/projetos/tests/local.test.ts", "modules/projetos/tests/local-no-mac.test.ts"]}
