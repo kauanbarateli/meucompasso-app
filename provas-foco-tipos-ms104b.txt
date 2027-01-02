@@ -1,0 +1,50 @@
+provas/foco-tipos-ms104b (b08fe8367bef813ba317645fd4ab88e197671e0d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 41 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/primeira-abertura.css:56:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      54 │ }
+      55 │ .first-run section > p,
+    > 56 │ .start-blank p {
+         │ ^^^^^^^^^^^^^^
+      57 │   margin: var(--mc-space-8) 0 0;
+      58 │   color: var(--mc-texto-apoio);
+    i This selector specificity is (0, 1, 2)
+      53 │   outline: none;
+      54 │ }
+    > 55 │ .first-run section > p,
+         │ ^^^^^^^^^^^^^^^^^^^^^^
+      56 │ .start-blank p {
+      57 │   margin: var(--mc-space-8) 0 0;
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  apps/mac/local/tela/primeira-abertura.css:117:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 1)
+      115 │   background: var(--mc-superficie-menu);
+      116 │ }
+    > 117 │ .start-paths button:focus-visible,
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      118 │ .start-options label:has(:focus-visible) {
+      119 │   outline: 2px solid var(--mc-acao-horizonte);
+    i This selector specificity is (0, 3, 1)
+      111 │   color: var(--mc-acao-horizonte);
+      112 │ }
+    > 113 │ .start-paths button:not(:disabled):hover,
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      114 │ .start-options label:hover {
+      115 │   background: var(--mc-superficie-menu);
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  apps/mac/local/tela/primeira-abertura.css:136:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      134 │   align-content: start;
+      135 │ }
+    > 136 │ .start-options label {
+          │ ^^^^^^^^^^^^^^^^^^^^
+      137 │   padding: var(--mc-space-12);
+      138 │   border-radius: var(--mc-radius-10);
+    i This selector specificity is (0, 2, 1)
+      108 │ .start-paths .icone,
+      109 │ .start-folder > .icone,
+    > 110 │ .start-options label:has(:checked) {
