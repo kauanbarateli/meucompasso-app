@@ -1,0 +1,50 @@
+provas/foco-tipos-ms90c-a (b6b5611d92d6a9b700c12f78700e8d10b8be6a70): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 44 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/index.tsx:40:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort these imports.
+      38 │ import "@app/ui/estilos.css";
+      39 │ import "./tela.css";
+    > 40 │ import { useGlobalCapture } from "./capturas.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    > 41 │ import { FocusHabit, FoundEvent, useQuickActions } from "./busca.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      42 │ import { Dashboard } from "./painel.tsx";
+      43 │ import "./panorama.css";
+    i Safe fix: Organize imports and exports (Biome)
+       38  38 │   import "@app/ui/estilos.css";
+       39  39 │   import "./tela.css";
+       40     │ - import·{·useGlobalCapture·}·from·"./capturas.tsx";
+       41     │ - import·{·FocusHabit,·FoundEvent,·useQuickActions·}·from·"./busca.tsx";
+           40 │ + import·{·FocusHabit,·FoundEvent,·useQuickActions·}·from·"./busca.tsx";
+           41 │ + import·{·useGlobalCapture·}·from·"./capturas.tsx";
+       42  42 │   import { Dashboard } from "./painel.tsx";
+       43  43 │   import "./panorama.css";
+  Checked 2609 files in 3s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
