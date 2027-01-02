@@ -1,6 +1,4 @@
-provas/foco-ms86 (bdb0d72ce3cb9edfafdcef3e70e347ff13595c3d): VERMELHO
+provas/foco-ms86 (8be5205e4e685c860c8df3ad91fbbabfe90b8d79): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 40 s, 256 passaram, 1 falharam, 0 pulados
-  1x Projetos no app local e no serviço criam, editam, arquivam, excluem e restauram igual ⇒ AssertionError: expected { command: 'editarProjeto', …(11) } to deeply equal { command: 'editarProjeto', …(11) } at enviar (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-projetos-local.banco.test.ts:130:67) at process.processTicksAndRejections (node:internal/process/task_
-  diferença: +       "current": "Estufa nova",
+foco: success, 57 s, 516 passaram, 0 falharam, 0 pulados
