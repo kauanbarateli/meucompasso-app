@@ -1,0 +1,1 @@
+Executável e 1 scripts sem simulador. API em HTTPS e página bloqueada.
