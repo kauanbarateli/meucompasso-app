@@ -1,0 +1,78 @@
+cuStart início
+cuStart Proteção do aparelho -34018, hardware true
+cuStart janela aberta
+cuStart página pronta
+cuStart janela 32
+cuStart foto recusada
+cuStart foto sem-rede
+cuStart ligar
+cuStart foto limite
+cuStart foto sem-tarefas
+cuStart OK cuStart
+cuStart pedidos 8 saída 0
+cuLoad início
+cuLoad janela aberta
+cuLoad página pronta
+cuLoad janela 43
+cuLoad tarefas em aberto 101
+cuLoad foto tarefas
+cuLoad 101 tarefas, uma ocorrência na busca e na fila
+cuLoad OK cuLoad
+cuLoad pedidos 3 saída 0
+cuFilter início
+cuFilter janela aberta
+cuFilter página pronta
+cuFilter janela 48
+cuFilter tarefas em aberto 101
+cuFilter lista, busca e fila 0
+cuFilter lista, busca e fila 1
+cuFilter OK cuFilter
+cuFilter pedidos 6 saída 0
+cuWrite início
+cuWrite janela aberta
+cuWrite página pronta
+cuWrite janela 51
+cuWrite tarefas em aberto 101
+cuWrite confirmar alterar
+cuWrite alterar done
+cuWrite confirmar comentar
+cuWrite comentar done
+cuWrite confirmar criar
+cuWrite criar done
+cuWrite confirmar perder
+cuWrite perder uncertain
+cuWrite perda conferida
+cuWrite pendente 01a2d61d-cb9d-7927-a435-f78ea5d703be
+cuWrite OK cuWrite
+cuWrite pedidos 38 saída 0
+backupUI início
+backupUI janela aberta
+backupUI página pronta
+backupUI OK backupUI
+backupUI pedidos 3 saída 0
+cuDisconnect início
+cuDisconnect janela aberta
+cuDisconnect página pronta
+cuDisconnect janela 57
+cuDisconnect tarefas em aberto 99
+cuDisconnect desligado sem chave
+cuDisconnect OK cuDisconnect
+cuDisconnect pedidos 3 saída 0
+backupUIRestore início
+backupUIRestore Banco e cópia abertos sem marcador
+backupUIRestore janela aberta
+backupUIRestore página pronta
+backupUIRestore fila antes da troca 1
+backupUIRestore fila durante a troca 0
+backupUIRestore ClickUp parado antes da troca
+backupUIRestore OK backupUIRestore
+backupUIRestore pedidos 0 saída 0
+cuRestored início
+cuRestored janela aberta
+cuRestored página pronta
+cuRestored janela 64
+cuRestored foto restaurada
+cuRestored OK cuRestored
+cuRestored pedidos 0 saída 0
+Páginas 0, 1
+Envios alterar, comentar, criar, perder
