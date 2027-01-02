@@ -1,0 +1,4 @@
+provas/foco-j4-estudos3 (2ffae380c4eb7a83868b13bf2afd7cea88999591): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 176 s, 42 passaram, 0 falharam, 0 pulados
