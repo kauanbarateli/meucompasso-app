@@ -1,0 +1,430 @@
+capturas: 164 · 15.0 MB
+roteiro: 78 passaram, 12 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · ordem, ocultar e abrir o resultado da semana · claro
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · ordem, ocultar e abrir o resultado da semana · claro
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · curso, sessão e busca por hábito · claro
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · curso, sessão e busca por hábito · claro
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · ordem, ocultar e abrir o resultado da semana · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · ordem, ocultar e abrir o resultado da semana · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro08:0008:30Visita ao ateliêTrabalhoProjetosNenhum projeto em andamento.Ver projetosHábitosNenhum hábito ainda.Novo hábitoEstudosNenhum curso ainda.Notas recentesAndorinhasAteliêLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.Organizar PainelSeu dia fica no topo.Agenda↑↓Tarefas↑↓Projetos↑↓Hábitos↑↓Estudos↑↓Notas recentes↑↓Leitura atual↑↓Finanças↑↓Agenda na posição 1 de 8.CancelarSalvarTarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefaNotas1 nota Nova notaRecentesAndorinhasAteliê · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas0Todas as notas1ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · curso, sessão e busca por hábito · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · curso, sessão e busca por hábito · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsábado, 2 de janeiroOrganizarBuscarCapturarSeu diaSem prazos ou compromissos próximos.TarefasSem tarefas abertas para hoje.AgendaS28segunda-feira, 28 de dezembroT29terça-feira, 29 de dezembroQ30quarta-feira, 30 de dezembroQ31quinta-feira, 31 de dezembroS1sexta-feira, 1 de janeiroS2sábado, 2 de janeiroD3domingo, 3 de janeiro Adicionar compromissoProjetosNenhum projeto em andamento.Ver projetosHábitos0 de 3 na semanaDesenhar paisagens0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesNenhuma nota recente.Leitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSábado, 2 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasNenhuma tarefa nesta lista. Adicionar tarefa
+  
+
+"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · dia completo e busca geral com setas · claro
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · dia completo e busca geral com setas · claro
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · dia completo e busca geral com setas · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cmold-moldura.spec.ts › Panorama · dia completo e busca geral com setas · grafite
+Error: expect(locator).not.toContainText(expected) failed
+
+Locator: locator('body')
+Expected pattern: not /30 dias|sincroniz|ClickUp|em breve|em conflito|entrar|conta|envio|outro aparelho/i
+Received string: "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+Timeout: 5000ms
+
+Call log:
+  - Expect "not toContainText" locator('body') with timeout 5000ms
+  - waiting for locator('body')
+    14 × locator resolved to <body>…</body>
+       - unexpected value "
+    BuscarCapturarPainelTarefasNotasProjetosAgendaHábitosEstudosBibliotecaFinançasAjustesPainelsegunda-feira, 11 de janeiroOrganizarBuscarCapturarSeu diaHoje · TarefaEscolher as tintasHoje · TarefaPreparar pranchas do atlas12/01 · AgendaVisita à gráficaTarefasEscolher as tintasPreparar pranchas do atlasAgendaS11segunda-feira, 11 de janeiroT12terça-feira, 12 de janeiroQ13quarta-feira, 13 de janeiroQ14quinta-feira, 14 de janeiroS15sexta-feira, 15 de janeiroS16sábado, 16 de janeiroD17domingo, 17 de janeiroAmanhã, terça-feira, 12 de janeiro08:0008:30Visita à gráficaTrabalhoquarta-feira, 13 de janeiro08:0008:30Visita à gráficaTrabalhoquinta-feira, 14 de janeiro08:0008:30Visita à gráficaTrabalhoProjetosSem tarefas abertasAtlas das marésSem etapasHábitos0 de 3 na semanaDesenhar0 de 30 de 3 na semana.  Marcar hojeEstudosOficina de gravuraNotas recentesPigmentosAteliêCaderno de campoLeitura atualQual livro você está lendo? Adicionar livroFinançasSaldoSem saldoGasto do mêsR$ 0,00Nenhuma conta a pagar.TarefasSegunda-feira, 11 de janeiro0 de 2 concluídas Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasHoje2 tarefasEscolher as tintas⋯A fazerHojeHojeAções de Escolher as tintasAçõesIniciarConcluirCancelar tarefaPreparar pranchas do atlas⋯A fazerHojeHojeAções de Preparar pranchas do atlasAçõesIniciarConcluirCancelar tarefa Adicionar tarefaNotas2 notas Nova notaRecentesPigmentosAteliê · Hoje⋯Caderno de campoNotas rápidas · Hoje⋯ Nova nota rápidaCadernosAteliê1Notas rápidas1Todas as notas2ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+  
+
+"
+
+moldura/memoria-claro-borda-aberto.png
+moldura/memoria-claro-borda.png
+moldura/memoria-claro-capsula.png
+moldura/memoria-claro-captura-arquivo.png
+moldura/memoria-claro-captura-converter.png
+moldura/memoria-claro-captura-esvaziar.png
+moldura/memoria-claro-confirmar.png
+moldura/memoria-claro-conflito.png
+moldura/memoria-claro-estreita.png
+moldura/memoria-claro-estudos-agenda.png
+moldura/memoria-claro-estudos-estreita.png
+moldura/memoria-claro-estudos-esvaziar.png
+moldura/memoria-claro-estudos-falha.png
+moldura/memoria-claro-estudos-habito.png
+moldura/memoria-claro-estudos-inicio.png
+moldura/memoria-claro-estudos-plano.png
+moldura/memoria-claro-estudos-sessao.png
+moldura/memoria-claro-esvaziar-notas.png
+moldura/memoria-claro-excluidas-notas.png
+moldura/memoria-claro-excluidas.png
+moldura/memoria-claro-habitos-320.png
+moldura/memoria-claro-habitos-390.png
+moldura/memoria-claro-habitos-540.png
+moldura/memoria-claro-habitos-820.png
+moldura/memoria-claro-habitos-criar.png
+moldura/memoria-claro-habitos-inicio-estreita.png
+moldura/memoria-claro-habitos-inicio.png
+moldura/memoria-claro-habitos-pausa.png
+moldura/memoria-claro-habitos-semana.png
+moldura/memoria-claro-habitos-visual.png
+moldura/memoria-claro-indice.png
+moldura/memoria-claro-leitura.png
+moldura/memoria-claro-nota.png
+moldura/memoria-claro-pasta-ausente.png
+moldura/memoria-claro-primeiro-uso.png
+moldura/memoria-claro-tarefas.png
+moldura/memoria-claro-vazia.png
+moldura/memoria-claro-veleiro-aberto.png
+moldura/memoria-claro-veleiro.png
+moldura/memoria-falha.png
+moldura/memoria-grafite-borda-aberto.png
+moldura/memoria-grafite-borda.png
+moldura/memoria-grafite-capsula.png
+moldura/memoria-grafite-captura-arquivo.png
+moldura/memoria-grafite-captura-converter.png
+moldura/memoria-grafite-captura-esvaziar.png
+moldura/memoria-grafite-confirmar.png
+moldura/memoria-grafite-conflito.png
+moldura/memoria-grafite-estreita.png
+moldura/memoria-grafite-estudos-agenda.png
+moldura/memoria-grafite-estudos-estreita.png
+moldura/memoria-grafite-estudos-esvaziar.png
+moldura/memoria-grafite-estudos-falha.png
+moldura/memoria-grafite-estudos-habito.png
+moldura/memoria-grafite-estudos-inicio.png
+moldura/memoria-grafite-estudos-plano.png
+moldura/memoria-grafite-estudos-sessao.png
+moldura/memoria-grafite-esvaziar-notas.png
+moldura/memoria-grafite-excluidas-notas.png
+moldura/memoria-grafite-excluidas.png
+moldura/memoria-grafite-habitos-320.png
+moldura/memoria-grafite-habitos-390.png
+moldura/memoria-grafite-habitos-540.png
+moldura/memoria-grafite-habitos-820.png
+moldura/memoria-grafite-habitos-criar.png
+moldura/memoria-grafite-habitos-inicio-estreita.png
+moldura/memoria-grafite-habitos-inicio.png
+moldura/memoria-grafite-habitos-pausa.png
+moldura/memoria-grafite-habitos-semana.png
+moldura/memoria-grafite-habitos-visual.png
+moldura/memoria-grafite-indice.png
+moldura/memoria-grafite-leitura.png
+moldura/memoria-grafite-nota.png
+moldura/memoria-grafite-pasta-ausente.png
+moldura/memoria-grafite-primeiro-uso.png
+moldura/memoria-grafite-tarefas.png
+moldura/memoria-grafite-vazia.png
+moldura/memoria-grafite-veleiro-aberto.png
+moldura/memoria-grafite-veleiro.png
+moldura/memoria-habitos-falha.png
+moldura/memoria-habitos-teclado.png
+moldura/memoria-teclado.png
+moldura/safari-claro-borda-aberto.png
+moldura/safari-claro-borda.png
+moldura/safari-claro-capsula.png
+moldura/safari-claro-captura-arquivo.png
+moldura/safari-claro-captura-converter.png
+moldura/safari-claro-captura-esvaziar.png
+moldura/safari-claro-confirmar.png
+moldura/safari-claro-conflito.png
+moldura/safari-claro-estreita.png
+moldura/safari-claro-estudos-agenda.png
+moldura/safari-claro-estudos-estreita.png
+moldura/safari-claro-estudos-esvaziar.png
+moldura/safari-claro-estudos-falha.png
+moldura/safari-claro-estudos-habito.png
+moldura/safari-claro-estudos-inicio.png
+moldura/safari-claro-estudos-plano.png
+moldura/safari-claro-estudos-sessao.png
+moldura/safari-claro-esvaziar-notas.png
+moldura/safari-claro-excluidas-notas.png
+moldura/safari-claro-excluidas.png
+moldura/safari-claro-habitos-320.png
+moldura/safari-claro-habitos-390.png
+moldura/safari-claro-habitos-540.png
+moldura/safari-claro-habitos-820.png
+moldura/safari-claro-habitos-criar.png
+moldura/safari-claro-habitos-inicio-estreita.png
+moldura/safari-claro-habitos-inicio.png
+moldura/safari-claro-habitos-pausa.png
+moldura/safari-claro-habitos-semana.png
+moldura/safari-claro-habitos-visual.png
+moldura/safari-claro-indice.png
+moldura/safari-claro-leitura.png
+moldura/safari-claro-nota.png
+moldura/safari-claro-pasta-ausente.png
+moldura/safari-claro-primeiro-uso.png
+moldura/safari-claro-tarefas.png
+moldura/safari-claro-vazia.png
+moldura/safari-claro-veleiro-aberto.png
+moldura/safari-claro-veleiro.png
+moldura/safari-falha.png
+moldura/safari-grafite-borda-aberto.png
+moldura/safari-grafite-borda.png
+moldura/safari-grafite-capsula.png
+moldura/safari-grafite-captura-arquivo.png
+moldura/safari-grafite-captura-converter.png
+moldura/safari-grafite-captura-esvaziar.png
+moldura/safari-grafite-confirmar.png
+moldura/safari-grafite-conflito.png
+moldura/safari-grafite-estreita.png
+moldura/safari-grafite-estudos-agenda.png
+moldura/safari-grafite-estudos-estreita.png
+moldura/safari-grafite-estudos-esvaziar.png
+moldura/safari-grafite-estudos-falha.png
+moldura/safari-grafite-estudos-habito.png
+moldura/safari-grafite-estudos-inicio.png
+moldura/safari-grafite-estudos-plano.png
+moldura/safari-grafite-estudos-sessao.png
+moldura/safari-grafite-esvaziar-notas.png
+moldura/safari-grafite-excluidas-notas.png
+moldura/safari-grafite-excluidas.png
+moldura/safari-grafite-habitos-320.png
+moldura/safari-grafite-habitos-390.png
+moldura/safari-grafite-habitos-540.png
+moldura/safari-grafite-habitos-820.png
+moldura/safari-grafite-habitos-criar.png
+moldura/safari-grafite-habitos-inicio-estreita.png
+moldura/safari-grafite-habitos-inicio.png
+moldura/safari-grafite-habitos-pausa.png
+moldura/safari-grafite-habitos-semana.png
+moldura/safari-grafite-habitos-visual.png
+moldura/safari-grafite-indice.png
+moldura/safari-grafite-leitura.png
+moldura/safari-grafite-nota.png
+moldura/safari-grafite-pasta-ausente.png
+moldura/safari-grafite-primeiro-uso.png
+moldura/safari-grafite-tarefas.png
+moldura/safari-grafite-vazia.png
+moldura/safari-grafite-veleiro-aberto.png
+moldura/safari-grafite-veleiro.png
+moldura/safari-habitos-falha.png
+moldura/safari-habitos-teclado.png
+moldura/safari-teclado.png
