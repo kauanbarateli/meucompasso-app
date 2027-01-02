@@ -1,0 +1,4 @@
+provas/foco-tipos-ms94-restaurar-b (37be96c9c08ae6fda1431433dbd0d9d2e980c14f): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 45 s
