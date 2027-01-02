@@ -1,0 +1,4 @@
+provas/foco-junta7-telas-c (082828c3bcac430f3cccec784cf5fe11bae67540): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 247 s, 92 passaram, 0 falharam, 0 pulados
