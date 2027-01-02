@@ -1,0 +1,4 @@
+provas/foco-ms89-dados (8c5c0090a7fda9682132520f5c946e90fd40963c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 3 passaram, 0 falharam, 0 pulados
