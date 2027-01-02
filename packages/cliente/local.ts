@@ -313,7 +313,11 @@ function decidir(
         !iguais(atual.campos[nome], changes[nome]?.seen) &&
         !iguais(atual.campos[nome], lido.campos[nome]),
     )
-    .map((nome) => ({ field: nome, current: atual.campos[nome] as Valor }));
+    .map((nome) =>
+      comando.sigilosos?.includes(nome)
+        ? { field: nome }
+        : { field: nome, current: atual.campos[nome] as Valor },
+    );
   conflitos.push(...(comando.conflitosAdicionais?.(atual, lido.campos) ?? []));
   if (conflitos.length) return emConflito(atual, conflitos);
   if (!partiuDoVisto && comando.exigeVersaoVista?.(lido.campos)) return emConflito(atual, []);

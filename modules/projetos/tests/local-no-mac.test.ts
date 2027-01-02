@@ -329,13 +329,13 @@ describe("Projetos no aparelho", () => {
     const t = await tarefa(porta, "Chamar orçamento");
     const antes = disco.conteudo();
 
-    for (const pedido of [
-      ["vincularTarefa", t, 1, troca("project", null, a)],
-      ["excluirProjeto", a, 1],
-      ["criarProjeto", t, null, novos({ name: "Calha" })],
-    ] as const) {
+    for (const pedir of [
+      () => enviar(abrir(), "vincularTarefa", t, 1, troca("project", null, a)),
+      () => enviar(abrir(), "excluirProjeto", a, 1),
+      () => enviar(abrir(), "criarProjeto", t, null, novos({ name: "Calha" })),
+    ]) {
       disco.falharNaProximaGravacao("no_meio");
-      await expect(enviar(abrir(), ...pedido)).rejects.toThrow();
+      await expect(pedir()).rejects.toThrow();
       expect(disco.conteudo()).toEqual(antes);
     }
     expect(await nomes(abrir())).toEqual(["Telhado"]);

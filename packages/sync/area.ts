@@ -83,6 +83,8 @@ export interface ComandoLocal {
   /** `esvaziar` não tem versão nem campos: vale para o que a área já tiver excluído. */
   operacao: "criar" | "editar" | "excluir" | "esvaziar";
   entidade: EntidadeLocal;
+  /** Campos cujo valor atual não vai para o recibo de conflito, como no serviço. */
+  sigilosos?: readonly string[];
   /**
    * Só em `esvaziar`: apaga de verdade o que já estava excluído no pedido, e nada mais. Apaga um
    * lote por transação, porque a ponte recusa mensagem grande, e devolve se ainda resta.
