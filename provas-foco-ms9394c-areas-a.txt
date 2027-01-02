@@ -1,0 +1,4 @@
+provas/foco-ms9394c-areas-a (931bad1b561bdc9ab54aa34af9b14f2ab7428642): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 15 s, 74 passaram, 0 falharam, 0 pulados
