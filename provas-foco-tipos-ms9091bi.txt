@@ -1,0 +1,4 @@
+provas/foco-tipos-ms9091bi (a8971c8c09f5f20d8fc4bd9b9ad8ab29d0a3e682): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 45 s
