@@ -243,6 +243,105 @@ const _check = async (mode, port) => {
     if (mode.startsWith("photo-")) await new Promise((ok) => setTimeout(ok, 1800));
     return mode;
   };
+
+  // --- Fotografia de prova da junção de Hábitos. Nunca entra na construção.
+  if (/^(golpe-\d+-habitos|habitos-.+)$/.test(mode)) {
+    const nome = `Regar as plantas ${port}`;
+    const visivel = () => !document.querySelector("dialog[open]");
+    /** @param {string} rotulo @param {ParentNode} [onde] */
+    const achar = (rotulo, onde = document) =>
+      [...onde.querySelectorAll("button")].find(
+        (b) =>
+          (b.getAttribute("aria-label") ?? b.textContent ?? "").trim() === rotulo &&
+          !b.disabled &&
+          b.getClientRects().length,
+      );
+    /** @param {string} rotulo */
+    const tocar = async (rotulo) => {
+      await wait(() => !!achar(rotulo), rotulo);
+      achar(rotulo)?.click();
+    };
+    const linha = () =>
+      [...document.querySelectorAll(".habitos-tabela tbody tr")].find(
+        (tr) => tr.querySelector(".habito-editar")?.textContent === nome,
+      );
+    const caixas = () => [...(linha()?.querySelectorAll("button.habito-caixa") ?? [])];
+    /** @param {number} volta */
+    const caixa = (volta) => caixas().at(-1 - volta);
+    /** @param {number} volta */
+    const marcada = (volta) => caixa(volta)?.getAttribute("aria-pressed") === "true";
+    const arquivado = () => !!achar(`Desarquivar ${nome}`);
+    await wait(() => !!document.querySelector('aside a[href="#habitos"]'), "menu");
+    const menu = () => [...document.querySelectorAll("aside a")].map((a) => a.textContent?.trim());
+    const itens = menu().join(",");
+    document.querySelector('aside a[href="#habitos"]')?.click();
+    await wait(() => !!document.querySelector("#habitos .habito-saudacao h2"), "tela de Hábitos");
+    await wait(() => !!achar("Personagem"), "rotina lida");
+    await frame();
+    const limite = mode.startsWith("golpe-") ? 99 : Number(mode.split("-")[1]);
+    /** @param {number} numero @param {() => void} agir @param {() => boolean} pronto */
+    const passo = async (numero, agir, pronto) => {
+      assert(!pronto(), `já estava pronto ${numero}`);
+      mark(`pede ${numero}`);
+      agir();
+      await shown(pronto, `passo ${numero}`);
+      mark(`mostrou ${numero} 0`);
+      await new Promise((ok) => setTimeout(ok, 120));
+    };
+    if (mode === "habitos-confere") {
+      const rows = await everything();
+      const habitos = rows
+        .filter((r) => r.id.startsWith("copia.habito~"))
+        .map((r) => ({ id: r.id.split("~")[1], ...Object(r.valor) }))
+        .map(({ id, version, fields }) => ({
+          id,
+          version,
+          nome: fields.name,
+          campos: Object.keys(fields)
+            .filter((c) => /^(day|archive|pause)_/.test(c))
+            .sort()
+            .map((c) => `${c}=${fields[c]}`),
+          recibos: rows.filter(
+            (r) => r.id.startsWith("copia.recibo~") && Object(r.valor).fields.registro === id,
+          ).length,
+        }));
+      const tela = [...document.querySelectorAll(".habitos-tabela tbody tr")].map((tr) => ({
+        nome: tr.querySelector(".habito-editar")?.textContent,
+        marcados: [...tr.querySelectorAll('button.habito-caixa[aria-pressed="true"]')].length,
+      }));
+      const arquivados = [...document.querySelectorAll(".habito-arquivado-nome")].map(
+        (e) => e.textContent,
+      );
+      mark(`estado ${JSON.stringify({ itens, habitos, tela, arquivados })}`);
+      await read();
+      return mode;
+    }
+    if (mode.startsWith("habitos-foto")) {
+      const [, , tema, nomeDaFoto] = mode.split("-");
+      if (tema) document.documentElement.dataset.mcTheme = tema;
+      if (nomeDaFoto === "menu") document.querySelector(".menu-assinatura button, aside button")?.click();
+      await new Promise((ok) => setTimeout(ok, 1200));
+      mark(`foto ${tema}-${nomeDaFoto}`);
+      await new Promise((ok) => setTimeout(ok, 1800));
+      return mode;
+    }
+    await wait(() => !!(achar("Criar hábito") ?? achar("Novo hábito")), "criar");
+    (achar("Criar hábito") ?? achar("Novo hábito"))?.click();
+    await fill('dialog[open] input[id$="-nome"]', nome);
+    await passo(1, () => achar("Salvar", document.querySelector("dialog[open]") ?? document)?.click(), () => !!linha());
+    await wait(visivel, "fechar a janela");
+    if (limite >= 2) await passo(2, () => caixa(0)?.click(), () => marcada(0) && !!achar("Desfazer"));
+    if (limite >= 3) await passo(3, () => caixa(1)?.click(), () => marcada(1));
+    if (limite >= 4) await passo(4, () => caixa(0)?.click(), () => !marcada(0));
+    if (limite >= 5) {
+      await tocar(`${nome}: editar`);
+      await wait(() => !!button("Arquivar"), "arquivar");
+      await passo(5, () => button("Arquivar")?.click(), () => visivel() && arquivado());
+    }
+    if (limite >= 6) await passo(6, () => achar(`Desarquivar ${nome}`)?.click(), () => !!linha());
+    await new Promise((ok) => setTimeout(ok, 200));
+    return mode;
+  }
   if (screen === "vazio" || screen === "excluidas") {
     await wait(() => !!document.querySelector(".tarefas-vazia"), "vazia");
     if (screen === "excluidas") {

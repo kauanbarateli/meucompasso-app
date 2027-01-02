@@ -1,6 +1,7 @@
 """Somente no Mac efêmero. Escuta local com controle positivo, sem acesso externo."""
 import os
 import pathlib
+import re
 import threading
 import signal
 import socket
@@ -51,10 +52,12 @@ with socket.socket() as spy:
         progress = (failure.stdout or b"").decode("utf8", errors="replace")
         raise SystemExit(f"{mode} demorou mais de 45 s. Etapas: {progress[-160:]}") from failure
     output = process.stdout.strip()
-    expected = -signal.SIGKILL if mode in ("interrupt", "areaCrash") else 0
+    expected = -signal.SIGKILL if mode in ("interrupt", "areaCrash", "photoCrash") else 0
     marker = "40 ACK, 41 antes de COMMIT" if mode == "interrupt" else "OK " + mode
     if mode == "areaCrash":
         marker = "metade do temporário"
+    if mode == "photoCrash":
+        marker = "foto antes de COMMIT"
     if process.returncode != expected or marker not in output:
         raise SystemExit(f"{mode} ({process.returncode}): {output[-160:]} {process.stderr[-110:]}")
     if mode in ("saveButton", "saveQuit", "saveAbsent"):
@@ -70,6 +73,20 @@ with socket.socket() as spy:
     try:
         client, _ = spy.accept()
     except socket.timeout:
+        if mode == "photoFirst":
+            samples = re.findall(r"^MS115(?: [0-9]+){5}$", output, re.MULTILINE)
+            if len(samples) != 5 or "OK destinos" not in output:
+                raise SystemExit("medição incompleta")
+            print(*samples, sep="\n")
+        if mode in ("photoCrash", "photoRecover"):
+            reference = pathlib.Path(binary).parents[4] / "perfil"
+            ids = re.findall(r"^perfil ([a-f0-9-]{36})$", output, re.MULTILINE)
+            if len(ids) != 1:
+                raise SystemExit("referência de perfil ausente")
+            if mode == "photoCrash":
+                reference.write_text(ids[0])
+            elif reference.read_text() != ids[0] or "OK troca e remoção" not in output:
+                raise SystemExit("perfil não recuperado")
         if mode.startswith("area"):
             for step in output.splitlines():
                 if step.startswith("OK ") and step != marker:

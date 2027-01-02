@@ -7,6 +7,54 @@
   overflow: auto;
   min-height: 0;
 }
+/* No app local, Hábitos ocupa o espaço que sobra do menu, sem as ações flutuantes do site. */
+.tarefas-locais .habitos {
+  padding: var(--mc-space-24) var(--mc-space-34) var(--mc-space-34);
+}
+.tarefas-locais .habitos-mes > :is(.habito-tarja, .habito-rodape),
+.tarefas-locais .habito-postais .habito-postal {
+  padding-inline-end: 0;
+}
+.tarefas-locais .habito-saudacao .botao {
+  margin-top: var(--mc-space-16);
+  border-radius: var(--mc-radius-pilula);
+}
+/* Mantém a prévia ao lado da paleta ao escolher a última cor na janela de 900 × 600. */
+@media (min-width: 760px) {
+  .tarefas-locais .habito-consulta:has(.habito-provador) {
+    width: calc(var(--mc-tamanho-dialogo) + var(--mc-size-216) + var(--mc-space-24));
+  }
+  .tarefas-locais .dialogo-corpo:has(> .habito-provador) {
+    grid-template-columns: var(--mc-size-216) minmax(0, 1fr);
+    gap: var(--mc-space-10) var(--mc-space-24);
+    padding-bottom: var(--mc-space-16);
+  }
+  .tarefas-locais .habito-provador {
+    grid-area: 1 / 1 / 4;
+    display: grid;
+    align-items: end;
+  }
+  .tarefas-locais .habito-provador .habito-retrato {
+    width: 100%;
+    margin: 0;
+  }
+  .tarefas-locais .habito-visibilidade {
+    grid-area: 4 / 1 / 6;
+    align-items: start;
+  }
+  .tarefas-locais .habito-paleta {
+    grid-column: 2;
+    margin: 0;
+  }
+  .tarefas-locais .habito-paleta ~ .erro {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 800px) {
+  .tarefas-locais .habitos {
+    padding: var(--mc-space-16) var(--mc-space-12);
+  }
+}
 /* Sem uma escolha, um grupo de rádios inteiro casa com :indeterminate. */
 .tarefas-locais .tarefa-alerta .selecao--radio {
   display: flex;
@@ -41,6 +89,7 @@
 
 /* WebKit desenha dois traços no foco automático de um título. */
 .tarefas-locais .tarefas-topo h1[tabindex="-1"],
+.tarefas-locais .habitos-data h1[tabindex="-1"],
 .tarefas-locais .notas :is(h1, h2)[tabindex="-1"] {
   width: fit-content;
   border-radius: var(--mc-radius-4);

@@ -21,8 +21,9 @@ extension LocalApp {
               CommandLine.arguments.count == 3 else { exit(64) }
         let mode = CommandLine.arguments[1]
         let area = mode.hasPrefix("area")
-        let script = area ? "note-area" : "check"
-        let call = area ? "NoteProof.run(mode)" : "_check(mode, port)"
+        let photos = mode.hasPrefix("photo")
+        let script = photos ? "photos" : (area ? "note-area" : "check")
+        let call = photos ? "PhotoProof.run(mode)" : (area ? "NoteProof.run(mode)" : "_check(mode, port)")
         guard let url = Bundle.main.url(forResource: script, withExtension: "js") else { exit(64) }
         webView.configuration.userContentController.add(ProofMarks(), name: "prova")
         Task { @MainActor in

@@ -40,3 +40,13 @@ actor LocalDisk {
         }
     }
 }
+
+extension LocalDisk {
+    func photoID(_ slot: PhotoSlot) throws -> UUID? { try open().photoID(slot) }
+
+    func photoBytes(_ id: UUID) throws -> Data? { try open().photoBytes(id) }
+
+    func replacePhoto(_ slot: PhotoSlot, previous: UUID?, with photo: LocalPhoto?) throws {
+        try open().replacePhoto(slot, previous: previous, with: photo)
+    }
+}

@@ -68,6 +68,20 @@ describe.runIf(process.env.GITHUB_REF_NAME?.startsWith("provas/so-mac-testes-app
       },
     );
 
+    if (process.env.GITHUB_REF_NAME?.startsWith("provas/so-mac-testes-app-local-ms115")) {
+      it.each(["OK photoFirst", "foto antes de COMMIT", "OK photoRecover", "OK original intacto"])(
+        "fotos locais no WebKit · %s",
+        (marker) => {
+          expect(ok, reason).toBe(true);
+          expect(report.split("\n")).toContain(marker);
+        },
+      );
+      it("mede cinco recortes de 24 megapixels até a imagem abrir", () => {
+        expect(report).toMatch(/^MS115 6000 4000 \d+$/m);
+        expect(report.match(/^MS115(?: \d+){5}$/gm)).toHaveLength(5);
+      });
+    }
+
     if (process.env.GITHUB_REF_NAME?.startsWith("provas/so-mac-testes-app-local-ms114b")) {
       it.each([
         "OK pastas",

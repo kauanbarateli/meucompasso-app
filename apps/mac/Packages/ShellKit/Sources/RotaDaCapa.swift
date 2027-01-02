@@ -25,3 +25,19 @@ public enum RotaDaCapa {
         return numero
     }
 }
+
+extension RotaDaCapa {
+    package static func photoID(_ string: String) -> UUID? {
+        guard string.utf8.count == 36,
+              Expressao.casa(string, "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+        else { return nil }
+        return UUID(uuidString: string)
+    }
+
+    /// Só na janela local. Comparação literal também recusa escapes, senha, parâmetros e fragmento.
+    package static func localPhoto(_ url: URL) -> UUID? {
+        let prefix = Identidade.inicio + "api/v1/fotos/"
+        guard url.absoluteString.hasPrefix(prefix) else { return nil }
+        return photoID(String(url.absoluteString.dropFirst(prefix.count)))
+    }
+}

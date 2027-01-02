@@ -1376,6 +1376,26 @@ function erroDoDrive(valor: unknown): valor is { code: string; message: string }
   );
 }
 
+function checkedPreview(imagem: unknown, falha: () => never) {
+  if (imagem === null) return null;
+  if (
+    !objeto(imagem) ||
+    !campos(imagem, ["id", "width", "height", "thumbnail"]) ||
+    !texto(imagem.id, ID) ||
+    !Number.isSafeInteger(imagem.width) ||
+    !Number.isSafeInteger(imagem.height) ||
+    Number(imagem.width) < 1 ||
+    Number(imagem.width) > 4096 ||
+    Number(imagem.height) < 1 ||
+    Number(imagem.height) > 4096 ||
+    typeof imagem.thumbnail !== "string" ||
+    imagem.thumbnail.length > 170_691 ||
+    !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
+  )
+    return falha();
+  return imagem as { id: string; width: number; height: number; thumbnail: string };
+}
+
 export function driveDoMac(canal: CanalDaPonte) {
   function falha(): never {
     throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
@@ -1410,23 +1430,7 @@ export function driveDoMac(canal: CanalDaPonte) {
       thumbnail: string;
     } | null> {
       const imagem = await pedir({ type: "escolherImagem" });
-      if (imagem === null) return null;
-      if (
-        !objeto(imagem) ||
-        !campos(imagem, ["id", "width", "height", "thumbnail"]) ||
-        !texto(imagem.id, ID) ||
-        !Number.isSafeInteger(imagem.width) ||
-        !Number.isSafeInteger(imagem.height) ||
-        Number(imagem.width) < 1 ||
-        Number(imagem.width) > 4096 ||
-        Number(imagem.height) < 1 ||
-        Number(imagem.height) > 4096 ||
-        typeof imagem.thumbnail !== "string" ||
-        imagem.thumbnail.length > 170_691 ||
-        !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
-      )
-        return falha();
-      return imagem as { id: string; width: number; height: number; thumbnail: string };
+      return checkedPreview(imagem, falha);
     },
     async descartarImagem(id: string): Promise<void> {
       if ((await pedir({ type: "descartarImagem", selection_id: id })) !== null) falha();
@@ -1787,6 +1791,142 @@ export function notasDoMac(canal: CanalDaPonte = canalDoApp()) {
         janela.removeEventListener(evento, escutar);
         void confirmar("parar", { id }).catch(() => {});
       };
+    },
+  };
+}
+
+export type DestinoDaFoto =
+  | { purpose: "foto_perfil" | "capa_painel"; owner_id: null }
+  | { purpose: "capa_projeto" | "capa_livro"; owner_id: string };
+
+export type FotoLocal = { id: string; src: string };
+type LocalCrop = { x: number; y: number; width: number; height: number };
+type PendingPhoto = { id: string; transferencia: string };
+
+/** A seleção e o recorte ficam na memória nativa até a aplicação explícita. */
+export function fotosDoMac(destino: DestinoDaFoto, canal: CanalDaPonte = canalDoApp()) {
+  function invalid(): never {
+    throw new FalhaDeDados("invalido", "Confira o destino e o recorte da foto.");
+  }
+  function failed(): never {
+    throw new FalhaDeDados("sem_resposta", "O Mac não confirmou a operação. Confira a foto atual.");
+  }
+  if (!objeto(destino) || !campos(destino, ["purpose", "owner_id"])) invalid();
+  const { purpose, owner_id } = destino;
+  if (
+    !(
+      ((purpose === "foto_perfil" || purpose === "capa_painel") && owner_id === null) ||
+      ((purpose === "capa_projeto" || purpose === "capa_livro") && texto(owner_id, ID))
+    )
+  )
+    invalid();
+  const isID = (value: unknown): value is string => texto(value, ID);
+  const photo = (id: string): FotoLocal => ({ id, src: `/api/v1/fotos/${id}` });
+  async function ask(action: string, extra: Objeto = {}): Promise<unknown> {
+    const reply = await canal
+      .postMessage({
+        contract: CONTRATO,
+        type: "fotos",
+        action,
+        purpose,
+        owner_id,
+        ...extra,
+      })
+      .catch(failed);
+    if (!objeto(reply) || reply.contract !== CONTRATO) return failed();
+    if (
+      reply.ok === false &&
+      campos(reply, ["contract", "ok", "error"]) &&
+      erroDoDrive(reply.error) &&
+      [
+        "invalido",
+        "foto_invalida",
+        "foto_pequena",
+        "foto_mudou",
+        "escolha_expirada",
+        "sem_resposta",
+      ].includes(reply.error.code)
+    ) {
+      throw new FalhaDeDados(reply.error.code, reply.error.message);
+    }
+    if (reply.ok !== true || !campos(reply, ["contract", "ok", "data"])) return failed();
+    return reply.data;
+  }
+  async function descartar(selection_id: string) {
+    if (!isID(selection_id)) invalid();
+    if ((await ask("descartar", { selection_id })) !== null) failed();
+  }
+  return {
+    async ler(): Promise<FotoLocal | null> {
+      const id = await ask("ler");
+      return id === null ? null : isID(id) ? photo(id) : failed();
+    },
+    async aplicar(result: PendingPhoto, previous_id: string | null): Promise<FotoLocal> {
+      if (
+        !isID(result.id) ||
+        !isID(result.transferencia) ||
+        (previous_id !== null && !isID(previous_id))
+      )
+        invalid();
+      const id = await ask("aplicar", {
+        selection_id: result.transferencia,
+        photo_id: result.id,
+        previous_id,
+      });
+      return id === result.id ? photo(id) : failed();
+    },
+    async remover(previous_id: string) {
+      if (!isID(previous_id)) invalid();
+      if ((await ask("remover", { previous_id })) !== null) failed();
+    },
+    // Compatível com PortaDeRecorteNativo. A "transferencia" é a seleção local.
+    recorte: {
+      semInternet: false,
+      async escolher() {
+        return checkedPreview(await ask("escolher"), failed);
+      },
+      descartar,
+      async enviar(
+        selection_id: string,
+        box: LocalCrop,
+        signal: AbortSignal,
+        report: (text: string) => void,
+      ): Promise<PendingPhoto> {
+        if (!isID(selection_id) || !objeto(box) || !campos(box, ["x", "y", "width", "height"]))
+          invalid();
+        const { x, y, width, height } = box;
+        if (
+          ![x, y, width, height].every(Number.isFinite) ||
+          x < 0 ||
+          y < 0 ||
+          width <= 0 ||
+          height <= 0 ||
+          x + width > 1 ||
+          y + height > 1
+        )
+          invalid();
+        const cancel = () => {
+          void descartar(selection_id).catch(() => {});
+        };
+        if (signal.aborted) {
+          cancel();
+          throw new DOMException("Cancelado", "AbortError");
+        }
+        signal.addEventListener("abort", cancel, { once: true });
+        try {
+          report("Recortando imagem…");
+          signal.throwIfAborted();
+          const id = await ask("recortar", { selection_id, x, y, width, height }).catch((error) => {
+            signal.throwIfAborted();
+            throw error;
+          });
+          signal.throwIfAborted();
+          if (!isID(id)) return failed();
+          return { id, transferencia: selection_id };
+        } finally {
+          signal.removeEventListener("abort", cancel);
+        }
+      },
     },
   };
 }

@@ -1,4 +1,4 @@
-/** A entrada de produção de Tarefas, Notas e Ajustes. Só o disco e o transporte são de teste. */
+/** A entrada de produção de Tarefas, Notas, Hábitos e Ajustes. Só o disco e o transporte são de teste. */
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { build } from "vite";
@@ -145,6 +145,8 @@ test("Somente teclado · abrir, navegar, escrever, escolher o menu, fechar e vol
   await tecla("ArrowDown");
   await expect(link(page, "Notas")).toBeFocused();
   await tecla("ArrowDown");
+  await expect(link(page, "Hábitos")).toBeFocused();
+  await tecla("ArrowDown");
   await expect(link(page, "Ajustes")).toBeFocused();
   await tecla("Enter");
   await expect(page.locator("#ajustes h1")).toBeFocused();
@@ -220,7 +222,7 @@ for (const tema of ["claro", "grafite"] as const) {
     await criar(page, "Revisar o roteiro da oficina");
     await criar(page, "Separar os livros para doação");
     await criar(page, "Escolher o papel do convite");
-    await expect(page.locator("aside a")).toHaveText(["Tarefas", "Notas", "Ajustes"]);
+    await expect(page.locator("aside a")).toHaveText(["Tarefas", "Notas", "Hábitos", "Ajustes"]);
     await foto(page, `${tema}-tarefas`);
     await botao(page, "Quadro").click();
     await link(page, "Ajustes").click();
@@ -591,4 +593,181 @@ test("Notas · edição em outro app preserva a rolagem de uma nota longa", asyn
   await avisarMudanca(page);
   await expect(texto(page)).toContainText("Fim do diário.");
   expect(await painel.evaluate((el) => el.scrollTop)).toBe(antes);
+});
+
+const diaAtual = (page: Page) => page.locator('#habitos button.habito-caixa[aria-label$=", hoje"]');
+const campoHabito = (page: Page) => page.getByRole("dialog").getByLabel("Nome do hábito");
+
+async function abrirHabitos(page: Page, tema: "claro" | "grafite" = "claro") {
+  const disco = await abrir(page, tema);
+  await page.context().setOffline(true);
+  await link(page, "Hábitos").click();
+  await expect(link(page, "Hábitos")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#habitos h1")).toBeFocused();
+  await expect(botao(page, "Criar hábito")).toBeVisible();
+  await expect(page.locator('[data-comando="habitos.novo"]')).toHaveCount(1);
+  await expect(botao(page, "Novo hábito")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "Personagem acenando" })).toBeVisible();
+  return disco;
+}
+
+async function reabrirHabitos(page: Page) {
+  // Os arquivos da página vêm da montagem em memória. Qualquer outro endereço falha.
+  await page.reload();
+  await expect(page.locator(".menu-assinatura")).toBeVisible();
+  await link(page, "Hábitos").click();
+  await expect(botao(page, "Personagem")).toBeEnabled();
+}
+
+for (const tema of ["claro", "grafite"] as const) {
+  test(`Hábitos · ${tema} · do primeiro dia ao arquivo, sem rede`, async ({ page }) => {
+    const disco = await abrirHabitos(page, tema);
+    await page.setViewportSize({ width: 320, height: 600 });
+    await foto(page, `${tema}-habitos-inicio-estreita`);
+    await botao(page, "Criar hábito").click({ trial: true });
+    await page.setViewportSize({ width: 1360, height: 852 });
+    await foto(page, `${tema}-habitos-inicio`);
+    await botao(page, "Criar hábito").click();
+    const janela = page.getByRole("dialog");
+    await campoHabito(page).fill("Caminhar");
+    await foto(page, `${tema}-habitos-criar`);
+    await botao(janela, "Salvar").click();
+    const editar = botao(page, "Caminhar no parque: editar");
+    await botao(page, "Caminhar: editar").click();
+    await campoHabito(page).fill("Caminhar no parque");
+    await janela.getByLabel("Quantas vezes").selectOption("5");
+    await botao(janela, "Salvar").click();
+    await expect(editar).toBeVisible();
+    await expect(page.locator(".habitos-tabela")).toContainText("5 vezes por semana");
+    await diaAtual(page).click();
+    await expect.poll(() => disco.gravacoes.length).toBe(3);
+    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "1");
+    await reabrirHabitos(page);
+    await expect(diaAtual(page)).toHaveAttribute("aria-pressed", "true");
+    await diaAtual(page).click();
+    await expect.poll(() => disco.gravacoes.length).toBe(4);
+    await reabrirHabitos(page);
+    await expect(diaAtual(page)).toHaveAttribute("aria-pressed", "false");
+    await editar.click();
+    await botao(janela, "Pausar").click();
+    await expect(page.locator(".habitos-tabela")).toContainText("Pausado");
+    await expect(diaAtual(page)).toHaveCount(0);
+    await foto(page, `${tema}-habitos-pausa`);
+    await editar.click();
+    await botao(janela, "Retomar").click();
+    await expect(diaAtual(page)).toBeVisible();
+    await editar.press("Enter");
+    await botao(janela, "Arquivar").press("Enter");
+    const voltar = botao(page, "Desarquivar Caminhar no parque");
+    await expect(voltar).toBeFocused();
+    await reabrirHabitos(page);
+    await expect(voltar).toBeVisible();
+    await expect(page.locator(".habitos-tabela")).toHaveCount(0);
+    await voltar.click();
+    await expect(editar).toBeVisible();
+    await botao(page, "Personagem").click();
+    await page.setViewportSize({ width: 900, height: 600 });
+    await janela.getByText("Cachos", { exact: true }).click();
+    await janela.getByText("Anil", { exact: true }).click();
+    await expect(janela.locator(".habito-provador .habito-retrato")).toBeInViewport({
+      ratio: 0.99,
+    });
+    await foto(page, `${tema}-habitos-visual`);
+    await botao(janela, "Salvar visual").click();
+    await expect(janela).toHaveCount(0);
+    await reabrirHabitos(page);
+    await botao(page, "Personagem").click();
+    await expect(radio(page, "Cachos")).toBeChecked();
+    await expect(radio(page, "Anil")).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(janela).toHaveCount(0);
+    expect(disco.gravacoes).toHaveLength(9);
+    await page.setViewportSize({ width: 1360, height: 852 });
+    for (const titulo of ["Ler por 20 minutos", "Cuidar das plantas", "Estudar desenho"]) {
+      await botao(page, "Novo hábito").click();
+      await campoHabito(page).fill(titulo);
+      await botao(janela, "Salvar").click();
+      await expect(botao(page, `${titulo}: editar`)).toBeVisible();
+    }
+    await diaAtual(page).nth(0).click();
+    await diaAtual(page).nth(1).click();
+    await expect.poll(() => disco.gravacoes.length).toBe(14);
+    await reabrirHabitos(page);
+    await expect(page.locator('.habitos-tabela [aria-pressed="true"]')).toHaveCount(2);
+    await expect(page.getByRole("img", { name: "Personagem radiante" })).toBeVisible();
+    await foto(page, `${tema}-habitos-semana`);
+    for (const width of [820, 540, 390, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      await foto(page, `${tema}-habitos-${width}`);
+    }
+    await expect(page.locator("#habitos")).not.toContainText(
+      /internet|conexão|fila|login|sincroniz/i,
+    );
+  });
+}
+
+test("Hábitos · só teclado, movimento reduzido e foco no calendário", async ({ page }) => {
+  const disco = await abrir(page);
+  await page.context().setOffline(true);
+  const tecla = (key: string) => page.keyboard.press(key);
+  const avancar = async (alvo: Locator) => {
+    for (let n = 0; n < 25; n++) {
+      if (await alvo.evaluate((el) => el === document.activeElement)) return;
+      await tecla("Tab");
+    }
+    await expect(alvo).toBeFocused();
+  };
+  for (const k of ["Tab", "Space", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]) await tecla(k);
+  await expect(page.locator("#habitos h1")).toBeFocused();
+  await avancar(botao(page, "Criar hábito"));
+  await tecla("Enter");
+  await avancar(campoHabito(page));
+  await page.keyboard.type("Alongar");
+  await tecla("Enter");
+  await expect(botao(page, "Alongar: editar")).toBeVisible();
+  await expect(page.locator("#habitos h1")).toBeFocused();
+  await avancar(diaAtual(page));
+  await tecla("Space");
+  await expect.poll(() => disco.gravacoes.length).toBe(2);
+  await expect(diaAtual(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(diaAtual(page)).toBeFocused();
+  await expect(page.locator(".habito-aceno")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".habito-retorno")).toHaveCSS("animation-name", "none");
+  await foto(page, "habitos-teclado");
+  await tecla("Enter");
+  await expect.poll(() => disco.gravacoes.length).toBe(3);
+  await expect(diaAtual(page)).toHaveAttribute("aria-pressed", "false");
+  const mes = page.getByRole("grid");
+  await avancar(mes.locator('[tabindex="0"]'));
+  await tecla("Home");
+  await expect(mes.getByRole("gridcell", { name: /^1 de / })).toBeFocused();
+  await tecla("ArrowDown");
+  await expect(mes.getByRole("gridcell", { name: /^8 de / })).toBeFocused();
+});
+
+test("Hábitos · falha de gravação mantém o texto e desfaz a marca sem recibo", async ({ page }) => {
+  const disco = await abrirHabitos(page);
+  await botao(page, "Criar hábito").click();
+  await campoHabito(page).fill("Ler");
+  disco.falharNaProximaGravacao("no_meio");
+  const janela = page.getByRole("dialog");
+  await botao(janela, "Salvar").click();
+  await expect(janela.getByRole("alert")).toBeVisible();
+  await expect(campoHabito(page)).toHaveValue("Ler");
+  await expect(janela).not.toContainText(/internet|conexão|fila|login|sincroniz/i);
+  expect(disco.gravacoes).toHaveLength(0);
+  await botao(janela, "Salvar").click();
+  await expect(diaAtual(page)).toBeVisible();
+  disco.falharNaProximaGravacao("no_meio");
+  await diaAtual(page).click();
+  await expect(page.getByRole("alert")).toContainText("Não foi possível salvar a marca");
+  await expect(diaAtual(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".habito-retorno")).toHaveCount(0);
+  expect(disco.gravacoes).toHaveLength(1);
+  await foto(page, "habitos-falha");
+  await diaAtual(page).click();
+  await expect.poll(() => disco.gravacoes.length).toBe(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await reabrirHabitos(page);
+  await expect(diaAtual(page)).toHaveAttribute("aria-pressed", "true");
 });

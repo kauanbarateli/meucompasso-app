@@ -5,7 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { Assinatura } from "../../../web/telas/assinatura.tsx";
 import "./menu.css";
 
-export const titulos = { tarefas: "Tarefas", notas: "Notas", ajustes: "Ajustes" };
+export const titulos = {
+  tarefas: "Tarefas",
+  notas: "Notas",
+  habitos: "Hábitos",
+  ajustes: "Ajustes",
+};
 export type Area = keyof typeof titulos;
 
 const Link: LinkNavegacao = ({ destino, children, onClick, ...props }) => (
@@ -145,6 +150,13 @@ export function MenuLocal({
             icone: "nota",
             atual: area === "notas",
             onClick: () => escolher("notas"),
+          },
+          {
+            href: "#habitos",
+            rotulo: "Hábitos",
+            icone: "alvo",
+            atual: area === "habitos",
+            onClick: () => escolher("habitos"),
           },
         ]}
         conta={

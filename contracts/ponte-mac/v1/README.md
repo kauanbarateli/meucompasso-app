@@ -193,3 +193,6 @@ O envio privado usa o mesmo comando do serviço sem passar pela fila de cópia. 
 O [contrato das notas locais](notas.md) descreve a extensão exclusiva da janela
 local, inclusive a inscrição no aviso de alterações. A janela conectada continua
 recusando esses pedidos.
+
+O [contrato de fotos locais](fotos.md) define `fotosDoMac`, os quatro destinos,
+o recorte em memória e a confirmação da troca na janela local.

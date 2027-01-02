@@ -1,11 +1,13 @@
 import CryptoKit
 import Darwin
 import Foundation
+import ShellKit
 
 /// Um banco único do app local. Ausência do diretório inteiro é a única primeira abertura.
 public final class LocalDatabase {
     public enum Issue: Error { case key, future, unreadable }
 
+    private let bank: BancoLocal
     private let store: ArmazemDoMotor
 
     public init(directory: URL) throws {
@@ -32,6 +34,7 @@ public final class LocalDatabase {
         do {
             let bank = try BancoLocal(arquivo: file, titular: "local", chave: key, tabela: .motor,
                                       criarPasta: false, exigirExistente: true)
+            self.bank = bank
             store = try ArmazemDoMotor(local: bank, novo: false)
         } catch FalhaDoBancoLocal.esquema(let version) where version > 1 {
             throw Issue.future
@@ -45,6 +48,14 @@ public final class LocalDatabase {
         let file = stage.appendingPathComponent("local.sqlite")
         let bank = try BancoLocal(arquivo: file, titular: "local", chave: key, tabela: .motor, criarPasta: false)
         _ = try ArmazemDoMotor(local: bank, novo: true)
+    }
+
+    package func photoID(_ slot: PhotoSlot) throws -> UUID? { try bank.photoID(slot) }
+
+    package func photoBytes(_ id: UUID) throws -> Data? { try bank.photoBytes(id) }
+
+    package func replacePhoto(_ slot: PhotoSlot, previous: UUID?, with photo: LocalPhoto?) throws {
+        try bank.replacePhoto(slot, previous: previous, with: photo)
     }
 
     public func read(after: String?, revision: String?) throws -> Data {

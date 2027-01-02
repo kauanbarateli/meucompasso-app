@@ -9,6 +9,12 @@ if [[ -e "$RUNNER_TEMP/local-ok" ]]; then
   cd "$out"
   shasum -a 256 -c SHA256.txt
   cmp provas.txt "$RUNNER_TEMP/local-ok"
+  if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms115* ]]; then
+    # As anotações públicas levam apenas os números da imagem sintética.
+    grep -E '^MS115 [0-9 ]+$' provas.txt | while IFS= read -r sample; do
+      printf '::notice title=MS-115::%s\n' "$sample"
+    done
+  fi
   exit
 fi
 work=$(mktemp -d "$RUNNER_TEMP/local.XXXXXX")
@@ -24,6 +30,13 @@ test -s dist/mac/local/licencas.txt
 if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114b* ]]; then
   pnpm --filter @app/mac exec vite build --config vite.prova-notas.ts --outDir "$work/roteiro" > "$log" 2>&1
   test -s "$work/roteiro/note-area.js"
+fi
+if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms115* ]]; then
+  pnpm --filter @app/mac exec vite build --config vite.prova-fotos.ts --outDir "$work/roteiro" > "$log" 2>&1
+  test -s "$work/roteiro/photos.js"
+  swiftc -O apps/mac/local/Provas/SyntheticPhoto.swift -o "$work/sample" > "$log" 2>&1
+  "$work/sample" "$work/sintetica.jpg"
+  printf 'MS115 6000 4000 %s\n' "$(stat -f%z "$work/sintetica.jpg")" >> "$work/steps"
 fi
 app="$work/prova/$name.app"
 binary="$app/Contents/MacOS/AppLocal"
@@ -51,6 +64,10 @@ for v in 1 2; do
   grep '^CDHash=' "$work/sig" >> "$work/hashes"
   if [[ $v = 1 ]]; then
     run first
+    if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms115* ]]; then
+      run photoFirst
+      cmp "$work/sintetica.jpg" "$app/Contents/Resources/sintetica.jpg"
+    fi
     if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114* ]]; then
       mkdir "$work/Notas"
       # O macOS concede a pasta à versão 1. A versão 2 só recebe o marcador salvo.
@@ -68,6 +85,12 @@ PYOPEN
   else
     [[ $(sort -u "$work/hashes" | wc -l) -eq 2 ]]
     run update
+    if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms115* ]]; then
+      run photoCrash
+      run photoRecover
+      cmp "$work/sintetica.jpg" "$app/Contents/Resources/sintetica.jpg"
+      echo 'OK original intacto' >> "$work/steps"
+    fi
     if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114* ]]; then
       run notes2
       if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114b* ]]; then
@@ -105,6 +128,7 @@ done
 bash apps/mac/local/montar.sh "$work" 2 release >"$log" 2>&1
 release="$work/release/$name.app"
 verify "$release"
+[[ ! -e "$release/Contents/Resources/sintetica.jpg" && ! -e "$release/Contents/Resources/photos.js" ]]
 [[ ! -e "$release/Contents/Resources/check.js" && ! -e "$release/Contents/Resources/note-area.js" ]]
 cmp apps/mac/identidade.json "$work/before.json"
 diff -qr "$app/Contents/Resources/pagina" "$release/Contents/Resources/pagina"

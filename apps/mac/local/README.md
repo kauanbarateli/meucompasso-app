@@ -42,3 +42,20 @@ Em outra abertura, o processo termina com SIGKILL após sincronizar metade do
 temporário. A versão anterior precisa estar inteira antes de retomar o texto
 pendente. Por último, um banco novo reindexa a mesma pasta, sem alterar os
 arquivos. O script confere que o pacote de entrega não inclui os roteiros.
+
+## Fotos e capas
+
+O [contrato das fotos](../../../contracts/ponte-mac/v1/fotos.md) descreve
+`fotosDoMac` e o uso com o recorte nativo existente. O alvo local mantém
+apenas a foto aplicada no banco. A seleção e o recorte pendente ficam na
+memória da janela. O motor continua lendo apenas as linhas de dados.
+
+Uma fotografia `so-mac-testes-app-local-ms115-...` gera um JPEG sintético de
+6000 × 4000 no Mac descartável. A janela de prova recebe o arquivo sem abrir
+o seletor. A primeira linha `MS115` registra largura, altura e bytes. Cada
+uma das cinco linhas seguintes registra, em milissegundos, preparação da
+prévia, recorte de Projeto, aplicação, carregamento por `Image.onload` e total.
+A prova usa a geometria da tela, a ponte, o banco e a rota local reais. Ela
+confere os quatro destinos e o original. Na segunda versão, uma interrupção
+antes do `COMMIT` testa se a referência e a imagem anterior continuam juntas.
+O pacote de entrega é conferido sem a imagem sintética e sem o roteiro.

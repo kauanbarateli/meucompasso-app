@@ -1,6 +1,7 @@
 import { lerProduto } from "@app/base/produto";
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { ProvedorDoCliente } from "@app/cliente/interface";
+import { TelaHabitos } from "@app/habitos/interface";
 import { ListaDeTarefas, ProvedorDeTarefas } from "@app/tarefas/interface";
 import { Icone } from "@app/ui";
 import { Activity, useCallback, useLayoutEffect, useMemo, useState } from "react";
@@ -39,6 +40,10 @@ function portaLocal(porta: PortaDeDados): PortaDeDados {
   };
 }
 
+function areaLocal(destino: string): destino is Area {
+  return Object.hasOwn(titulos, destino);
+}
+
 function focar(area: Area) {
   document.querySelector<HTMLElement>(`#${area} h1`)?.focus();
 }
@@ -51,7 +56,7 @@ function Moldura({ porta }: { porta: PortaDeDados }) {
   const ajustes = useAjustes(porta);
   const irPara = useCallback(
     (destino: string) => {
-      if (destino !== "ajustes" && destino !== "tarefas" && destino !== "notas") return;
+      if (!areaLocal(destino)) return;
       if (destino === "notas") registrarNotas(true);
       if (destino === area) focar(area);
       else {
@@ -80,6 +85,11 @@ function Moldura({ porta }: { porta: PortaDeDados }) {
           </main>
         </Activity>
         {abriuNotas && <NotasLocais visivel={area === "notas"} />}
+        {area === "habitos" && (
+          <main id="habitos" className="casca-conteudo">
+            <TelaHabitos semConta />
+          </main>
+        )}
         {area === "ajustes" && (
           <main id="ajustes" className="casca-conteudo">
             <AjustesLocais {...ajustes} />

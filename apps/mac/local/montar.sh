@@ -28,6 +28,9 @@ bin="$(swift build "${flags[@]}" --show-bin-path)/AppLocal"
 cp "$bin" "$app/Contents/MacOS/AppLocal"
 if [[ $mode = prova ]]; then
   cp apps/mac/local/Provas/check.js "$app/Contents/Resources/"
+  if [[ -f "$target/roteiro/photos.js" ]]; then
+    cp "$target/roteiro/photos.js" "$target/sintetica.jpg" "$app/Contents/Resources/"
+  fi
   if [[ -f "$target/roteiro/note-area.js" ]]; then
     cp "$target/roteiro/note-area.js" "$app/Contents/Resources/"
   fi

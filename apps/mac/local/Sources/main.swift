@@ -8,6 +8,7 @@ import WebKit
 final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     private var window: NSWindow?
     private var disk: LocalDisk?
+    private let photos = PhotoBridge()
     private var notes: NoteBridge?
     private weak var page: WKWebView?
     private(set) var saveAttempt: UUID?
@@ -37,11 +38,12 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
             directory = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
         }
         #endif
-        disk = LocalDisk(directory: directory)
+        let disk = LocalDisk(directory: directory)
+        self.disk = disk
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
-        let files = LocalFiles(resources.appendingPathComponent("pagina"))
+        let files = LocalFiles(resources.appendingPathComponent("pagina"), disk: disk)
         config.setURLSchemeHandler(files, forURLScheme: Identidade.esquemaDoPacote)
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "paginas")
@@ -84,6 +86,10 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
         #endif
     }
 
+    func applicationWillTerminate(_ notification: Notification) { photos.stop() }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { photos.reset() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { photos.reset() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -100,6 +106,11 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
     func userContentController(_ controller: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard trusted(message, page), let disk else { return (nil, "origem_recusada") }
+        if message.name == "ponte", let fields = message.body as? [String: Any],
+           fields["type"] as? String == "fotos" {
+            let result = await photos.reply(fields, window: window, disk: disk)
+            return (Ponte.resposta(result), nil)
+        }
         if message.name == "ponte", let fields = message.body as? [String: Any],
            fields["type"] as? String == "notas", let notes {
             let result = await notes.reply(fields, window: window)
@@ -205,9 +216,35 @@ private final class WindowTheme: NSObject, WKScriptMessageHandler {
 
 private final class LocalFiles: NSObject, WKURLSchemeHandler {
     private let files: Pacote
-    init(_ resources: URL) { files = Pacote(raiz: resources) }
+    private let disk: LocalDisk
+    private var pending = Set<ObjectIdentifier>()
+    init(_ resources: URL, disk: LocalDisk) {
+        files = Pacote(raiz: resources)
+        self.disk = disk
+    }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        if let url = task.request.url, task.request.httpMethod == "GET",
+           let id = RotaDaCapa.localPhoto(url) {
+            let key = ObjectIdentifier(task)
+            pending.insert(key)
+            Task {
+                let bytes = try? await disk.photoBytes(id)
+                guard pending.remove(key) != nil else { return }
+                guard let bytes, let response = HTTPURLResponse(
+                    url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+                        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                        "Content-Type": tipoDaMiniatura(bytes), "Content-Length": String(bytes.count),
+                    ]) else {
+                    task.didFailWithError(URLError(.fileDoesNotExist))
+                    return
+                }
+                task.didReceive(response)
+                task.didReceive(bytes)
+                task.didFinish()
+            }
+            return
+        }
         guard let url = task.request.url, task.request.httpMethod == "GET",
               let file = files.recurso(url),
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
@@ -219,7 +256,9 @@ private final class LocalFiles: NSObject, WKURLSchemeHandler {
         task.didReceive(file.dados)
         task.didFinish()
     }
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
+        pending.remove(ObjectIdentifier(task))
+    }
 }
 
 let app = NSApplication.shared

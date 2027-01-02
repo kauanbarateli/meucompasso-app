@@ -42,13 +42,14 @@ function revelarFoco(alvo: HTMLElement) {
   });
 }
 
-export function TelaHabitos() {
+export function TelaHabitos({ semConta = false }: { semConta?: boolean } = {}) {
   const consulta = useRotina();
   const aparencia = usePersonagem();
   // Uma recusa descarta as janelas e seus rascunhos, inclusive se a permissão voltar.
   return (
     <ConteudoDaRotina
       key={consulta.semPermissao ? "sem-acesso" : "rotina"}
+      semConta={semConta}
       consulta={consulta}
       aparencia={aparencia}
     />
@@ -56,9 +57,11 @@ export function TelaHabitos() {
 }
 
 function ConteudoDaRotina({
+  semConta,
   consulta,
   aparencia,
 }: {
+  semConta: boolean;
   consulta: ReturnType<typeof useRotina>;
   aparencia: ReturnType<typeof usePersonagem>;
 }) {
@@ -116,6 +119,14 @@ function ConteudoDaRotina({
   const desarquivar = useDesarquivar(revalidar);
   const focarArquivado = useFocoNoArquivado(Boolean(editando), rotina);
   const nada = rotina && !rotina.habitos.length && !rotina.arquivados.length;
+  // Ao salvar o primeiro hábito, o convite que abriu a janela dá lugar à semana.
+  const estavaVazia = useRef(false);
+  useEffect(() => {
+    if (!semConta || nada === undefined) return;
+    if (estavaVazia.current && !nada && document.activeElement === document.body)
+      titulo.current?.focus();
+    estavaVazia.current = nada;
+  }, [nada, semConta]);
   const nivel = rotina && !falha ? expressao(rotina) : 0;
   const saudacao = nada
     ? "Vamos começar?"
@@ -147,17 +158,19 @@ function ConteudoDaRotina({
           <Icone nome="perfil" tamanho={18} />
           <span>Personagem</span>
         </Botao>
-        <Botao
-          variante="horizonte"
-          aria-label="Novo hábito"
-          data-comando="habitos.novo"
-          aria-describedby={semInternet}
-          disabled={!rotina || Boolean(semInternet)}
-          onClick={(evento) => criar({ acionador: evento.currentTarget })}
-        >
-          <Icone nome="mais" tamanho={18} />
-          <span>Novo hábito</span>
-        </Botao>
+        {(!semConta || (rotina && !nada)) && (
+          <Botao
+            variante="horizonte"
+            aria-label="Novo hábito"
+            data-comando="habitos.novo"
+            aria-describedby={semInternet}
+            disabled={!rotina || Boolean(semInternet)}
+            onClick={(evento) => criar({ acionador: evento.currentTarget })}
+          >
+            <Icone nome="mais" tamanho={18} />
+            <span>Novo hábito</span>
+          </Botao>
+        )}
       </header>
       {!rotina && erro && (
         <SemLeitura titulo="Hábitos" semPermissao={semPermissao} tentarDeNovo={tentarDeNovo} />
@@ -170,7 +183,11 @@ function ConteudoDaRotina({
       {rotina && (
         <>
           <Avisos
-            falha={falha ?? desarquivar.falha}
+            falha={
+              semConta && falha
+                ? "Não foi possível salvar a marca. Confira o dia e tente de novo."
+                : (falha ?? desarquivar.falha)
+            }
             desatualizado={Boolean(erro)}
             tentarDeNovo={tentarDeNovo}
             mudancas={mudancas}
@@ -196,6 +213,16 @@ function ConteudoDaRotina({
           >
             <div className="habito-saudacao">
               <h2>{saudacao}</h2>
+              {semConta && nada && (
+                <Botao
+                  variante="horizonte"
+                  data-comando="habitos.novo"
+                  onClick={(e) => criar({ acionador: e.currentTarget })}
+                >
+                  <Icone nome="mais" tamanho={18} />
+                  Criar hábito
+                </Botao>
+              )}
               {nada ? null : total && total.total > 0 ? (
                 <div aria-live="polite" aria-atomic="true">
                   <p>
@@ -234,7 +261,7 @@ function ConteudoDaRotina({
               </>
             )}
           </section>
-          {nada && (
+          {!semConta && nada && (
             <TelaEstado titulo="Nenhum hábito ainda" icone="lista">
               <Botao
                 variante="horizonte"
@@ -307,6 +334,7 @@ function ConteudoDaRotina({
             <Vestuario
               key={provador.abertura}
               acionador={provador.acionador}
+              semConta={semConta}
               inicial={visual}
               consulta={aparencia}
               fechar={() => fecharProvador(provador.abertura)}
