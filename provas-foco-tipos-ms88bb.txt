@@ -1,0 +1,4 @@
+provas/foco-tipos-ms88bb (77fc0fbccb72f192b11ab798bb3b19282d1b1dae): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 45 s
