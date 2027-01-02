@@ -1,0 +1,6 @@
+provas/foco-ms104local (ad0c9aa52440541beb9007b0acfc45adaaf0fa25): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 101 s, 1375 passaram, 0 falharam, 226 pulados
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":191,"hoje_ms":51,"criar_ms":22,"editar_ms":21,"mover_ms":86}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2440,"a":239,"manutencao 4321":224,"nada disso":221}}
