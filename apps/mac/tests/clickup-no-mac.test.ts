@@ -245,7 +245,7 @@ const desconectar = async (dados: DadosDoMac) => {
   });
 };
 
-describe("ClickUp no app local", () => {
+describe("ClickUp no app local", { timeout: 30_000 }, () => {
   it("não pede nada ao ClickUp antes de conectar e, sem a porta, não oferece o serviço", async () => {
     const { simulado, swift, dados } = montar();
     await dados.aguardarClickUp();

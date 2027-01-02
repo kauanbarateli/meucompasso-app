@@ -527,15 +527,17 @@ export function criarSincronia(deps: DependenciasDoClickUp, outrasFontes: readon
       deps.agendar(milissegundosDeEspera, () => void acordar());
     };
     for (;;) {
-      const proximo = await acesso.transacao((leitura) => {
+      // O passo leva funções, e a transação devolve cópia do que retorna: ele sai por fora.
+      const achados: { conta: ContaDoClickUp; passo: Passo }[] = [];
+      await acesso.transacao((leitura) => {
         const ativas = contas.listar(leitura).filter((c) => usavel(c) && !paradas.has(c.id));
         for (const fonte of fontes)
           for (const conta of ativas) {
             const passo = fonte(leitura, conta);
-            if (passo) return { conta, passo };
+            if (passo) return void achados.push({ conta, passo });
           }
-        return null;
       });
+      const [proximo] = achados;
       if (!proximo) return;
       const { conta, passo } = proximo;
       const estado = estadoDa(conta.id);
