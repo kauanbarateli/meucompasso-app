@@ -1,0 +1,30 @@
+{
+  "name": "@app/cliente",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./comandos": "./comandos.ts",
+    "./dados": "./dados.ts",
+    "./diagnostico": "./diagnostico.ts",
+    "./envio": "./envio.ts",
+    "./http": "./http.ts",
+    "./privadas": "./privadas.ts",
+    "./interface": "./interface.tsx",
+    "./local": "./local.ts",
+    "./mac": "./mac.ts",
+    "./rascunho": "./rascunho.ts",
+    "./rascunhos-interface": "./rascunhos-interface.tsx",
+    "./lote": "./lote.ts"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/sync": "workspace:*",
+    "@tanstack/react-query": "5.108.9"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  }
+}
