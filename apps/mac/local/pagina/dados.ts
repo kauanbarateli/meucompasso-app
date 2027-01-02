@@ -15,6 +15,7 @@ import { montarAreaDeCaptura } from "@app/captura/local";
 import { criarOperacao, FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { abrirDadosLocais } from "@app/cliente/local";
 import { type CanalDaPonte, capasDoMac, fotosDosLivros, notasDoMac } from "@app/cliente/mac";
+import type { PedidoDeConexao } from "@app/conexoes/local";
 import { areaDeAjustes } from "@app/conta/local";
 import { aceiteDoCurso, estadoDoCurso } from "@app/estudos/contrato";
 import {
@@ -28,8 +29,10 @@ import { areaDeHabitos, contribuicoesNoAparelho } from "@app/habitos/local";
 import { montarAreaDeNotas, notaVinculavelNoApp } from "@app/notas/local";
 import { montarAreaDoPainel } from "@app/painel/local";
 import { montarAreaDeProjetos } from "@app/projetos/local";
+import { FalhaDaArea } from "@app/sync/area";
 import { montarAreaDeTarefas } from "@app/tarefas/local";
 import { type LocalIssue, localStore } from "./armazem.ts";
+import { type ClickUpDoAparelho, montarClickUpDoMac } from "./clickup.ts";
 import { comCapturaEmNota, DESTINOS_NO_APP } from "./destinos-da-captura.ts";
 import { comFinancas } from "./financas-no-app.ts";
 import { fontesDaBusca } from "./fontes-da-busca.ts";
@@ -115,21 +118,41 @@ function withBookPhotos(port: PortaDeDados, channel?: CanalDaPonte): PortaDeDado
   };
 }
 
-/** `avisar` recebe o motivo de o banco não abrir, antes de o executor o trocar por uma falha geral. */
+/** A porta de dados do app local, com o que só existe com contas conectadas neste Mac. */
+export interface DadosDoMac extends PortaDeDados {
+  /** Conectar não é um comando: a chave não passa por recibo nem por registro (ADR 0153). */
+  conectarPorChave(pedido: PedidoDeConexao): Promise<{ conexao: string }>;
+  /** Resolve quando o ciclo do ClickUp em andamento acaba. */
+  aguardarClickUp(): Promise<void>;
+}
+
+/**
+ * `avisar` recebe o motivo de o banco não abrir, antes de o executor o trocar por uma falha geral.
+ * `doClickUp` é a porta que o Swift cumpre; sem ela, não há serviço para conectar.
+ */
 export function abrirDadosDoMac(
   avisar?: (motivo: LocalIssue) => void,
   canal?: CanalDaPonte,
-): PortaDeDados {
+  doClickUp?: ClickUpDoAparelho,
+): DadosDoMac {
   const native = (globalThis as { __capaRealNoMac?: boolean }).__capaRealNoMac === true;
   const catalog: CatalogoDeCapas | undefined = native ? capasDoMac(canal) : undefined;
   const pasta = notasDoMac(canal);
   const notas = montarAreaDeNotas(pasta);
   const fusoDoMac = () => fuso(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const { contas, clickup } = montarClickUpDoMac({
+    aparelho: doClickUp,
+    novoId: () => ids.novo(),
+    agora: () => relogio.agora(),
+  });
   const porta = abrirDadosLocais({
     conta: ESTE_MAC,
     armazem: localStore(canal, avisar),
     areas: [
-      montarAreaDeTarefas({ excluidasVencem: false, origens: [origemDeEstudosNoApp] }),
+      montarAreaDeTarefas({
+        excluidasVencem: false,
+        origens: [origemDeEstudosNoApp, ...(clickup ? [clickup.origem] : [])],
+      }),
       montarAreaDeAgenda(),
       areaDeAjustes(ESTE_MAC),
       areaDeHabitos(ESTE_MAC),
@@ -150,12 +173,44 @@ export function abrirDadosDoMac(
       montarAreaDeFinancas({ ids, titular: ESTE_MAC }),
       montarAreaDeCaptura(DESTINOS_NO_APP),
       montarAreaDoPainel(),
+      contas.area,
+      ...(clickup ? [clickup.area] : []),
     ],
-    deFora: [notas, montarAreaDeBusca(fontesDaBusca(pasta, notas)), capasDaBiblioteca(catalog)],
+    deFora: [
+      notas,
+      montarAreaDeBusca(fontesDaBusca(pasta, notas)),
+      capasDaBiblioteca(catalog),
+      contas.deFora,
+      ...(clickup ? [clickup.deFora] : []),
+    ],
     relogio,
     fuso: fusoDoMac,
   });
   const comDinheiro = comFinancas(porta, { ids, relogio, fuso: fusoDoMac, titular: ESTE_MAC });
   const local = comCapturaEmNota(comCadernoDoCurso(comDinheiro), { ids, relogio });
-  return native ? withBookPhotos(local, canal) : local;
+  const dados = native ? withBookPhotos(local, canal) : local;
+  // O que ficou por fazer na última vez recomeça na abertura, sem segurá-la.
+  if (clickup) void dados.consultar("abrirClickUp").catch(() => undefined);
+  return {
+    ...dados,
+    async conectarPorChave(pedido) {
+      const conectada = await contas.conectarPorChave(dados, pedido).catch((erro: unknown) => {
+        if (erro instanceof FalhaDaArea) throw new FalhaDeDados(erro.codigo, erro.message);
+        throw erro;
+      });
+      if (pedido.trazer && pedido.servico === "clickup") {
+        const trazer = {
+          command: "descobrirClickUp",
+          entity_id: ids.novo(),
+          observed_version: null,
+          changes: { connection_id: { next: conectada.conexao }, trazer: { next: true } },
+        };
+        // A conta já está ligada: se o pedido falhar, a tela ainda oferece trazer.
+        await dados.enviar(criarOperacao(trazer, { ids, relogio })).catch(() => undefined);
+      }
+      void clickup?.sincronia.acordar();
+      return conectada;
+    },
+    aguardarClickUp: async () => clickup?.sincronia.ocioso(),
+  };
 }

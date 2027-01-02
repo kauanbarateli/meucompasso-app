@@ -45,8 +45,15 @@ Comandos: `desconectarServico`, `descobrirClickUp`, `escolherListaClickUp`, `agr
 
 Conectar não é um comando: a chave não passa pela porta de dados, que guarda o resumo de cada envio. A porta que `abrirDadosDoMac` devolve tem `conectarPorChave({servico, chave, permissoes, reconectar?, trazer?})`, com a mesma assinatura da tela da web, que resolve em `{conexao}` ou rejeita com `FalhaDeDados` (`chave_invalida`, `chave_recusada`, `chave_sem_acesso`, `outra_conta`, `limite_de_contas`, `muitas_tentativas`, `sem_internet`, `sem_resposta`, `servico_indisponivel`).
 
-Tarefas trazidas aparecem nas listas de Tarefas e do dia com `source: {id: "clickup", name: "ClickUp", original_status, pending?, outdated?}`. `outdated` quer dizer que a chave foi recusada, falta neste Mac ou foi desconectada: a tarefa fica como estava.
+Tarefas trazidas aparecem nas listas de Tarefas e do dia com `source: {id: "clickup", name: "ClickUp", original_status, pending?, outdated?, space?, list?, url?}`. `outdated` quer dizer que a chave foi recusada, falta neste Mac ou foi desconectada: a tarefa fica como estava.
 
 ## Fronteiras
 
 `modules/clickup/local.ts` não importa os conectores. Ele declara do que precisa, e `apps/mac/local/pagina` cumpre com `@app/conectores/clickup` sobre a porta nativa, convertendo `Request` em `PedidoAoClickUp`. O mapa de módulos não muda.
+
+## O que muda em relação à web
+
+- A busca de espaços e a carga rodam na página, com o app aberto: ao abrir, ao pedir e a cada 15 minutos. O teto é de 90 chamadas por minuto por conta, e a espera pedida pelo ClickUp é respeitada (entre 5 segundos e 5 minutos).
+- Sem resposta, a conta descansa um minuto. Uma alteração que pode ter chegado é conferida na origem (depois desse minuto e então 1, 5, 15 e 60 minutos depois) e nunca é enviada outra vez; sem achar, fica em revisão para a pessoa encerrar.
+- Não há avisos do ClickUp, delegação e volta pelo histórico, nem reordenação das tarefas trazidas.
+- Se o app fechar entre o Swift guardar a chave e a página gravar a conta, a chave fica no Chaveiro sem conta que a use. Conectar de novo grava por cima.

@@ -36,3 +36,7 @@ Provas acrescentadas (não executadas neste Mac): `packages/conectores/tests/cli
 A capacidade `clickup.anotacoes` autoriza o aplicativo a ler e alterar anotações e consultar opções; `clickup.ler` permite ao agente de fora apenas a projeção delegada das tarefas trazidas. Uma concessão antiga do aplicativo precisa incluir a nova capacidade no aceite.
 
 A volta pelo histórico propõe somente acrescentar a identidade da conexão; o conector a confere novamente antes de enviar. Ao confirmar a volta, o serviço agenda uma carga respeitando o intervalo mínimo de 60 segundos da conexão; a cópia pessoal recebe a tarefa quando ela é confirmada.
+
+## App local do Mac
+
+No app local não há serviço: `local.ts` guarda tudo no banco do Mac, roda a busca e a carga com o app aberto e só envia o que a pessoa confirmou. Quem fala com o ClickUp é o Swift, pela `PortaDoClickUp` do `contrato.ts`; a chave fica no Chaveiro e não volta à página ([ADR 0153](../../docs/adr/0153-clickup-no-app-local.md)). Testes: `modules/clickup/tests/porta-local.test.ts` e `apps/mac/tests/clickup-no-mac.test.ts`, com ClickUp e Chaveiro de faz de conta.

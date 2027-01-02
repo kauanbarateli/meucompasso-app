@@ -301,7 +301,7 @@ export function criarOperacoesLocais(deps: DependenciasDoClickUp, ganchos: Ganch
   function comando<Campos>(regras: Regras<Campos>): ComandoLocal {
     return {
       operacao: "editar",
-      campos: regras.campos as ComandoLocal["campos"],
+      campos: regras.campos as NonNullable<ComandoLocal["campos"]>,
       ...(regras.jaCumprido && { jaCumprido: regras.jaCumprido }),
       impedimento(leitura, id, campos, { agora }) {
         const op = operacao(leitura, id)?.campos;

@@ -60,3 +60,5 @@ A tela mostra as permissões concedidas por conta e explica a diferença entre v
 
 O envio do Gmail tem finalidade e permissão próprias, pedidas por conta na primeira escolha, sem retirar a leitura quando recusadas. A composição instala apenas o simulador; a aprovação e a prova do Google real dependem do responsável.
 Vínculos do Google Drive ficam fora da busca geral até haver consulta à origem fora da transação; a busca do Drive permanece disponível na origem.
+
+No app local do Mac, `local.ts` guarda só o número da conta, o nome dela e as permissões. Conectar é `conectarPorChave`, fora dos comandos: a chave segue para o aparelho, que a testa e a guarda. Desconectar apaga a chave antes de desligar a conta ([ADR 0153](../../docs/adr/0153-clickup-no-app-local.md)).

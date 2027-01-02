@@ -1,7 +1,25 @@
-/** Os eventos das contas Google na cópia do Mac: só para leitura, com as regras do serviço. */
+/**
+ * O que o app local usa de Conexões: as contas por chave e os eventos das contas Google na cópia do
+ * Mac, estes só para leitura, com as regras do serviço.
+ */
 import type { Visao } from "@app/sync/motor";
 import { linkSeguroDoGoogle } from "./lib/link-google.ts";
 
+export {
+  APRESENTACAO_DO_CLICKUP,
+  FORMATO_DA_CHAVE_DO_CLICKUP,
+  PERMISSOES_DO_CLICKUP,
+} from "./lib/clickup-dados.ts";
+export {
+  type ChaveNoAparelho,
+  type ContaDoServico,
+  type ContasNoMac,
+  montarContasNoMac,
+  type PedidoDeConexao,
+  type PortaDasContas,
+  type ProvedorNoMac,
+  type RecusaNoAparelho,
+} from "./lib/contas-no-mac.ts";
 export { inicioDaJanela as inicioDaJanelaDeEventosGoogle } from "./lib/janela-google.ts";
 
 type Resposta = "accepted" | "tentative" | "declined" | "needsAction" | null;

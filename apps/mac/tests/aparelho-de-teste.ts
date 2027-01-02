@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { pastaEmMemoria } from "../../../modules/notas/tests/pasta-em-memoria.ts";
 import { ponteEmMemoria } from "../../../modules/notas/tests/ponte-em-memoria.ts";
 import { armazemDoMac } from "../../../packages/sync/tests/armazem-do-mac.ts";
+import type { ClickUpDoAparelho } from "../local/pagina/clickup.ts";
 import { abrirDadosDoMac, ids, relogio } from "../local/pagina/dados.ts";
 
 const contract = "ponte-mac/v1";
@@ -57,7 +58,8 @@ export function aparelho(iniciais?: Parameters<typeof armazemDoMac>[0]) {
   return {
     disco,
     pasta,
-    abrir: () => abrirDadosDoMac(undefined, { postMessage }),
+    abrir: (doClickUp?: ClickUpDoAparelho) =>
+      abrirDadosDoMac(undefined, { postMessage }, doClickUp),
     /** A próxima gravação que levar uma linha começada assim não entra no disco. */
     falharAoGravar(comeco: string) {
       derrubar = comeco;

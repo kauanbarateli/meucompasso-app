@@ -415,7 +415,7 @@ export function criarAlteracaoLocal(
           falha: undefined,
         });
         return nova.success
-          ? (nova.data as DadosDaTarefa)
+          ? ({ ...nova.data, conferidaEm } as DadosDaTarefa)
           : { ...dados, falha: "grande", conferidaEm };
       });
       return { situacao: "seguir" };
