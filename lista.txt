@@ -1,0 +1,62 @@
+capturas: 32 · 4.0 MB
+roteiro: 12 passaram, 2 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms97btelab-avisos-janela.spec.ts › Avisos · Ajustes na janela compacta e clique com a central aberta
+Error: expect(locator).toBeInViewport() failed
+
+Locator:  locator('a[href="#ajustes"]')
+Expected: in viewport
+Received: viewport ratio 0.8055555820465088
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeInViewport" locator('a[href="#ajustes"]') with timeout 5000ms
+  - waiting for locator('a[href="#ajustes"]')
+    14 × locator resolved to <a href="#ajustes" class="menu-item" title="Ainda não há cópia de segurança" aria-description="Ainda não há cópia de segurança">…</a>
+       - unexpected value "viewport ratio 0.8055555820465088"
+
+vermelho: [safari] tarefas-moldura-ms97btelab-avisos-janela.spec.ts › Avisos · Ajustes na janela compacta e clique com a central aberta
+Error: expect(locator).toBeInViewport() failed
+
+Locator:  locator('a[href="#ajustes"]')
+Expected: in viewport
+Received: viewport ratio 0.8055555820465088
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeInViewport" locator('a[href="#ajustes"]') with timeout 5000ms
+  - waiting for locator('a[href="#ajustes"]')
+    14 × locator resolved to <a href="#ajustes" class="menu-item" title="Ainda não há cópia de segurança" aria-description="Ainda não há cópia de segurança">…</a>
+       - unexpected value "viewport ratio 0.8055555820465088"
+
+avisos/memoria-aberto-pelo-historico.png
+avisos/memoria-claro-ajustes.png
+avisos/memoria-claro-central.png
+avisos/memoria-claro-estreita.png
+avisos/memoria-claro-negada.png
+avisos/memoria-claro-ocultos.png
+avisos/memoria-claro-tarefa.png
+avisos/memoria-claro-vazia.png
+avisos/memoria-grafite-ajustes.png
+avisos/memoria-grafite-central.png
+avisos/memoria-grafite-estreita.png
+avisos/memoria-grafite-negada.png
+avisos/memoria-grafite-ocultos.png
+avisos/memoria-grafite-tarefa.png
+avisos/memoria-grafite-vazia.png
+avisos/memoria-historico.png
+avisos/safari-aberto-pelo-historico.png
+avisos/safari-claro-ajustes.png
+avisos/safari-claro-central.png
+avisos/safari-claro-estreita.png
+avisos/safari-claro-negada.png
+avisos/safari-claro-ocultos.png
+avisos/safari-claro-tarefa.png
+avisos/safari-claro-vazia.png
+avisos/safari-grafite-ajustes.png
+avisos/safari-grafite-central.png
+avisos/safari-grafite-estreita.png
+avisos/safari-grafite-negada.png
+avisos/safari-grafite-ocultos.png
+avisos/safari-grafite-tarefa.png
+avisos/safari-grafite-vazia.png
+avisos/safari-historico.png
