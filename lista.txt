@@ -1,0 +1,68 @@
+capturas: 6 · 0.3 MB
+roteiro: 0 passaram, 6 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms104base-abertura-local.spec.ts › Abertura local · chave_perdida interrompe a leitura sem escrever
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 0
+
+  Array [
+-   "estado",
+    "motorLer",
+  ]
+vermelho: [safari] tarefas-moldura-mc30-01ms104base-abertura-local.spec.ts › Abertura local · chave_perdida interrompe a leitura sem escrever
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 0
+
+  Array [
+-   "estado",
+    "motorLer",
+  ]
+vermelho: [memoria] tarefas-moldura-mc30-01ms104base-abertura-local.spec.ts › Abertura local · banco_ilegivel interrompe a leitura sem escrever
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 0
+
+  Array [
+-   "estado",
+    "motorLer",
+  ]
+vermelho: [safari] tarefas-moldura-mc30-01ms104base-abertura-local.spec.ts › Abertura local · banco_ilegivel interrompe a leitura sem escrever
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 0
+
+  Array [
+-   "estado",
+    "motorLer",
+  ]
+vermelho: [memoria] tarefas-moldura-mc30-01ms104base-abertura-local.spec.ts › Abertura local · versao_mais_nova interrompe a leitura sem escrever
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 0
+
+  Array [
+-   "estado",
+    "motorLer",
+  ]
+vermelho: [safari] tarefas-moldura-mc30-01ms104base-abertura-local.spec.ts › Abertura local · versao_mais_nova interrompe a leitura sem escrever
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 0
+
+  Array [
+-   "estado",
+    "motorLer",
+  ]
+abertura/banco_ilegivel-claro.png
+abertura/banco_ilegivel-grafite.png
+abertura/chave_perdida-claro.png
+abertura/chave_perdida-grafite.png
+abertura/versao_mais_nova-claro.png
+abertura/versao_mais_nova-grafite.png
