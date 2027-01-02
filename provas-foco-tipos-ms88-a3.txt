@@ -1,0 +1,50 @@
+provas/foco-tipos-ms88-a3 (8c0dcafecfdc6ea0cd2d4b54d40c97ef8e4a671b): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 28 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/moldura.spec.tsx:590:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      588 │   const antes = await painel.evaluate((el) => el.scrollTop);
+      589 │   expect(antes).toBeGreaterThan(0);
+    > 590 │   pasta.porFora.escrever("Diário.md", longa + "\n\nFim do diário.");
+          │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      591 │   await avisarMudanca(page);
+      592 │   await expect(texto(page)).toContainText("Fim do diário.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      588 588 │     const antes = await painel.evaluate((el) => el.scrollTop);
+      589 589 │     expect(antes).toBeGreaterThan(0);
+      590     │ - ··pasta.porFora.escrever("Diário.md",·longa·+·"\n\nFim·do·diário.");
+          590 │ + ··pasta.porFora.escrever("Diário.md",·`${longa}\n\nFim·do·diário.`);
+      591 591 │     await avisarMudanca(page);
+      592 592 │     await expect(texto(page)).toContainText("Fim do diário.");
+  modules/estudos/lib/area-no-aparelho.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      217 217 │     sessoesOndeEstao(
+      218 218 │       plano,
+      219     │ - ····sessoesNaAgendaNoAparelho(leitura,·plano.sessions.map(({·id·})·=>·id·as·Id),·fuso),
+          219 │ + ····sessoesNaAgendaNoAparelho(
+          220 │ + ······leitura,
+          221 │ + ······plano.sessions.map(({·id·})·=>·id·as·Id),
+          222 │ + ······fuso,
+          223 │ + ····),
+      220 224 │     );
+      221 225 │
+      ······· │
+      259 263 │         momento,
+      260 264 │       );
+      261     │ - ····retirarSessoesDeEstudoNoAparelho(escrita,·saem.map(({·id·})·=>·id·as·Id),·alteracao);
+          265 │ + ····retirarSessoesDeEstudoNoAparelho(
+          266 │ + ······escrita,
+          267 │ + ······saem.map(({·id·})·=>·id·as·Id),
+          268 │ + ······alteracao,
+          269 │ + ····);
+      262 270 │       gravar(escrita, PLANO, linha.id, linha.version + 1, {
+      263 271 │         state: linha.state,
+      ······· │
+      384 392 │       ...todos<PlanoGravado>(escrita, PLANO)
+      385 393 │         .filter(({ state }) => ids.has(lerPlano(state).course_id))
+      386     │ - ······.map(({·id·})·=>·()·=>·escrita.apagar(PLANO,·id)),
+          394 │ + ······.map(
