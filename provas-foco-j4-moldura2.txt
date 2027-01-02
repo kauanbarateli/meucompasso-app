@@ -1,0 +1,4 @@
+provas/foco-j4-moldura2 (08ea5390caee4a71e836b60ce12b1a512c2aa389): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 219 s, 70 passaram, 0 falharam, 0 pulados
