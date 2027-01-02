@@ -1,0 +1,4 @@
+provas/foco-tipos-ms93-copia-b (f89743808f369613219a46e369427d7e11d87096): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 42 s
