@@ -1,0 +1,4 @@
+provas/foco-j3b (11d269f848335d58b1935629f70ea6dc87fb0f01): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 32 s, 300 passaram, 0 falharam, 0 pulados
