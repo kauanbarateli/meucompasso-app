@@ -1,0 +1,50 @@
+provas/foco-tipos-ms90a (2bd05db30c0703e78405cf379adeb512778ef806): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/pagina/destinos-da-captura.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      124 124 │   /** Descarta a nota que a conversão acabou de criar: o arquivo vai para Excluídas. */
+      125 125 │   const desfazerNota = (porta: PortaDeDados, id: string, gerar: Gerar) =>
+      126     │ - ··porta.enviar(
+      127     │ - ····criarOperacao({·...pedidoDe("desfazerCriacaoDeNota",·id,·1),·changes:·{}·},·gerar),
+      128     │ - ··);
+          126 │ + ··porta.enviar(criarOperacao({·...pedidoDe("desfazerCriacaoDeNota",·id,·1),·changes:·{}·},·gerar));
+      129 127 │
+      130 128 │   /**
+  apps/mac/tests/captura-no-mac.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       94  94 │         mais: false,
+       95  95 │       });
+       96     │ - ····await·expect(
+       97     │ - ······mandar(dados,·restaurar({·id:·captura.id,·version:·4·})),
+       98     │ - ····).resolves.toMatchObject({·result:·"applied",·version:·5·});
+           96 │ + ····await·expect(mandar(dados,·restaurar({·id:·captura.id,·version:·4·}))).resolves.toMatchObject({
+           97 │ + ······result:·"applied",
+           98 │ + ······version:·5,
+           99 │ + ····});
+       99 100 │       expect((await capturas(um.abrir())).arquivadas).toMatchObject([{ text: "Outro texto" }]);
+      100 101 │       // Não há fila de sincronização no app local.
+      ······· │
+      163 164 │       // Convertida não se edita.
+      164 165 │       await expect(
+      165     │ - ······mandar(dados,·editar({·...captura,·version:·2·},·{·text:·{·seen:·captura.text,·next:·"x"·}·})),
+          166 │ + ······mandar(
+          167 │ + ········dados,
+          168 │ + ········editar({·...captura,·version:·2·},·{·text:·{·seen:·captura.text,·next:·"x"·}·}),
+          169 │ + ······),
+      166 170 │       ).resolves.toMatchObject({ result: "rejected", code: CODIGOS.jaConvertida });
+      167 171 │
+      ······· │
+      294 298 │         mandar(
+      295 299 │           dados,
+      296     │ - ········desfazerConversao(
+      297     │ - ··········{·id:·captura.id,·version:·2·},
+      298     │ - ··········{·type:·"sessao_de_estudo",·id:·sessao·},
+      299     │ - ········),
+          300 │ + ········desfazerConversao({·id:·captura.id,·version:·2·},·{·type:·"sessao_de_estudo",·id:·sessao·}),
+      300 301 │         ),
+      301 302 │       ).resolves.toMatchObject({ result: "rejected", code: CODIGOS.destinoIndisponivel });
+      ······· │
