@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms94-restaurar-b (9a5bde9e7bb978627cf6702db390e4a4e7633200): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 217 s, 587 passaram, 0 falharam, 8 pulados
