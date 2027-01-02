@@ -44,10 +44,6 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
         else { return NSApp.terminate(nil) }
         var directory = base.appendingPathComponent(id + ".dados", isDirectory: true)
         #if PROVA_LOCAL
-        if CommandLine.arguments[1].hasPrefix("photoStart-") {
-            let scenario = String(CommandLine.arguments[1].split(separator: "-")[1])
-            directory = base.appendingPathComponent(id + "." + scenario + ".dados", isDirectory: true)
-        }
         do { try WindowTrial.prepare(directory) }
         catch { proofMark("Falha nos dados da janela de cópia"); exit(79) }
         // A mesma permissão de pasta, agora com um banco que nunca viu as notas.
@@ -161,7 +157,6 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
         window.makeKeyAndOrderFront(nil)
         #if PROVA_LOCAL
         proofMark("janela aberta")
-        proofMark("janela \(window.windowNumber)")
         prove(view)
         #endif
     }
