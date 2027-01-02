@@ -1,0 +1,38 @@
+provas/foco-ms88-a4 (a8a6079645d67bb0cf5807f30c6ff237bc0e67a6): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 56 s, 566 passaram, 9 falharam, 0 pulados
+  1x Estudos no app local cria o caderno junto do curso, e o pedido repetido não cria outro ⇒ TypeError: janela.addEventListener is not a function at Object.observar (/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/mac.ts:1782:14) at observar (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/arquivos.ts:370:11) at /home/runner/work/meucompasso-app/meucom
+  1x Estudos no app local não cria o curso quando o caderno não entra, e o reenvio completa os dois ⇒ TypeError: janela.addEventListener is not a function at Object.observar (/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/mac.ts:1782:14) at observar (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/arquivos.ts:370:11) at /home/runner/work/meucompasso-app/meucom
+  1x planos no aparelho põe as sessões na Agenda própria e as mostra como tarefas do dia ⇒ AssertionError: expected { itens: [ { …(2) }, { …(2) } ] } to match object { itens: [ { tarefa: { …(2) } } ] } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node
+  1x planos no aparelho fixa, replaneja e exclui, deixando a fixada ⇒ AssertionError: expected [] to have a length of 1 but got +0 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1864
+  1x Projetos no aparelho repetir o pedido não faz duas vezes, e a versão antiga não passa por cima ⇒ AssertionError: expected [ 'Oficina nova', 'Acervo' ] to deeply equal [ 'Acervo', 'Oficina nova' ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/projetos/tests/local-no-mac.test.ts:316:32 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///h
+  1x Estudos no app local e no serviço criam, editam, escolhem, excluem e restauram o curso igual ⇒ AssertionError: expected { Object (nome, parametros, ...) } to deeply equal { Object (nome, parametros, ...) } at mesmaConsulta (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-estudos-local.banco.test.ts:85:58) at process.processTicksAndRejections (node:internal/process/ta
+  1x Estudos no app local e no serviço estudam e contam no hábito igual ⇒ AssertionError: expected { Object (nome, parametros, ...) } to deeply equal { Object (nome, parametros, ...) } at mesmaConsulta (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-estudos-local.banco.test.ts:85:58) at process.processTicksAndRejections (node:internal/process/ta
+  1x Estudos no app local e no serviço planejam, fixam, replanejam e excluem igual ⇒ AssertionError: expected { Object (nome, parametros, ...) } to deeply equal { Object (nome, parametros, ...) } at mesmaConsulta (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-estudos-local.banco.test.ts:85:58) at process.processTicksAndRejections (node:internal/process/ta
+  1x Estudos no app local e no serviço ligam o curso ao projeto igual ⇒ AssertionError: expected { Object (nome, parametros, ...) } to deeply equal { Object (nome, parametros, ...) } at mesmaConsulta (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-estudos-local.banco.test.ts:85:58) at process.processTicksAndRejections (node:internal/process/ta
+  diferença: +       "situacaoOriginal": "Concluída",
+  diferença: +         "completed_at": "2026-03-16T14:00:02.000Z",
+  diferença: +         "description": "",
+  diferença: +         "due_on": "2026-03-16",
+  diferença: +         "due_time": "18:00",
+  diferença: +         "title": "Aula 1",
+  diferença: +         "version": 1,
+  diferença: +       },
+  diferença: +     },
+  diferença: +     {
+  diferença: +       "situacaoOriginal": "A fazer",
+  diferença: +       "tarefa": {
+  diferença: +         "completed_at": null,
+  diferença: +         "due_time": "18:30",
+  diferença: +         "id": "019cf6f2-4ee8-73b8-9d0f-727c5f223de8",
+  diferença: +         "status": "open",
+  diferença: +         "title": "Aula 2",
+  diferença: - 1
+  diferença: + 0
+  diferença: -   "Acervo",
+  diferença: +   "Acervo",
+  diferença: -         "changed_channel": "web",
+  diferença: +         "changed_channel": "mac",
+  medida 1x {"eventos":10000,"semana_ms":100,"mes_ms":279,"painel_ms":48,"criar_ms":10,"editar_ms":10,"excluir_ms":9,"reservar_ms":9,"excluidas_ms":14}
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":164,"hoje_ms":42,"criar_ms":20,"editar_ms":20,"mover_ms":70}
