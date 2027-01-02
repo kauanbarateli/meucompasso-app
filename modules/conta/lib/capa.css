@@ -1,0 +1,72 @@
+.conta-capa-ajuste {
+  margin-top: var(--mc-space-8);
+  padding-top: var(--mc-space-16);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  display: grid;
+  gap: var(--mc-space-8);
+}
+
+.conta-capa-ajuste h3 {
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+
+.conta-capa-ajuste > p {
+  color: var(--mc-texto-apoio);
+}
+
+.conta-capa-ajuste > p[role="alert"] {
+  color: var(--mc-texto-principal);
+}
+
+.conta-capa-ajuste .conta-recorte-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+
+.conta-capa-ajuste .conta-recorte-acoes .botao {
+  border-radius: var(--mc-radius-pilula);
+}
+.conta-capa-ajuste h3,
+.conta-capa-ajuste p,
+.conta-capa-recorte p {
+  margin: 0;
+}
+.conta-capa-recorte {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.conta-capa-recorte canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+.conta-capa-recorte canvas:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.conta-capa-recorte canvas[aria-label="Prévia estreita"] {
+  max-width: var(--mc-largura-previa-capa-estreita);
+}
+
+.conta-capa-janela .dialogo-corpo {
+  padding-bottom: var(--mc-space-28);
+}
+
+.conta-capa-janela .conta-capa-recorte {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.conta-capa-janela .conta-capa-recorte input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Na ponte do Mac o recorte fica dentro da janela. Só a ação disponível ganha destaque. */
+.conta-capa-janela .conta-recorte .botao:last-child:not(:first-child),
+.conta-capa-janela .conta-recorte:has(.recorte-previa, .botao:nth-of-type(3)) > .botao:first-child {
+  color: var(--mc-acao-horizonte);
+  background: transparent;
+}
