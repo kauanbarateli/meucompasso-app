@@ -1,0 +1,40 @@
+noticeProbe início
+noticeProbe janela aberta
+noticeProbe página pronta
+noticeProbe autorização real 0
+noticeProbe macOS real 80 pedidos, aceitos 0, pendentes 0, erro 1
+noticeProbe OK noticeProbe
+noticeCreate início
+noticeCreate janela aberta
+noticeCreate página pronta
+noticeCreate janela 37
+noticeCreate foto preferencias
+noticeCreate OK horários UTC, título, substituição, três origens
+noticeCreate foto proximos
+noticeCreate OK noticeCreate
+noticeTask início
+noticeTask janela aberta
+noticeTask página pronta
+noticeTask janela 42
+noticeTask foto tarefa
+noticeTask OK noticeTask
+noticeEvent início
+noticeEvent janela aberta
+noticeEvent página pronta
+noticeEvent janela 53
+noticeEvent foto compromisso
+noticeEvent OK noticeEvent
+noticeBill início
+noticeBill janela aberta
+noticeBill página pronta
+noticeBill janela 63
+noticeBill foto contaapagar
+noticeBill OK noticeBill
+noticeHide início
+noticeHide janela aberta
+noticeHide página pronta
+noticeHide janela 71
+noticeHide foto ocultos
+noticeHide OK noticeHide
+backupUI início
+backupUI Falha nos dados da janela de cópia

@@ -1,0 +1,15 @@
+capturas: 6 · 0.7 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms97bappa-avisos-app.spec.ts › Avisos no app montado · da criação até reabrir a cópia restaurada
+Error: início Falha nos dados da janela de cópia
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 79
+avisos-app/compromisso.png
+avisos-app/contaapagar.png
+avisos-app/ocultos.png
+avisos-app/preferencias.png
+avisos-app/proximos.png
+avisos-app/tarefa.png
