@@ -1,0 +1,14 @@
+provas/foco-ms101ca (8cc2c024a3188e5e4ac314d0c2c6a240e26741a2): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 130 s, 1764 passaram, 2 falharam, 227 pulados
+  1x não acrescenta armazenamento do navegador fora dos usos conhecidos ⇒ AssertionError: expected [ …(18) ] to deeply equal [ …(16) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/armazenamento-do-navegador.test.ts:104:23 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_
+  1x nenhuma tela do Mac escreve falta de internet por fora do lugar único ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/servico-parado.test.ts:109:19 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_ji
+  diferença: +   "apps/mac/local/tela/clickup-janela.spec.tsx:localStorage",
+  diferença: +   "apps/mac/local/tela/clickup-janela.spec.tsx:sessionStorage",
+  diferença: - []
+  diferença: + [
+  diferença: +   "modules/tarefas/lib/quadro.tsx: return setAnuncio(\"Tarefa desatualizada. Confira a conexão em Ajustes.\");",
+  diferença: + ]
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":309,"hoje_ms":68,"criar_ms":31,"editar_ms":30,"mover_ms":118}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2872,"a":122,"manutencao 4321":100,"nada disso":106}}
