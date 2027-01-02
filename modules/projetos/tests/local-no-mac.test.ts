@@ -60,8 +60,7 @@ function aparelho(disco = armazemDoMac()) {
   const projeto = (porta: PortaDeDados, name: string) => criado(porta, "criarProjeto", { name });
   const tarefa = (porta: PortaDeDados, title: string, due_on: string | null = null) =>
     criado(porta, "criarTarefa", { title, description: "", due_on });
-  const nota = (porta: PortaDeDados, titulo: string) =>
-    criado(porta, "criarAnotacao", { titulo });
+  const nota = (porta: PortaDeDados, titulo: string) => criado(porta, "criarAnotacao", { titulo });
   const ligar = (porta: PortaDeDados, projeto: string, alvo: string, kind = "nota") =>
     criado(porta, "vincularRegistro", { project: projeto, kind, target: alvo });
   return { relogio, ids, disco, abrir, operacao, enviar, projeto, tarefa, nota, ligar };
@@ -223,9 +222,7 @@ describe("Projetos no aparelho", () => {
     expect(await materiais(porta)).toEqual([]);
 
     // Sem quem leia o tipo, o item fica sem nome.
-    expect(await itens(abrir([]), a)).toMatchObject([
-      { titulo: null, indisponivel: "sem_acesso" },
-    ]);
+    expect(await itens(abrir([]), a)).toMatchObject([{ titulo: null, indisponivel: "sem_acesso" }]);
   });
 
   it("não aceita o Cofre nem tipo repetido no registro", () => {
@@ -317,9 +314,9 @@ describe("Projetos no aparelho", () => {
     ).toMatchObject({ result: "conflict" });
     expect(await enviar(porta, "excluirProjeto", id, 1)).toMatchObject({ result: "conflict" });
     expect(await nomes(porta)).toEqual(["Acervo", "Oficina nova"]);
-    expect((await enviar(porta, "editarProjeto", ids.novo(), 1, troca("name", "a", "b"))).code).toBe(
-      "nao_encontrado",
-    );
+    expect(
+      (await enviar(porta, "editarProjeto", ids.novo(), 1, troca("name", "a", "b"))).code,
+    ).toBe("nao_encontrado");
   });
 
   it("uma queda no meio da gravação não deixa metade", async () => {
