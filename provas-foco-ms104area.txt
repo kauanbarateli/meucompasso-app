@@ -1,0 +1,19 @@
+provas/foco-ms104area (b873b29ccb3fd43f96bc04417d2d3f056d366f47): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 10 s, 11 passaram, 1 falharam, 0 pulados
+  1x não deixa itens pela metade e recupera uma resposta perdida ⇒ Error: promise resolved "{ contract: 'sync/v1', …(10) }" instead of rejecting at Assertion.__VITEST_REJECTS__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/c
+  diferença: - Error {
+  diferença: -   "message": "rejected promise",
+  diferença: + {
+  diferença: +   "change_number": 3,
+  diferença: +   "code": null,
+  diferença: +   "conflicts": [],
+  diferença: +   "contract": "sync/v1",
+  diferença: +   "entity_id": "00000000-0000-7000-8000-000000000001",
+  diferença: +   "last_change": null,
+  diferença: +   "message": null,
+  diferença: +   "operation_id": "01a2d573-325e-769c-87a3-e78226865ab1",
+  diferença: +   "recorded_at": "2027-01-02T08:10:26.272Z",
+  diferença: +   "result": "applied",
+  diferença: +   "version": 4,
