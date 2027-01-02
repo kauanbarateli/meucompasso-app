@@ -1,0 +1,22 @@
+capturas: 20 · 2.4 MB
+roteiro: 4 passaram, 0 falharam, 0 pulados
+moldura/memoria-financas-claro-contas.png
+moldura/memoria-financas-claro-estreita.png
+moldura/memoria-financas-claro-inicio.png
+moldura/memoria-financas-claro-limites.png
+moldura/memoria-financas-claro-orcamento.png
+moldura/memoria-financas-grafite-contas.png
+moldura/memoria-financas-grafite-estreita.png
+moldura/memoria-financas-grafite-inicio.png
+moldura/memoria-financas-grafite-limites.png
+moldura/memoria-financas-grafite-orcamento.png
+moldura/safari-financas-claro-contas.png
+moldura/safari-financas-claro-estreita.png
+moldura/safari-financas-claro-inicio.png
+moldura/safari-financas-claro-limites.png
+moldura/safari-financas-claro-orcamento.png
+moldura/safari-financas-grafite-contas.png
+moldura/safari-financas-grafite-estreita.png
+moldura/safari-financas-grafite-inicio.png
+moldura/safari-financas-grafite-limites.png
+moldura/safari-financas-grafite-orcamento.png
