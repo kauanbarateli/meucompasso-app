@@ -1,0 +1,38 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto novo-claro
+photoCreate foto novo-grafite
+photoCreate foto previa-claro
+photoCreate foto previa-grafite
+photoCreate foto curso-claro
+photoCreate foto curso-grafite
+photoCreate curso criado e renomeado, plano aceito
+photoCreate encerrar
+photoRead início
+photoRead janela aberta
+photoRead página pronta
+photoRead foto inicio-claro
+photoRead foto inicio-grafite
+photoRead curso editado, matéria e três aulas
+photoRead foto excluir-claro
+photoRead foto excluir-grafite
+photoRead plano preservado ao reabrir e excluído com o curso
+photoRead encerrar
+photoRestore início
+photoRestore janela aberta
+photoRestore página pronta
+photoRestore foto excluidas-claro
+photoRestore foto excluidas-grafite
+photoRestore curso editado, matéria e três aulas
+photoRestore curso restaurado
+photoRestore encerrar
+photoFinal início
+photoFinal janela aberta
+photoFinal página pronta
+photoFinal curso editado, matéria e três aulas
+photoFinal foto restaurado-claro
+photoFinal foto restaurado-grafite
+photoFinal restauração confirmada depois de reabrir o app
+photoFinal OK photoFinal
+OK quatro aberturas e 14 capturas

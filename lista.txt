@@ -1,0 +1,16 @@
+capturas: 14 · 2.6 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+estudos/curso-claro.png
+estudos/curso-grafite.png
+estudos/excluidas-claro.png
+estudos/excluidas-grafite.png
+estudos/excluir-claro.png
+estudos/excluir-grafite.png
+estudos/inicio-claro.png
+estudos/inicio-grafite.png
+estudos/novo-claro.png
+estudos/novo-grafite.png
+estudos/previa-claro.png
+estudos/previa-grafite.png
+estudos/restaurado-claro.png
+estudos/restaurado-grafite.png
