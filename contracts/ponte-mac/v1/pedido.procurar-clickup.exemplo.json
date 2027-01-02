@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "consultar",
+  "name": "procurarNoClickUp",
+  "params": {
+    "termo": "etapa sintética"
+  }
+}
