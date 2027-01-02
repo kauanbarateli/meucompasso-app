@@ -1,0 +1,4 @@
+provas/foco-tipos-ms96bexcl (58104db79e6e957cbfd413456234b65f417fcfa1): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 34 s
