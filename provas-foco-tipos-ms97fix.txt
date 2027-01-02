@@ -1,0 +1,4 @@
+provas/foco-tipos-ms97fix (0ce428a7c1536409202eaaa7833424231b2f304a): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 47 s
