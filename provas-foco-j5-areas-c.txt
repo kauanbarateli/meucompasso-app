@@ -1,0 +1,6 @@
+provas/foco-j5-areas-c (2f95e828938406220a8d1a2885626b0e50f1e6e9): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 21 s, 239 passaram, 0 falharam, 9 pulados
+  medida 1x {"eventos":10000,"semana_ms":106,"mes_ms":247,"painel_ms":35,"criar_ms":8,"editar_ms":9,"excluir_ms":7,"reservar_ms":7,"excluidas_ms":7}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":1582,"a":116,"manutencao 4321":110,"nada disso":90}}
