@@ -1,0 +1,1 @@
+{"testes": ["modules/agenda", "modules/tarefas", "apps/mac/tests/paridade-agenda-local.banco.test.ts", "apps/mac/tests/paridade-agenda.banco.test.ts"]}
