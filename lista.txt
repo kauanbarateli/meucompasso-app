@@ -1,0 +1,21 @@
+capturas: 4 · 0.3 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms101capp-clickup-app.spec.ts › ClickUp no app montado · da criação até reabrir a cópia restaurada
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 8
+
+- Array []
++ Array [
++   "cuLoad não terminou",
++   "cuFilter não terminou",
++   "cuDisconnect não terminou",
++   "Saída sem chave",
++   "cuRestored não terminou",
++   "Saída sem chave",
++ ]
+clickup-app/limite.png
+clickup-app/recusada.png
+clickup-app/sem-rede.png
+clickup-app/sem-tarefas.png
