@@ -3,8 +3,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  chmodSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync,
-  readFileSync, renameSync, symlinkSync, utimesSync, writeFileSync,
+  chmodSync, chownSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync,
+  readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -354,9 +354,24 @@ test("Junção de Notas no Mac descartável", async () => {
       foraIntacto("no fim");
     });
     await fase("digitar e sair no mesmo instante", async () => {
+      // A nota que nasceu em outro lugar do Mac traz o grupo de lá, e quem não é dele não pode repeti-lo.
+      const meus = exec("id", ["-G"]).trim();
+      let grupo = "nenhum de fora";
+      for (const lugar of ["/private/tmp", "/private/var/tmp", "/Users/Shared", "/Library/Caches"]) {
+        const fora = join(lugar, `nota-${process.pid}.md`);
+        try { writeFileSync(fora, readFileSync(em("Viagem.md"))); } catch { continue; }
+        const g = lstatSync(fora).gid;
+        nota(`grupo em ${lugar}: ${g} · meus ${meus}`);
+        if (meus.split(" ").includes(String(g))) { rmSync(fora); continue; }
+        renameSync(fora, em("Viagem.md"));
+        let recusa = "aceitou";
+        try { chownSync(em("Viagem.md"), process.getuid!(), g); } catch (e) { recusa = (e as { code: string }).code; }
+        grupo = `${g}, chown ${recusa}`;
+        break;
+      }
       const { codigo } = await abrir("areaSaiJa");
       const t = readFileSync(em("Viagem.md"), "utf8");
-      conferir(codigo === 0 && t.includes("Digitado e fechado na hora"), `a última tecla chega ao arquivo: ${JSON.stringify(t)}`);
+      conferir(codigo === 0 && t.includes("Digitado e fechado na hora"), `a última tecla chega ao arquivo, grupo de fora ${grupo}: ${JSON.stringify(t)}`);
     });
     await fase("identificador de nota que perde e recupera a permissão", async () => {
       mkdirSync(em("Fechada"));
