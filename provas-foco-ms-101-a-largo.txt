@@ -1,0 +1,14 @@
+provas/foco-ms-101-a-largo (5fb10f8382a5a0fce59a784401b5a07d90f92492): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 115 s, 1696 passaram, 1 falharam, 227 pulados
+  1x nenhuma tela do Mac escreve falta de internet por fora do lugar único ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/servico-parado.test.ts:100:19 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  diferença: - []
+  diferença: + [
+  diferença: +   "modules/clickup/lib/alteracao-local.ts: ? \"Sem internet. Conecte-se e tente de novo.\"",
+  diferença: +   "modules/clickup/lib/busca-local.ts: new FalhaDaArea(\"sem_internet\", \"Sem internet. Conecte-se e tente de novo.\");",
+  diferença: +   "modules/clickup/lib/publicacao-local.ts: throw new FalhaDaArea(\"sem_internet\", \"Sem internet. Conecte-se e tente de novo.\");",
+  diferença: +   "modules/conexoes/lib/contas-no-mac.ts: sem_internet: \"Sem internet.\",",
+  diferença: + ]
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":222,"hoje_ms":50,"criar_ms":20,"editar_ms":20,"mover_ms":87}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2190,"a":90,"manutencao 4321":82,"nada disso":81}}
