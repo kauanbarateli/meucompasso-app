@@ -1,0 +1,19 @@
+capturas: 10 · 1.8 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms88ba-estudos-janela.spec.ts › Curso, aulas, plano e restauração após encerrar o app
+Error: início janela aberta página pronta Prova photoRestore: Error: Espera por curso excluído / Estudos Excluídas Não foi possível ler os cursos excluídos. Tentar novamente
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 65
+estudos/curso-claro.png
+estudos/curso-grafite.png
+estudos/excluir-claro.png
+estudos/excluir-grafite.png
+estudos/inicio-claro.png
+estudos/inicio-grafite.png
+estudos/novo-claro.png
+estudos/novo-grafite.png
+estudos/previa-claro.png
+estudos/previa-grafite.png

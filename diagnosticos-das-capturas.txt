@@ -1,0 +1,27 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto novo-claro
+photoCreate foto novo-grafite
+photoCreate foto previa-claro
+photoCreate foto previa-grafite
+photoCreate foto curso-claro
+photoCreate foto curso-grafite
+photoCreate curso criado e renomeado, plano aceito
+photoCreate encerrar
+photoRead início
+photoRead janela aberta
+photoRead página pronta
+photoRead foto inicio-claro
+photoRead foto inicio-grafite
+photoRead curso editado, matéria e três aulas
+photoRead foto excluir-claro
+photoRead foto excluir-grafite
+photoRead plano preservado ao reabrir e excluído com o curso
+photoRead encerrar
+photoRestore início
+photoRestore janela aberta
+photoRestore página pronta
+photoRestore Prova photoRestore: Error: Espera por curso excluído / Estudos
+photoRestore Excluídas
+photoRestore Não foi possível ler os cursos excluídos. Tentar novamente
