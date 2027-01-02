@@ -1,0 +1,7 @@
+provas/foco-ms88-a7 (bc314660b72ba0f0258a65a5afff0787f6f5ae7f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 35 s, 107 passaram, 1 falharam, 0 pulados
+  1x Projetos no aparelho repetir o pedido não faz duas vezes, e a versão antiga não passa por cima ⇒ AssertionError: expected [ 'Oficina nova', 'Acervo' ] to deeply equal [ 'Acervo', 'Oficina nova' ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/projetos/tests/local-no-mac.test.ts:316:32 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///h
+  diferença: -   "Acervo",
+  diferença: +   "Acervo",
