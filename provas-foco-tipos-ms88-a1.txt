@@ -1,0 +1,4 @@
+provas/foco-tipos-ms88-a1 (9471bc95380c5ce67faf8a08243851f1e2a33bb6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
