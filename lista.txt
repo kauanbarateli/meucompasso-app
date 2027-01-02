@@ -1,0 +1,704 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 54 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · visão geral, orçamento e contas · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · visão geral, orçamento e contas · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · ocultar em cada seção e na janela aberta · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · ocultar em cada seção e na janela aberta · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · lançamento, transferência e baixa com desfazer · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · lançamento, transferência e baixa com desfazer · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · meta, fatura e parcelas · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · meta, fatura e parcelas · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · prévia, vínculo, repetição e reversão · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · prévia, vínculo, repetição e reversão · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · visão geral, orçamento e contas · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · visão geral, orçamento e contas · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · ocultar em cada seção e na janela aberta · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · ocultar em cada seção e na janela aberta · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · lançamento, transferência e baixa com desfazer · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · lançamento, transferência e baixa com desfazer · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · meta, fatura e parcelas · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · meta, fatura e parcelas · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · prévia, vínculo, repetição e reversão · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · prévia, vínculo, repetição e reversão · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · sem saldo, primeira conta, excluir e restaurar
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · sem saldo, primeira conta, excluir e restaurar
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · erro de leitura sem saldo antigo, tentar de novo
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · erro de leitura sem saldo antigo, tentar de novo
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · recusa tamanho e formato, oculta prévia OFX
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · recusa tamanho e formato, oculta prévia OFX
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · Excluídas, restaurar e esvaziar a pedido · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · Excluídas, restaurar e esvaziar a pedido · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · Excluídas, restaurar e esvaziar a pedido · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · Excluídas, restaurar e esvaziar a pedido · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · valor mensal a receber e sigilo no detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · valor mensal a receber e sigilo no detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de banco
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de banco
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de limites
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de limites
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de meta
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de meta
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de aporte
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de aporte
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de cartão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de cartão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de compra
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de compra
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de transferência
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de transferência
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de dia
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Finanças · privacidade da janela de dia
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Disco · ponte OFX, duplicata e reversão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf-financas-janela.spec.ts › Disco · ponte OFX, duplicata e reversão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.tarefas-vazia')
+Expected: visible
+Error: strict mode violation: locator('.tarefas-vazia') resolved to 2 elements:
+    1) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').first()
+    2) <p class="tarefas-vazia">Nenhuma tarefa nesta lista.</p> aka getByText('Nenhuma tarefa nesta lista.').nth(1)
+
+Call log:
+  - Expect "toBeVisible" locator('.tarefas-vazia') with timeout 5000ms
+  - waiting for locator('.tarefas-vazia')
+
