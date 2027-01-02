@@ -1,7 +1,7 @@
-provas/foco-tipos-ms86 (c8fc941e37d9de8ef21941cf5ea73bd315f58c9f): VERMELHO
+provas/foco-tipos-ms86 (3db6f749099e4573672c8ed2009cdddc44c81281): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 46 s
+tipos: failure, 32 s
   $ tsc -b
   $ biome check --error-on-warnings .
   apps/mac/local/tela/moldura.spec.tsx:590:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
@@ -24,21 +24,8 @@ tipos: failure, 46 s
     × Formatter would have printed the following content:
       1 │ {·"testes":·["modules/projetos/tests/local-no-mac.test.ts"]·}
         │  +                                                         +
-  modules/projetos/tests/local-no-mac.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Formatter would have printed the following content:
-      405 405 │         expect(JSON.parse(texto)).toMatchObject({ version: 3, fields: { project: null } });
-      406 406 │       }
-      407     │ - ····expect(await·enviar(abrir(),·"restaurarProjeto",·saem[0]·??·"",·2,·restauracao)).toMatchObject(
-      408     │ - ······{·result:·"rejected",·code:·"nao_encontrado"·},
-      409     │ - ····);
-          407 │ + ····expect(await·enviar(abrir(),·"restaurarProjeto",·saem[0]·??·"",·2,·restauracao)).toMatchObject({
-          408 │ + ······result:·"rejected",
-          409 │ + ······code:·"nao_encontrado",
-          410 │ + ····});
-      410 411 │       expect(await nomes(abrir())).toEqual(["Fica"]);
-      411 412 │     });
-  Checked 2562 files in 4s. No fixes applied.
-  Found 2 errors.
+  Checked 2562 files in 2s. No fixes applied.
+  Found 1 error.
   Found 1 info.
   check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Some errors were emitted while running checks.
@@ -48,3 +35,16 @@ tipos: failure, 46 s
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
