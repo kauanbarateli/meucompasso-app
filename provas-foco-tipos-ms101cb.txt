@@ -1,0 +1,50 @@
+provas/foco-tipos-ms101cb (de1500ed6dbed3efa7287ca59bd6ea8f70c468bc): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  apps/mac/local/Provas/clickup.js(2,31): error TS7006: Parameter 'mode' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(3,23): error TS2339: Property 'webkit' does not exist on type 'Window & typeof globalThis'.
+  apps/mac/local/Provas/clickup.js(4,16): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(5,17): error TS7006: Parameter 'ms' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(6,16): error TS7006: Parameter 's' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(7,18): error TS7006: Parameter 'condition' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(7,29): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(10,24): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(10,30): error TS7006: Parameter 'test' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(20,17): error TS7006: Parameter 'value' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(26,78): error TS2339: Property 'value' does not exist on type 'Element'.
+  apps/mac/local/Provas/clickup.js(29,23): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(35,23): error TS7006: Parameter 'id' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(36,25): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(47,66): error TS2339: Property 'cuTrial' does not exist on type 'Window & typeof globalThis'.
+  apps/mac/local/Provas/clickup.js(48,23): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(48,29): error TS7006: Parameter 'input' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(53,19): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(53,25): error TS7006: Parameter 'values' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(62,52): error TS7006: Parameter 't' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(63,25): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(63,56): error TS7006: Parameter 't' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(70,24): error TS7006: Parameter 'i' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(80,35): error TS7006: Parameter 'group' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(82,19): error TS7006: Parameter 'id' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(83,26): error TS7006: Parameter 'id' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(83,30): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(104,23): error TS7006: Parameter 'name' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(132,28): error TS7006: Parameter 'suffix' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(165,49): error TS7006: Parameter 'i' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(192,15): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+  apps/mac/local/Provas/clickup.js(199,54): error TS7006: Parameter 'i' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(241,60): error TS7006: Parameter 'i' implicitly has an 'any' type.
+  apps/mac/local/Provas/clickup.js(255,34): error TS2339: Property 'codigo' does not exist on type '{}'.
+  apps/mac/local/Provas/clickup.js(255,51): error TS2339: Property 'message' does not exist on type '{}'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2679 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
