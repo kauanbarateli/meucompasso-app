@@ -1,0 +1,6 @@
+provas/foco-ms101cb (a34fb2d695b4b758e85c65702937632123df4917): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 126 s, 1766 passaram, 0 falharam, 227 pulados
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":263,"hoje_ms":81,"criar_ms":28,"editar_ms":23,"mover_ms":122}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2954,"a":113,"manutencao 4321":101,"nada disso":99}}
