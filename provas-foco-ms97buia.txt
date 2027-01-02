@@ -1,0 +1,4 @@
+provas/foco-ms97buia (56dfd6cf9324ea0b2f837bf8d611231fcd19cab8): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 357 s, 124 passaram, 0 falharam, 0 pulados
