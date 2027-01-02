@@ -1,0 +1,7 @@
+provas/foco-ms95c-unit-a (e566da1a4553eb5ae0bea0691b9874caba0f3b7a): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 128 s, 2069 passaram, 0 falharam, 226 pulados
+  medida 1x {"eventos":10000,"semana_ms":182,"mes_ms":453,"painel_ms":76,"criar_ms":11,"editar_ms":11,"excluir_ms":12,"reservar_ms":11,"excluidas_ms":14}
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":265,"hoje_ms":91,"criar_ms":25,"editar_ms":28,"mover_ms":168}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":3851,"a":317,"manutencao 4321":294,"nada disso":315}}
