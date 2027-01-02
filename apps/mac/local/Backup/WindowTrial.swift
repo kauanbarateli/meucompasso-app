@@ -8,7 +8,15 @@ import NoteFiles
 package enum WindowTrial {
     package static var enabled: Bool {
         Bundle.main.bundleIdentifier?.hasSuffix(".prova") == true &&
-            CommandLine.arguments.dropFirst().first?.hasPrefix("backupUI") == true
+            CommandLine.arguments[1].hasPrefix("photoStart-")
+    }
+
+    package static func synthetic() throws -> String {
+        guard enabled, CommandLine.arguments[1] == "photoStart-restore-recover",
+             let id = Bundle.main.bundleIdentifier,
+             let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return "" }
+        let source = base.appendingPathComponent(id + ".school.dados", isDirectory: true)
+        return Recovery.text(try BackupEngine(directory: source, scoped: false).configured().0.key)
     }
 
     static func root(_ directory: URL) -> URL {
@@ -31,6 +39,17 @@ package enum WindowTrial {
         let text = Data("# Oficina".utf8)
         let after = Data("# Alterada".utf8)
         let db = try LocalDatabase(directory: directory)
+        if CommandLine.arguments[1].hasPrefix("photoStart-") {
+            for name in ["Primeiro","Segundo"] {
+                try FileManager.default.createDirectory(at: base.appendingPathComponent(name), withIntermediateDirectories: true)
+            }
+            if CommandLine.arguments[1] == "photoStart-restore-recover" {
+                var broken = try Data(contentsOf: file(directory))
+                broken[broken.count - 1] ^= 1
+                try broken.write(to: base.appendingPathComponent("danificada.msbackup"), options: .withoutOverwriting)
+            }
+            return
+        }
         switch CommandLine.arguments[1] {
         case "backupUI", "backupUILibraryCreate":
             for name in ["Notas", "Primeiro", "Segundo"] {
