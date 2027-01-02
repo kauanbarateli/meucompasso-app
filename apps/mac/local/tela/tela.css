@@ -1,0 +1,282 @@
+.recorte-projeto-local input {
+  width: 100%;
+  accent-color: var(--mc-acao-horizonte);
+}
+.recorte-projeto-local .botao {
+  margin-top: var(--mc-space-8);
+  justify-self: start;
+}
+.recorte-projeto-local .botao:last-child {
+  background: transparent;
+  color: var(--mc-acao-horizonte);
+  justify-self: end;
+}
+.recorte-projeto-local {
+  padding-bottom: var(--mc-space-24);
+}
+.recorte-projeto-local > p {
+  padding-top: var(--mc-space-12);
+}
+
+.tarefas-locais {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+.tarefas-locais .casca-conteudo {
+  overflow: auto;
+  min-height: 0;
+}
+/* No app local, Hábitos ocupa o espaço que sobra do menu, sem as ações flutuantes do site. */
+.tarefas-locais .habitos {
+  padding: var(--mc-space-24) var(--mc-space-34) var(--mc-space-34);
+}
+.tarefas-locais .habitos-mes > :is(.habito-tarja, .habito-rodape),
+.tarefas-locais .habito-postais .habito-postal {
+  padding-inline-end: 0;
+}
+.tarefas-locais .habito-saudacao .botao {
+  margin-top: var(--mc-space-16);
+  border-radius: var(--mc-radius-pilula);
+}
+/* Mantém a prévia ao lado da paleta ao escolher a última cor na janela de 900 × 600. */
+@media (min-width: 760px) {
+  .tarefas-locais .habito-consulta:has(.habito-provador) {
+    width: calc(var(--mc-tamanho-dialogo) + var(--mc-size-216) + var(--mc-space-24));
+  }
+  .tarefas-locais .dialogo-corpo:has(> .habito-provador) {
+    grid-template-columns: var(--mc-size-216) minmax(0, 1fr);
+    gap: var(--mc-space-10) var(--mc-space-24);
+    padding-bottom: var(--mc-space-16);
+  }
+  .tarefas-locais .habito-provador {
+    grid-area: 1 / 1 / 4;
+    display: grid;
+    align-items: end;
+  }
+  .tarefas-locais .habito-provador .habito-retrato {
+    width: 100%;
+    margin: 0;
+  }
+  .tarefas-locais .habito-visibilidade {
+    grid-area: 4 / 1 / 6;
+    align-items: start;
+  }
+  .tarefas-locais .habito-paleta {
+    grid-column: 2;
+    margin: 0;
+  }
+  .tarefas-locais .habito-paleta ~ .erro {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 800px) {
+  .tarefas-locais .habitos {
+    padding: var(--mc-space-16) var(--mc-space-12);
+  }
+}
+/* Sem uma escolha, um grupo de rádios inteiro casa com :indeterminate. */
+.tarefas-locais .tarefa-alerta .selecao--radio {
+  display: flex;
+  gap: var(--mc-space-8);
+}
+.tarefas-locais .tarefa-alerta .selecao--radio input:not(:checked) {
+  background: var(--mc-superficie-painel);
+  border-color: var(--mc-controle-caixa);
+  box-shadow: var(--mc-shadow-caixa);
+}
+.falha-local {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--mc-space-24);
+  text-align: center;
+}
+.falha-local h1 {
+  margin: var(--mc-space-16) 0 var(--mc-space-8);
+  text-wrap: balance;
+}
+.falha-local p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  text-wrap: balance;
+}
+.falha-local .icone {
+  color: var(--mc-acao-horizonte);
+  width: var(--mc-size-39);
+  height: var(--mc-size-39);
+}
+
+/* WebKit desenha dois traços no foco automático de um título. */
+.tarefas-locais .tarefas-topo h1[tabindex="-1"],
+.tarefas-locais .habitos-data h1[tabindex="-1"],
+.tarefas-locais .notas :is(h1, h2)[tabindex="-1"] {
+  width: fit-content;
+  border-radius: var(--mc-radius-4);
+}
+.tarefas-locais :is(h1, h2)[tabindex="-1"]:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+/* A janela local não tem a barra flutuante do site. */
+.tarefas-locais .projetos-cabecalho {
+  align-items: center;
+}
+.tarefas-locais :is(.projetos-cabecalho, .notas-topo) > :first-child {
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.tarefas-locais .projetos-cabecalho h1 {
+  width: fit-content;
+  border-radius: var(--mc-radius-4);
+}
+.tarefas-locais .projetos-entregas-materiais {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tarefas-locais .projetos-itens {
+  margin: 0;
+}
+.tarefas-locais :is(.projetos-excluidos, .agenda-excluidos) li {
+  padding: var(--mc-space-12) 0;
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+.tarefas-locais :is(.projetos-excluidos, .agenda-excluidos) li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--mc-type-linha-forte);
+}
+
+/* Mantém o raio do campo em WebKit, com a seta dentro da área de clique. */
+.tarefas-locais
+  :is(.ajustes-locais, .projetos-campo, .projetos-vincular, .projetos-janela, .agenda-janela)
+  .campo
+  select {
+  appearance: none;
+  padding-inline-end: var(--mc-space-32);
+  text-overflow: ellipsis;
+}
+.tarefas-locais
+  :is(.ajustes-locais, .projetos-campo, .projetos-vincular, .projetos-janela, .agenda-janela)
+  .campo-controle:has(select:enabled)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-end: var(--mc-space-16);
+  top: 50%;
+  width: var(--mc-space-6);
+  height: var(--mc-space-6);
+  transform: translateY(-75%) rotate(45deg);
+  border: solid var(--mc-texto-apoio);
+  border-width: 0 var(--mc-stroke-2) var(--mc-stroke-2) 0;
+}
+
+/* O calendário ocupa a área útil da janela, sem a faixa de atalhos do site. */
+#agenda .agenda-tela {
+  padding: var(--mc-space-24) var(--mc-space-34);
+}
+#agenda .agenda-cabecalho {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#agenda .agenda-cabecalho h1 {
+  margin-inline-end: auto;
+  width: fit-content;
+  border-radius: var(--mc-radius-4);
+}
+#agenda .agenda-grade-rolagem {
+  max-block-size: clamp(280px, calc(100dvh - 310px), 1100px);
+}
+#agenda .agenda-escopo {
+  scroll-margin-block: var(--mc-space-12);
+}
+#agenda .agenda-escopo p {
+  margin-block: var(--mc-space-8) 0;
+  font: var(--mc-type-corpo);
+}
+#agenda .agenda-confirmacao {
+  margin-block-end: var(--mc-space-16);
+}
+#agenda .agenda-resumo-do-mes .agenda-evento {
+  padding-inline-end: var(--mc-space-12);
+}
+#agenda .agenda-excluidos {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+#agenda .agenda-excluidos li {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+}
+
+.painel-local {
+  max-width: 1292px;
+  margin-inline: auto;
+  padding: var(--mc-space-24) var(--mc-space-34);
+  container-type: inline-size;
+}
+.painel-gravura {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1224 / 198;
+  object-fit: cover;
+  border-radius: var(--mc-radius-18);
+  margin-bottom: var(--mc-space-24);
+}
+#painel .painel-local h1 {
+  width: fit-content;
+  margin: 0 0 var(--mc-space-16);
+}
+.painel-resumos {
+  display: grid;
+  gap: var(--mc-space-16);
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  align-items: start;
+}
+.painel-resumos > :only-child {
+  grid-column: 1 / -1;
+}
+#painel .agenda-proximos li {
+  grid-template-columns: minmax(85px, 1fr) minmax(0, 2fr);
+}
+@container (max-width: 680px) {
+  .painel-resumos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .painel-local {
+    padding: var(--mc-space-16) var(--mc-space-12);
+  }
+}
+.foto-projeto-local,
+.recorte-projeto-local .recorte-previa {
+  display: block;
+  width: min(100%, 35dvh);
+  margin-inline: auto;
+  border-radius: var(--mc-radius-10);
+}
+.recorte-projeto-local > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mc-space-12);
+}
+.recorte-projeto-local .recorte-previa {
+  grid-column: 1 / -1;
+}
+
+/* O título simples destas janelas usa o recuo do diálogo inteiro.
+   A criação do plano e a sessão usam os recuos de cabeçalho e corpo. */
+.tarefas-locais .dialogo:is(.estudos-janela, .plano-janela:not(.plano-criar)) {
+  padding: var(--mc-space-24);
+}
+
+/* Dá altura à segunda linha de ações quando o título quebra na janela estreita. */
+.tarefas-locais .estudos {
+  grid-auto-rows: max-content;
+}
