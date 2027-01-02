@@ -1,0 +1,4 @@
+provas/foco-ms89-paridade (376aa9d8ab2a3134d9c7d144c0844e37f3712cb6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 37 s, 4 passaram, 0 falharam, 0 pulados
