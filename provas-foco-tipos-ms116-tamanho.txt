@@ -1,0 +1,4 @@
+provas/foco-tipos-ms116-tamanho (b0326cd826741ff346f4dc294c620c9f003d1eac): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
