@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms114b-ms116-final (d538b1aed615b87e127f638512f7c93796e687c8): VERDE
+minutos: 14
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 788 s, 495 passaram, 0 falharam, 74 pulados
