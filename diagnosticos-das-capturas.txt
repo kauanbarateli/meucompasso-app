@@ -1,0 +1,23 @@
+photoStart-work-pick início
+photoStart-work-pick janela aberta
+photoStart-work-pick janela 32
+photoStart-work-pick página pronta
+photoStart-work-pick foto comecar
+photoStart-work-pick foto modelo-work
+photoStart-work-pick OK photoStart-work-pick
+photoStart-work-resume início
+photoStart-work-resume janela aberta
+photoStart-work-resume janela 41
+photoStart-work-resume página pronta
+photoStart-work-resume OK photoStart-work-resume
+photoStart-work-fail início
+photoStart-work-fail janela aberta
+photoStart-work-fail janela 44
+photoStart-work-fail página pronta
+photoStart-work-fail foto falha
+photoStart-work-fail OK photoStart-work-fail
+photoStart-work-finish início
+photoStart-work-finish janela aberta
+photoStart-work-finish janela 49
+photoStart-work-finish página pronta
+photoStart-work-finish Prova photoStart-work-finish: Error: Hábito
