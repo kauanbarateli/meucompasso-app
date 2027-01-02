@@ -1,0 +1,888 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API de publicação do Timbro",
+    "version": "1.0.0",
+    "description": "A conta e o cliente vêm da credencial autorizada."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "security": [
+    {
+      "installation": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "installation": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Credencial da instalação, limitada às próprias publicações autorizadas."
+      }
+    },
+    "schemas": {
+      "Consent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sessionId", "noticeVersion", "mode"],
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              },
+              "noticeVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "mode": {
+                "const": "manual"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "description": "Revisão autorizada; ausente significa 1 para clientes anteriores. Cada correção exige autorização manual própria."
+              },
+              "takeOver": {
+                "type": "boolean",
+                "description": "A pessoa confirmou a troca da instalação emissora para esta revisão. Ausente equivale a false."
+              },
+              "afterWithdrawal": {
+                "type": "boolean",
+                "description": "A pessoa pediu para enviar de novo uma reunião que tinha sido retirada. Sem ele, depois da retirada toda autorização recebe reuniao_retirada. Ausente equivale a false."
+              }
+            },
+            "description": "Autoriza uma revisão específica após prévia individual. A confirmação de troca de emissor vale só para esta autorização."
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sessionId",
+              "noticeVersion",
+              "mode",
+              "ruleId",
+              "ruleVersion",
+              "occurrenceRef"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              },
+              "noticeVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "mode": {
+                "const": "calendar"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "description": "Revisão autorizada; ausente significa 1."
+              },
+              "takeOver": {
+                "type": "boolean",
+                "description": "A pessoa confirmou a troca da instalação emissora para esta revisão."
+              },
+              "ruleId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              },
+              "ruleVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "occurrenceRef": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{8,256}$"
+              }
+            },
+            "description": "A regra, a versão, a referência e a instalação são conferidas na autorização e novamente ao gravar."
+          }
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sessionId", "publicationId", "documentId", "revision", "status"],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "publicationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": ["received", "searchable"]
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["publicationId", "status"],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "publicationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": ["authorized", "received", "searchable", "revoked"]
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "requestId"],
+        "properties": {
+          "currentRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Em revisao_antiga e revisao_indisponivel: a revisão atual desta sessão na conta que pede. Zero quando nada foi recebido."
+          },
+          "code": {
+            "type": "string",
+            "description": "Código estável de recusa; conta_suspensa indica que o cliente deve interromper os envios até a conta voltar a ficar disponível."
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "Orientação para liberar espaço quando o Drive estiver indisponível."
+          }
+        }
+      },
+      "Transcript": {
+        "$ref": "./transcricao.schema.json"
+      }
+    }
+  },
+  "paths": {
+    "/v1/timbro/occurrences": {
+      "get": {
+        "summary": "Listar reuniões em andamento e nas próximas 24 horas dos calendários autorizados",
+        "description": "Exige transcricoes.ocorrencias. A referência é vinculada à instalação e vence no máximo 30 dias após o fim.",
+        "responses": {
+          "200": {
+            "description": "Somente ocorrências da conta e de regras ativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["occurrences"],
+                  "properties": {
+                    "occurrences": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "occurrenceRef",
+                          "ruleId",
+                          "ruleVersion",
+                          "calendarName",
+                          "title",
+                          "startsAt",
+                          "endsAt"
+                        ],
+                        "properties": {
+                          "occurrenceRef": { "type": "string", "format": "uuid" },
+                          "ruleId": { "type": "string", "format": "uuid" },
+                          "ruleVersion": { "type": "integer", "minimum": 1 },
+                          "calendarName": { "type": "string" },
+                          "title": { "type": "string" },
+                          "startsAt": { "type": "string", "format": "date-time" },
+                          "endsAt": { "type": "string", "format": "date-time" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credencial ou aparelho encerrado" },
+          "403": { "description": "Capacidade ou aceite ausente" },
+          "503": { "description": "Ocorrências temporariamente indisponíveis" }
+        }
+      }
+    },
+    "/v1/timbro/account": {
+      "get": {
+        "summary": "Consultar a conta conectada e as versões aceitas",
+        "responses": {
+          "200": {
+            "description": "Conta da própria credencial, com e-mail mascarado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "email", "lastReceivedAt", "acceptedContractVersions"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": ["string", "null"]
+                    },
+                    "lastReceivedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "acceptedContractVersions": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ou aparelho encerrado"
+          },
+          "403": {
+            "description": "Capacidade ou aceite ausente"
+          }
+        }
+      }
+    },
+    "/v1/timbro/publications/{publicationId}": {
+      "put": {
+        "operationId": "authorize",
+        "summary": "Registrar a autorização sem texto",
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Consent"
+              },
+              "examples": {
+                "primeira": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual"
+                  }
+                },
+                "correcao": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual",
+                    "revision": 2
+                  }
+                },
+                "trocaDeEmissor": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual",
+                    "revision": 2,
+                    "takeOver": true
+                  }
+                },
+                "enviarDeNovo": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual",
+                    "afterWithdrawal": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autorização registrada ou repetida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pedido inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Renovar sessão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credencial sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "autorizacao_diferente, revisao_antiga, revisao_indisponivel ou outro_emissor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "reuniao_retirada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A transcrição ultrapassa o limite acordado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Conteúdo inconsistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Tentar novamente no intervalo indicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indisponibilidade temporária",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "status",
+        "summary": "Consultar publicação sem conteúdo",
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pedido inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Renovar sessão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credencial sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "reuniao_retirada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Tentar novamente no intervalo indicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indisponibilidade temporária",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdraw",
+        "summary": "Retirar a publicação e impedir a sua reativação",
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reunião retirada: status revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pedido inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Renovar sessão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credencial sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "reuniao_retirada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Tentar novamente no intervalo indicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indisponibilidade temporária",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Retira a reunião inteira da sessão: apaga o texto na mesma transação, grava o marcador e agenda a limpeza do restante. Repetir, mesmo depois de enviar de novo, devolve revoked sem alcançar outra publicação. Exige a capacidade transcricoes.retirar."
+      }
+    },
+    "/v1/timbro/transcripts/{sessionId}": {
+      "put": {
+        "operationId": "publish",
+        "summary": "Publicar a revisão autorizada sem áudio",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transcript"
+              },
+              "examples": {
+                "transcricaoSintetica": {
+                  "externalValue": "./transcricao.exemplo.json"
+                },
+                "correcaoSintetica": {
+                  "externalValue": "./transcricao.correcao.exemplo.json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Texto persistido e recibo durável. A indexação pode estar em andamento.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                },
+                "examples": {
+                  "revisao2": {
+                    "value": {
+                      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30203",
+                      "documentId": "4f3ce111-9b07-40c2-83c7-3e650add0505",
+                      "revision": 2,
+                      "status": "received"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pedido inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Renovar sessão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credencial sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conteudo_diferente, drive_indisponivel, revisao_antiga, revisao_indisponivel ou outro_emissor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "antiga": {
+                    "value": {
+                      "code": "revisao_antiga",
+                      "requestId": "pedido-sintetico",
+                      "currentRevision": 2
+                    }
+                  },
+                  "outroEmissor": {
+                    "value": {
+                      "code": "outro_emissor",
+                      "requestId": "pedido-sintetico"
+                    }
+                  },
+                  "foraDeSequencia": {
+                    "value": {
+                      "code": "revisao_indisponivel",
+                      "requestId": "pedido-sintetico"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "reuniao_retirada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A transcrição ultrapassa o limite acordado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Conteúdo inconsistente. lista_grande indica excesso de elementos em uma lista.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Tentar novamente no intervalo indicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indisponibilidade temporária",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Primeira revisão. Limite de 4000000 bytes UTF-8 de corpo."
+      }
+    }
+  }
+}
