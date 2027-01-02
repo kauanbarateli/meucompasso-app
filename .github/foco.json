@@ -1,1 +1,1 @@
-{"testes": ["apps/mac/tests/clickup-no-mac.test.ts", "modules/clickup/tests/porta-local.test.ts"]}
+{"testes": ["apps/mac/tests/clickup-no-mac.test.ts", "modules/clickup/tests/porta-local.test.ts", "apps/mac/tests/conexoes-no-mac.test.ts", "apps/mac/tests/dados-do-mac.test.ts", "modules/conexoes/tests", "modules/clickup/tests", "apps/mac/tests/copia-local.test.ts"]}
