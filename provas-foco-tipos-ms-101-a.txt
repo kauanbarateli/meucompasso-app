@@ -1,39 +1,4 @@
-provas/foco-tipos-ms-101-a (e46f008e6942daa982756f90a837538050b801e5): VERMELHO
+provas/foco-tipos-ms-101-a (9e5948b81c1389677a8f69d9238b0e25875d56b2): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 44 s
-  $ tsc -b
-  modules/clickup/lib/alteracao-local.ts(418,14): error TS2352: Conversion of type '{ id: string; titulo: string; descricao: string; cortada?: boolean | undefined; espaco: string; lista: string; situacao: string; tipo: string; prazo: string | null; fechadaEm: string | null; ... 7 more ...; falha?: "gr
-    Types of property 'conferidaEm' are incompatible.
-      Type 'string | undefined' is not comparable to type 'Instante'.
-        Type 'string' is not comparable to type 'Instante'.
-          Type 'string' is not comparable to type '{ readonly __tipo: "Instante"; }'.
-  modules/clickup/lib/operacoes-locais.ts(302,5): error TS2375: Type '{ operacao: "editar"; campos: Validador<CamposDaArea> | undefined; jaCumprido?: (atual: RegistroDaArea, campos: CamposDaArea) => boolean; impedimento(leitura: LeituraDaArea, id: string, campos: CamposDaArea, { agora }: Momento): ...
-    Types of property 'campos' are incompatible.
-      Type 'Validador<CamposDaArea> | undefined' is not assignable to type 'Validador<CamposDaArea>'.
-        Type 'undefined' is not assignable to type 'Validador<CamposDaArea>'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 2649 files in 4s. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
-  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
-  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  Fronteiras: nenhuma violação.
+tipos: success, 33 s
