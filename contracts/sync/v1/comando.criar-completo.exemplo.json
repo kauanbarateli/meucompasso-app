@@ -1,0 +1,14 @@
+{
+  "contract": "sync/v1",
+  "command": "criarTarefa",
+  "operation_id": "01980000-0000-7000-8000-000000000004",
+  "entity_id": "01970000-0000-7000-8000-000000000004",
+  "observed_version": null,
+  "after": null,
+  "changes": {
+    "title": { "next": "Enviar proposta" },
+    "description": { "next": "" },
+    "due_on": { "next": "2026-03-20" }
+  },
+  "created_at": "2026-03-16T14:02:11Z"
+}
