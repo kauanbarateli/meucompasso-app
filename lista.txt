@@ -1,0 +1,12 @@
+capturas: 10 · 1.0 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+avisos-app/compromisso.png
+avisos-app/contaapagar.png
+avisos-app/exclusao.png
+avisos-app/negada.png
+avisos-app/ocultos.png
+avisos-app/preferencias.png
+avisos-app/proximos.png
+avisos-app/restaurada.png
+avisos-app/sem-permissao.png
+avisos-app/tarefa.png
