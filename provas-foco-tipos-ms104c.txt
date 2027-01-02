@@ -1,0 +1,42 @@
+provas/foco-tipos-ms104c (1e58e2f77940da0cdebd89adff5e34fe47c70016): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 46 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  Checked 2643 files in 4s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ tokens-visuais: apps/mac/local/tela/primeira-abertura.css → padding
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: apps/mac/local/tela/primeira-abertura.css → letter-spacing
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: apps/mac/local/tela/primeira-abertura.css → border-block
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: apps/mac/local/tela/primeira-abertura.css → opacity
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: apps/mac/local/tela/primeira-abertura.css → outline
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: apps/mac/local/tela/primeira-abertura.css → outline-offset
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  6 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
