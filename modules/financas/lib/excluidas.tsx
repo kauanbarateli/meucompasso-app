@@ -31,7 +31,7 @@ export function DeletedFinance({
   const [revision, retry] = useState(0);
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
-  const [trigger, confirm] = useState<HTMLElement | null>(null);
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -44,7 +44,7 @@ export function DeletedFinance({
       const request = ++turn;
       setFailed(false);
       setItems(null);
-      confirm(null);
+      setTrigger(null);
       if (hidden) return;
       void store
         .consultar("financasExcluidas")
@@ -73,7 +73,7 @@ export function DeletedFinance({
   function dismiss() {
     if (enviando) return;
     dialog.current?.close();
-    confirm(null);
+    setTrigger(null);
     trigger?.focus();
   }
 
@@ -96,7 +96,7 @@ export function DeletedFinance({
     );
     if (!ok) return;
     dialog.current?.close();
-    confirm(null);
+    setTrigger(null);
     setMessage(row ? "Item restaurado." : "Excluídas de Finanças vazias.");
     heading.current?.focus();
     retry((value) => value + 1);
@@ -114,7 +114,7 @@ export function DeletedFinance({
           <Botao
             variante="contorno"
             disabled={enviando}
-            onClick={(event) => confirm(event.currentTarget)}
+            onClick={(event) => setTrigger(event.currentTarget)}
           >
             Esvaziar
           </Botao>

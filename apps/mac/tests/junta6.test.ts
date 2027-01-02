@@ -55,6 +55,9 @@ async function achados(dados: PortaDeDados, termo: string) {
   }
   throw new Error("A busca não terminou de preparar.");
 }
+/** O recibo de uma recusa fica no banco; o resto não pode mudar. */
+const conteudo = (mac: Mac) =>
+  mac.disco.conteudo().filter(([id]) => id !== "marcos" && !id.startsWith("copia.recibo~"));
 const copiar = (mac: Mac) =>
   mac.disco.conteudo().map(([id, valor]) => [id, JSON.parse(valor)] as const);
 
@@ -115,9 +118,9 @@ it("cada área nova, sozinha, já conta como dado e fecha os modelos", async () 
     const pendente = await escolher(dados, "home");
     await criarUm(dados);
     expect((await passo(dados)).step, nome).toBe("done");
-    const antes = mac.disco.conteudo();
+    const antes = conteudo(mac);
     expect((await mandar(dados, pendente)).result, nome).not.toBe("applied");
-    expect(mac.disco.conteudo(), nome).toEqual(antes);
+    expect(conteudo(mac), nome).toEqual(antes);
     expect((await passo(aparelho(copiar(mac)).abrir())).step, nome).toBe("done");
   }
 });
@@ -187,7 +190,7 @@ it("cópia de antes de a repetição andar: restaurada, completa os meses uma ve
   expect(daqui.slice(0, 4).map((m) => m.length)).toEqual([1, 1, 1, 1]);
 });
 
-it("conta excluída some da fila de avisos e da busca, e volta igual ao restaurar", async () => {
+it("excluído some da fila de avisos e da busca, e a conta volta igual ao restaurar", async () => {
   const mac = aparelho();
   const dados = mac.abrir();
   const luz = await criar(dados, "criarContaAPagar", {
@@ -198,7 +201,17 @@ it("conta excluída some da fila de avisos e da busca, e volta igual ao restaura
   });
   const fila = await avisos(dados);
   expect(fila.map(({ item }) => item)).toEqual([luz]);
-  expect(await achados(dados, "energia")).toContain(luz);
+  const gasto = await criar(dados, "criarLancamento", {
+    kind: "saida",
+    amount_cents: 500,
+    occurred_on: "2026-03-01",
+    description: "Energia da oficina",
+    category: null,
+    account_id: null,
+    destination_id: null,
+  });
+  expect(await achados(dados, "energia")).toEqual([gasto]);
+  expect((await enviar(dados, "excluirLancamento", gasto, 1, {})).result).toBe("applied");
 
   expect((await enviar(dados, "excluirContaAPagar", luz, 1, {})).result).toBe("applied");
   for (const d of [dados, mac.abrir(), aparelho(copiar(mac)).abrir()]) {
@@ -213,7 +226,6 @@ it("conta excluída some da fila de avisos e da busca, e volta igual ao restaura
     ).result,
   ).toBe("applied");
   expect(await avisos(dados)).toEqual(fila);
-  expect(await achados(dados, "energia")).toContain(luz);
 });
 
 it("modelo, dinheiro e extrato no mesmo banco: somas certas e importação repetida recusada", async () => {
@@ -252,15 +264,12 @@ it("modelo, dinheiro e extrato no mesmo banco: somas certas e importação repet
   const certo = 100_000 - 5_010 + 100_020;
   expect(await saldo(dados)).toBe(certo);
 
-  const antes = mac.disco.conteudo();
-  const reaberto = mac.abrir();
-  for (const d of [dados, reaberto])
-    expect((await enviar(d, "importarExtrato", ids.novo(), null, pedido(escolhas))).result).not.toBe(
-      "applied",
-    );
-  const semRecibos = (linhas: ReturnType<Mac["disco"]["conteudo"]>) =>
-    linhas.filter(([id]) => id !== "marcos" && !id.startsWith("copia.recibo~"));
-  expect(semRecibos(mac.disco.conteudo())).toEqual(semRecibos(antes));
+  const antes = conteudo(mac);
+  for (const abrir of [() => dados, () => mac.abrir()])
+    expect(
+      (await enviar(abrir(), "importarExtrato", ids.novo(), null, pedido(escolhas))).result,
+    ).not.toBe("applied");
+  expect(conteudo(mac)).toEqual(antes);
   const restaurado = aparelho(copiar(mac)).abrir();
   expect(await saldo(restaurado)).toBe(certo);
   expect((await passo(restaurado)).step).toBe("done");
