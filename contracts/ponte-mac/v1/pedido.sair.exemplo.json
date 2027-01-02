@@ -1,0 +1,6 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "saida",
+  "action": "sair",
+  "pendencias": 2
+}
