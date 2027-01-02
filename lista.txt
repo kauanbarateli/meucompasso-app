@@ -1,0 +1,12 @@
+capturas: 3 · 0.2 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms104appd-primeira-abertura-app.spec.ts › Primeira abertura no app montado · da criação até reabrir a cópia restaurada
+Error: início janela aberta janela 48 página pronta Prova photoStart-work-finish: Error: Hábito
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 65
+primeira-abertura-app/comecar.png
+primeira-abertura-app/falha.png
+primeira-abertura-app/modelo-work.png
