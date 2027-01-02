@@ -1,0 +1,51 @@
+{
+  "name": "@app/mac",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pacote": "vite build --config vite.config.ts",
+    "roteiro": "vite build --config vite.roteiro.config.ts && playwright test --config playwright.roteiro.config.ts",
+    "ensaiar": "bash scripts/ensaiar.sh",
+    "construir": "bash scripts/construir.sh",
+    "instalar": "bash scripts/instalar.sh",
+    "remover": "bash scripts/remover.sh",
+    "abrir": "bash scripts/abrir.sh",
+    "situacao": "bash scripts/situacao.sh"
+  },
+  "dependencies": {
+    "@app/agenda": "workspace:*",
+    "@app/arquivos": "workspace:*",
+    "@app/assistente": "workspace:*",
+    "@app/avisos": "workspace:*",
+    "@app/base": "workspace:*",
+    "@app/biblioteca": "workspace:*",
+    "@app/busca": "workspace:*",
+    "@app/captura": "workspace:*",
+    "@app/clickup": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/cofre": "workspace:*",
+    "@app/conta": "workspace:*",
+    "@app/conexoes": "workspace:*",
+    "@app/financas": "workspace:*",
+    "@app/habitos": "workspace:*",
+    "@app/notas": "workspace:*",
+    "@app/painel": "workspace:*",
+    "@app/projetos": "workspace:*",
+    "@app/sync": "workspace:*",
+    "@app/tarefas": "workspace:*",
+    "@app/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@app/reunioes": "workspace:*",
+    "@app/estudos": "workspace:*",
+    "@app/conectores": "workspace:*"
+  },
+  "devDependencies": {
+    "@app/servidor": "workspace:*",
+    "@app/testes": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "vite": "8.4.6"
+  }
+}
