@@ -1,0 +1,168 @@
+capturas: 114 · 16.7 MB
+roteiro: 50 passaram, 4 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf2-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+Expected: visible
+Error: strict mode violation: locator('.busca-linha').filter({ hasText: 'Aquarelas' }) resolved to 2 elements:
+    1) <div role="option" tabindex="-1" class="busca-linha" aria-selected="true" id="_r_7_-nota-b1fed972-4ebd-8492-b486-bd3f970a99e1">…</div> aka getByRole('option', { name: 'Roteiro Notas rápidas · Levar' })
+    2) <div role="option" tabindex="-1" class="busca-linha" aria-selected="false" id="_r_7_-lancamento-01a31ecc-4300-7c1d-ac4b-dcba6aa4d578">…</div> aka getByRole('option', { name: 'Aquarelas Lançamentos' })
+
+Call log:
+  - Expect "toBeVisible" locator('.busca-linha').filter({ hasText: 'Aquarelas' }) with timeout 5000ms
+  - waiting for locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf2-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+Expected: visible
+Error: strict mode violation: locator('.busca-linha').filter({ hasText: 'Aquarelas' }) resolved to 2 elements:
+    1) <div role="option" tabindex="-1" class="busca-linha" aria-selected="true" id="_r_7_-nota-b1fed972-4ebd-8492-b486-bd3f970a99e1">…</div> aka getByRole('option', { name: 'Roteiro Notas rápidas · Levar' })
+    2) <div role="option" tabindex="-1" class="busca-linha" aria-selected="false" id="_r_7_-lancamento-01a31ecc-4300-780f-9af7-db90b4084c0d">…</div> aka getByRole('option', { name: 'Aquarelas Lançamentos' })
+
+Call log:
+  - Expect "toBeVisible" locator('.busca-linha').filter({ hasText: 'Aquarelas' }) with timeout 5000ms
+  - waiting for locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms96cf2-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+Expected: visible
+Error: strict mode violation: locator('.busca-linha').filter({ hasText: 'Aquarelas' }) resolved to 2 elements:
+    1) <div role="option" tabindex="-1" class="busca-linha" aria-selected="true" id="_r_7_-nota-b1fed972-4ebd-8492-b486-bd3f970a99e1">…</div> aka getByRole('option', { name: 'Roteiro Notas rápidas · Levar' })
+    2) <div role="option" tabindex="-1" class="busca-linha" aria-selected="false" id="_r_7_-lancamento-01a31ecc-4300-7391-b4ef-25689659ab5b">…</div> aka getByRole('option', { name: 'Aquarelas Lançamentos' })
+
+Call log:
+  - Expect "toBeVisible" locator('.busca-linha').filter({ hasText: 'Aquarelas' }) with timeout 5000ms
+  - waiting for locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+
+vermelho: [safari] tarefas-moldura-mc30-01ms96cf2-financas-janela.spec.ts › Disco · mês da busca, recentes, privacidade e Painel · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+Expected: visible
+Error: strict mode violation: locator('.busca-linha').filter({ hasText: 'Aquarelas' }) resolved to 2 elements:
+    1) <div role="option" tabindex="-1" class="busca-linha" aria-selected="true" id="_r_7_-nota-b1fed972-4ebd-8492-b486-bd3f970a99e1">…</div> aka getByRole('option', { name: 'Roteiro Notas rápidas · Levar' })
+    2) <div role="option" tabindex="-1" class="busca-linha" aria-selected="false" id="_r_7_-lancamento-01a31ecc-4300-7be9-99e6-2bf482167cb3">…</div> aka getByRole('option', { name: 'Aquarelas Lançamentos' })
+
+Call log:
+  - Expect "toBeVisible" locator('.busca-linha').filter({ hasText: 'Aquarelas' }) with timeout 5000ms
+  - waiting for locator('.busca-linha').filter({ hasText: 'Aquarelas' })
+
+moldura/memoria-financas-banco.png
+moldura/memoria-financas-claro-aporte.png
+moldura/memoria-financas-claro-baixa.png
+moldura/memoria-financas-claro-contas.png
+moldura/memoria-financas-claro-desfazer.png
+moldura/memoria-financas-claro-disco-painel.png
+moldura/memoria-financas-claro-estreita.png
+moldura/memoria-financas-claro-esvaziar.png
+moldura/memoria-financas-claro-excluidas.png
+moldura/memoria-financas-claro-fatura.png
+moldura/memoria-financas-claro-importado.png
+moldura/memoria-financas-claro-importar.png
+moldura/memoria-financas-claro-inicio.png
+moldura/memoria-financas-claro-janela-oculta.png
+moldura/memoria-financas-claro-lancamento.png
+moldura/memoria-financas-claro-limites.png
+moldura/memoria-financas-claro-oculto.png
+moldura/memoria-financas-claro-orcamento.png
+moldura/memoria-financas-claro-parcelas.png
+moldura/memoria-financas-claro-previa.png
+moldura/memoria-financas-claro-repetido.png
+moldura/memoria-financas-claro-transferencia.png
+moldura/memoria-financas-disco-ofx.png
+moldura/memoria-financas-falha.png
+moldura/memoria-financas-grafite-aporte.png
+moldura/memoria-financas-grafite-baixa.png
+moldura/memoria-financas-grafite-contas.png
+moldura/memoria-financas-grafite-desfazer.png
+moldura/memoria-financas-grafite-disco-painel.png
+moldura/memoria-financas-grafite-estreita.png
+moldura/memoria-financas-grafite-esvaziar.png
+moldura/memoria-financas-grafite-excluidas.png
+moldura/memoria-financas-grafite-fatura.png
+moldura/memoria-financas-grafite-importado.png
+moldura/memoria-financas-grafite-importar.png
+moldura/memoria-financas-grafite-inicio.png
+moldura/memoria-financas-grafite-janela-oculta.png
+moldura/memoria-financas-grafite-lancamento.png
+moldura/memoria-financas-grafite-limites.png
+moldura/memoria-financas-grafite-oculto.png
+moldura/memoria-financas-grafite-orcamento.png
+moldura/memoria-financas-grafite-parcelas.png
+moldura/memoria-financas-grafite-previa.png
+moldura/memoria-financas-grafite-repetido.png
+moldura/memoria-financas-grafite-transferencia.png
+moldura/memoria-financas-nova-conta.png
+moldura/memoria-financas-oculto-aporte.png
+moldura/memoria-financas-oculto-banco.png
+moldura/memoria-financas-oculto-cartao.png
+moldura/memoria-financas-oculto-compra.png
+moldura/memoria-financas-oculto-dia.png
+moldura/memoria-financas-oculto-limites.png
+moldura/memoria-financas-oculto-meta.png
+moldura/memoria-financas-oculto-transferencia.png
+moldura/memoria-financas-ofx.png
+moldura/memoria-financas-receber.png
+moldura/memoria-financas-vazio.png
+moldura/safari-financas-banco.png
+moldura/safari-financas-claro-aporte.png
+moldura/safari-financas-claro-baixa.png
+moldura/safari-financas-claro-contas.png
+moldura/safari-financas-claro-desfazer.png
+moldura/safari-financas-claro-disco-painel.png
+moldura/safari-financas-claro-estreita.png
+moldura/safari-financas-claro-esvaziar.png
+moldura/safari-financas-claro-excluidas.png
+moldura/safari-financas-claro-fatura.png
+moldura/safari-financas-claro-importado.png
+moldura/safari-financas-claro-importar.png
+moldura/safari-financas-claro-inicio.png
+moldura/safari-financas-claro-janela-oculta.png
+moldura/safari-financas-claro-lancamento.png
+moldura/safari-financas-claro-limites.png
+moldura/safari-financas-claro-oculto.png
+moldura/safari-financas-claro-orcamento.png
+moldura/safari-financas-claro-parcelas.png
+moldura/safari-financas-claro-previa.png
+moldura/safari-financas-claro-repetido.png
+moldura/safari-financas-claro-transferencia.png
+moldura/safari-financas-disco-ofx.png
+moldura/safari-financas-falha.png
+moldura/safari-financas-grafite-aporte.png
+moldura/safari-financas-grafite-baixa.png
+moldura/safari-financas-grafite-contas.png
+moldura/safari-financas-grafite-desfazer.png
+moldura/safari-financas-grafite-disco-painel.png
+moldura/safari-financas-grafite-estreita.png
+moldura/safari-financas-grafite-esvaziar.png
+moldura/safari-financas-grafite-excluidas.png
+moldura/safari-financas-grafite-fatura.png
+moldura/safari-financas-grafite-importado.png
+moldura/safari-financas-grafite-importar.png
+moldura/safari-financas-grafite-inicio.png
+moldura/safari-financas-grafite-janela-oculta.png
+moldura/safari-financas-grafite-lancamento.png
+moldura/safari-financas-grafite-limites.png
+moldura/safari-financas-grafite-oculto.png
+moldura/safari-financas-grafite-orcamento.png
+moldura/safari-financas-grafite-parcelas.png
+moldura/safari-financas-grafite-previa.png
+moldura/safari-financas-grafite-repetido.png
+moldura/safari-financas-grafite-transferencia.png
+moldura/safari-financas-nova-conta.png
+moldura/safari-financas-oculto-aporte.png
+moldura/safari-financas-oculto-banco.png
+moldura/safari-financas-oculto-cartao.png
+moldura/safari-financas-oculto-compra.png
+moldura/safari-financas-oculto-dia.png
+moldura/safari-financas-oculto-limites.png
+moldura/safari-financas-oculto-meta.png
+moldura/safari-financas-oculto-transferencia.png
+moldura/safari-financas-ofx.png
+moldura/safari-financas-receber.png
+moldura/safari-financas-vazio.png
