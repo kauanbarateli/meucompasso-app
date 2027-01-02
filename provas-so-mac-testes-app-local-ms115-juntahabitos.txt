@@ -1,4 +1,4 @@
-provas/so-mac-testes-app-local-ms115-juntahabitos (121c92bf2381c4b6094ae20e1443376ad92f780a): VERMELHO
-minutos: 0
+provas/so-mac-testes-app-local-ms115-juntahabitos (d22cb0b4bd64416180b20bb2c998c01b077e5d6d): VERDE
+minutos: 9
 Só o Mac (testes-mac): o Linux não rodou nesta rodada
-sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+testes-mac: success, 481 s, 497 passaram, 0 falharam, 75 pulados
