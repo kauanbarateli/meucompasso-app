@@ -1,0 +1,8 @@
+provas/foco-ms95c-areas-b (40b7d7f7925e73265d09d6422936213a3c6ca1b8): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 271 s, 76 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"tema":"claro","motor":"memoria","inicio":445,"distancia":2880,"p50":16,"p95":17,"max":17}
+  medida 1x passou {"tema":"claro","motor":"safari","inicio":911,"distancia":2880,"p50":16,"p95":18,"max":21}
+  medida 1x passou {"tema":"grafite","motor":"memoria","inicio":450,"distancia":2880,"p50":16,"p95":17,"max":17}
+  medida 1x passou {"tema":"grafite","motor":"safari","inicio":880,"distancia":2880,"p50":16,"p95":18,"max":20}
