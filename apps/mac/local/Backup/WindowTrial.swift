@@ -1,0 +1,80 @@
+#if PROVA_LOCAL
+import DadosLocais
+import Foundation
+import NoteFiles
+
+// Pasta interna e foto sintética. A janela usa os mesmos pedidos, banco,
+// permissões de escrita e troca do produto. Só os painéis nativos são dispensados.
+package enum WindowTrial {
+    package static var enabled: Bool {
+        Bundle.main.bundleIdentifier?.hasSuffix(".prova") == true &&
+            CommandLine.arguments.dropFirst().first?.hasPrefix("backupUI") == true
+    }
+
+    static func root(_ directory: URL) -> URL {
+        directory.deletingLastPathComponent().appendingPathComponent("ensaio-janela", isDirectory: true)
+    }
+
+    static func file(_ directory: URL) throws -> URL {
+        let disk = root(directory).appendingPathComponent("Primeiro", isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(at: disk, includingPropertiesForKeys: nil)
+        guard files.count == 1, let url = files.first, url.pathExtension == "msbackup"
+        else { throw BackupIssue.invalid }
+        return url
+    }
+
+    package static func prepare(_ directory: URL) throws {
+        guard enabled else { return }
+        let base = root(directory)
+        let initial = base.appendingPathComponent("Notas", isDirectory: true)
+        let note = initial.appendingPathComponent("Oficina.md")
+        let text = Data("# Oficina".utf8)
+        let after = Data("# Alterada".utf8)
+        let db = try LocalDatabase(directory: directory)
+        switch CommandLine.arguments[1] {
+        case "backupUI":
+            for name in ["Notas", "Primeiro", "Segundo"] {
+                try FileManager.default.createDirectory(at: base.appendingPathComponent(name), withIntermediateDirectories: true)
+            }
+            try text.write(to: note, options: .withoutOverwriting)
+            try RestoredNotes.selection(initial, scoped: false).write(
+                to: directory.deletingLastPathComponent().appendingPathComponent("notes-folder.json"),
+                options: .withoutOverwriting)
+            try db.replacePhoto(.panel, previous: nil, with: BackupBenchmark.samplePhoto())
+        case "backupUIRestore":
+            let engine = BackupEngine(directory: directory, scoped: false)
+            guard try engine.list().isEmpty, let id = try db.photoID(.panel) else { throw BackupIssue.changed }
+            var broken = try Data(contentsOf: file(directory))
+            broken[broken.count - 1] ^= 1
+            try broken.write(to: base.appendingPathComponent("danificada.msbackup"), options: .withoutOverwriting)
+            try after.write(to: note)
+            try db.replacePhoto(.panel, previous: id, with: nil)
+        case "backupUIReopen":
+            guard let receipt = try RestoredData.read(directory), let previous = receipt.previous,
+                  let folder = receipt.notes, try Data(contentsOf: note) == after,
+                  try Data(contentsOf: base.appendingPathComponent(folder + "/Oficina.md")) == text,
+                  let id = try db.photoID(.panel), let bytes = try db.photoBytes(id)
+            else { throw BackupIssue.changed }
+            let prior = directory.deletingLastPathComponent().appendingPathComponent(previous)
+            guard try LocalDatabase(directory: prior).photoID(.panel) == nil else { throw BackupIssue.changed }
+            let key = try BackupEngine(directory: directory, scoped: false).configured().0.key
+            let url = try file(directory)
+            let plan = try RestorePlan(url: url, code: Recovery.text(key), scoped: false)
+            guard plan.counts.tasks > 0, plan.counts.photos == 1, plan.counts.markdown == 1
+            else { throw BackupIssue.invalid }
+            var photo = Data(), tasks = [String: Data]()
+            try LocalSnapshot.read(directory: directory) { _, name, data in
+                if name.hasPrefix("copia.tarefa~") { tasks[name] = data }
+            }
+            try ArchiveReader.verify(FileHandle(forReadingFrom: url), id: plan.header.id, key: key) { item, block in
+                if item.kind == .local_photos && item.name == id.uuidString.lowercased() { photo.append(block) }
+                if item.kind == .records && item.name.hasPrefix("copia.tarefa~") {
+                    guard tasks.removeValue(forKey: item.name) == block else { throw BackupIssue.changed }
+                }
+            }
+            guard photo == bytes, tasks.isEmpty else { throw BackupIssue.changed }
+        default: throw BackupIssue.invalid
+        }
+    }
+}
+#endif
