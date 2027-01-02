@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms116-tamanho (793911ebd613183e7b896e98c59852a0fc4ec7e6): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
