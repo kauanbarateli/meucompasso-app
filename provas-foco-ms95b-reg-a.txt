@@ -1,0 +1,4 @@
+provas/foco-ms95b-reg-a (811ca29b44fbd4c903377923e1dd3273e5330e67): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 320 s, 142 passaram, 0 falharam, 28 pulados
