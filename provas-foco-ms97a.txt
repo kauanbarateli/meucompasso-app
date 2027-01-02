@@ -1,0 +1,12 @@
+provas/foco-ms97a (5ca693a9b432e5f0db73a5d426caff1e132f77f5): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 36 s, 719 passaram, 2 falharam, 226 pulados
+  1x a origem muda compromisso movido, excluído e restaurado ⇒ AssertionError: expected { contract: 'sync/v1', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  1x Estudos no app local abre os dados guardados antes de Estudos sem mudar nada e aceita o primeiro curso ⇒ AssertionError: expected [ …(7) ] to have a length of 6 but got 7 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js
+  diferença: -   "result": "applied",
+  diferença: +   "result": "rejected",
+  diferença: - 6
+  diferença: + 7
+  medida 1x {"eventos":10000,"semana_ms":134,"mes_ms":264,"painel_ms":40,"criar_ms":9,"editar_ms":8,"excluir_ms":7,"reservar_ms":7,"excluidas_ms":9}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2754,"a":256,"manutencao 4321":210,"nada disso":208}}
