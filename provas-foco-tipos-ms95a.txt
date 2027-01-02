@@ -1,0 +1,50 @@
+provas/foco-tipos-ms95a (f6375b1c2e06004e22b8dd19b73861fa5e4870d9): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 31 s
+  $ tsc -b
+  apps/mac/tests/biblioteca-no-mac.test.ts(417,33): error TS2345: Argument of type 'LinhaDoArmazem[]' is not assignable to parameter of type 'Iterable<readonly [string, unknown]>'.
+    The types returned by '[Symbol.iterator]().next(...)' are incompatible between these types.
+      Type 'IteratorResult<LinhaDoArmazem, undefined>' is not assignable to type 'IteratorResult<readonly [string, unknown], any>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Type 'IteratorYieldResult<LinhaDoArmazem>' is not assignable to type 'IteratorResult<readonly [string, unknown], any>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+          Type 'IteratorYieldResult<LinhaDoArmazem>' is not assignable to type 'IteratorYieldResult<readonly [string, unknown]>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+            Type 'LinhaDoArmazem' is not assignable to type 'readonly [string, unknown]'.
+  apps/mac/tests/biblioteca-no-mac.test.ts(437,28): error TS2345: Argument of type 'LinhaDoArmazem[]' is not assignable to parameter of type 'Iterable<readonly [string, unknown]>'.
+    The types returned by '[Symbol.iterator]().next(...)' are incompatible between these types.
+      Type 'IteratorResult<LinhaDoArmazem, undefined>' is not assignable to type 'IteratorResult<readonly [string, unknown], any>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Type 'IteratorYieldResult<LinhaDoArmazem>' is not assignable to type 'IteratorResult<readonly [string, unknown], any>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+          Type 'IteratorYieldResult<LinhaDoArmazem>' is not assignable to type 'IteratorYieldResult<readonly [string, unknown]>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+            Type 'LinhaDoArmazem' is not assignable to type 'readonly [string, unknown]'.
+  modules/biblioteca/lib/area-no-aparelho.ts(887,24): error TS2304: Cannot find name 'minutosDaSessao'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  modules/biblioteca/lib/validacao.ts:3:8 lint/style/useImportType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! All these imports are only used as types.
+       1 │ import type { Id } from "@app/base/identificadores";
+       2 │ import type { Campos, Contexto, Impedimento } from "@app/servidor/modulo";
+     > 3 │ import {
+         │        ^
+     > 4 │   type AlteracaoDeObra,
+          ...
+     > 9 │   type EntradaSerie,
+    > 10 │ } from "../contrato.ts";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^
+      11 │ import { type Recusa, recusaDaNovaMedida, recusaDoEpisodio, recusaDoMinuto } from "./assistir.ts";
+      12 │ import {
+    i Importing the types with import type ensures that they are removed by the compilers and avoids loading unnecessary modules.
+    i Safe fix: Use import type.
+        1   1 │   import type { Id } from "@app/base/identificadores";
+        2   2 │   import type { Campos, Contexto, Impedimento } from "@app/servidor/modulo";
+        3     │ - import·{
+        4     │ - ··type·AlteracaoDeObra,
+        5     │ - ··type·EntradaAssistido,
+        6     │ - ··type·EntradaFilme,
+        7     │ - ··type·EntradaLeitura,
+        8     │ - ··type·EntradaLivro,
+        9     │ - ··type·EntradaSerie,
+            3 │ + import·type·{
+            4 │ + ··AlteracaoDeObra,
+            5 │ + ··EntradaAssistido,
+            6 │ + ··EntradaFilme,
+            7 │ + ··EntradaLeitura,
+            8 │ + ··EntradaLivro,
