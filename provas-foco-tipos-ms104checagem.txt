@@ -1,0 +1,4 @@
+provas/foco-tipos-ms104checagem (378f16a51ebbe11a6c2ee2c2eaaa0d83aaca0c56): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
