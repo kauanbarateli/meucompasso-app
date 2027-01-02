@@ -195,7 +195,7 @@ struct BackupEngine: Sendable {
             defer { try? input.close() }
             let info = try Folder.details(input)
             guard DiskID(info) == identity,
-                  try ArchiveReader.verify(input, id: id, key: store.key) == digest,
+                  try RestorePlan.inspect(input, id: id, key: store.key).digest == digest,
                   let current = try target.info(temp), NotesTree.Mark(info) == NotesTree.Mark(current)
             else { throw BackupIssue.invalid }
             try target.validate()

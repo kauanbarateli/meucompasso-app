@@ -85,3 +85,55 @@ it("recusa resposta de outra versão, caminho absoluto e campos privados", async
   postMessage.mockResolvedValueOnce(ok("inválida"));
   await expect(api.mostrarChave()).rejects.toMatchObject(failure);
 });
+
+const preview = {
+  id: copy.id,
+  data: copy.data,
+  versao: 1,
+  registros: 100,
+  tarefas: 60,
+  fotos: 2,
+  notas: 10,
+  arquivos: 12,
+  pastas: 3,
+  temPastaDeNotas: true,
+};
+
+it("confere a cópia e envia só o identificador da prévia e o sim", async () => {
+  const result = { anterior: "Dados anteriores", pastaNotas: "Recuperadas", reabrir: true };
+  const postMessage = vi.fn().mockResolvedValueOnce(ok(preview)).mockResolvedValueOnce(ok(result));
+  const api = copiaDoMac({ postMessage });
+  expect(await api.conferir("TESTE")).toEqual(preview);
+  expect(await api.restaurar(preview.id, true)).toEqual(result);
+  expect(postMessage.mock.calls[1]?.[0]).toEqual({
+    ...header,
+    action: "restaurar",
+    id: preview.id,
+    confirmado: true,
+  });
+  postMessage.mockResolvedValueOnce(ok({ ...state, anterior: result.anterior }));
+  expect((await api.estado()).anterior).toBe(result.anterior);
+});
+
+it("distingue cancelamento, erros na cópia e falta do sim", async () => {
+  const postMessage = vi.fn().mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok(null));
+  const api = copiaDoMac({ postMessage });
+  expect(await api.conferir("TESTE")).toBeNull();
+  expect(await api.restaurar(copy.id, true)).toBeNull();
+  await expect(api.restaurar(copy.id, false as true)).rejects.toMatchObject({
+    codigo: "confirmacao_invalida",
+  });
+  expect(postMessage).toHaveBeenCalledTimes(2);
+  for (const code of ["versao_mais_nova", "copia_incompleta", "chave_invalida", "copia_invalida"]) {
+    postMessage.mockResolvedValueOnce({
+      contract: header.contract,
+      ok: false,
+      error: { code, message: "Recusa." },
+    });
+    await expect(api.conferir("TESTE")).rejects.toMatchObject({ codigo: code });
+  }
+  postMessage.mockResolvedValueOnce(ok({ ...preview, registros: -1 }));
+  await expect(api.conferir("TESTE")).rejects.toMatchObject({ codigo: "sem_resposta" });
+  postMessage.mockResolvedValueOnce(ok({ reabrir: true, anterior: "/fora", pastaNotas: null }));
+  await expect(api.restaurar(copy.id, true)).rejects.toMatchObject({ codigo: "sem_resposta" });
+});

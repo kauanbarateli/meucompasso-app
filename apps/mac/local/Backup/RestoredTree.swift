@@ -117,6 +117,10 @@ final class RestoredTree {
         for (path, date) in dates.reversed() {
             try setDate(date, on: directory(parts(path)[...]))
         }
+    }
+
+    func verify(_ root: Folder) throws {
+        guard self.root.identity == root.identity else { throw BackupIssue.changed }
         try root.validate()
         let marks = try NotesTree((root.url, root.handle)).scan(excluding: [], strict: true)
         guard marks.count == directories.count + leaves.count + 1,

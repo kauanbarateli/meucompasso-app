@@ -177,6 +177,40 @@ final class RestoreTests: XCTestCase {
         XCTAssertThrowsError(try rootFolder.createFolder("Guardado"))
     }
 
+    func testPublicationRefusesUnrestorablePathsAndRetainsTheLastCopy() throws {
+        _ = try LocalDatabase(directory: live)
+        try engine.configure(target, notes: nil)
+        let previous = try engine.run(now: Date(), notes: nil)
+        try Data([44]).write(to: notes.appendingPathComponent("..\\fora"))
+        let tree = NotesTree((notes, try Folder(notes).handle))
+        XCTAssertThrowsError(try engine.run(now: Date(), notes: tree))
+        XCTAssertEqual(try engine.list().map(\.id), [previous.id])
+    }
+
+    func testAttachmentChangedBeforeSwapLeavesOldGenerationActive() throws {
+        _ = try LocalDatabase(directory: live)
+        let before = try rows(live)
+        let url = try archive { writer in
+            try writer.append(BackupEntry(kind: .notes, name: "", bytes: 0))
+            try writer.append(BackupEntry(kind: .file, name: "Nota.md", bytes: 1)) { _ in Data([45]) }
+        }
+        let plan = try RestorePlan(url: url, code: code, scoped: false)
+        var changed = false
+        XCTAssertThrowsError(try engine.install(plan, confirmed: plan.token, notesParent: notes, backupFolder: target) { step in
+            if step == .beforeSwap {
+                do {
+                    let contents = try self.manager.contentsOfDirectory(at: self.notes, includingPropertiesForKeys: nil)
+                    let folder = try XCTUnwrap(contents.first)
+                    try Data([1, 2]).write(to: folder.appendingPathComponent("Nota.md"))
+                    changed = true
+                } catch { XCTFail("Não foi possível provocar a mudança") }
+            }
+        }) { XCTAssertEqual(BackupIssue.wrap($0), .changed) }
+        XCTAssertTrue(changed)
+        XCTAssertTrue(try rows(live) == before)
+        XCTAssertNil(try RestoredData.read(live))
+    }
+
     func testRestoreRequiresExplicitBooleanAndOpaqueID() throws {
         var fields: [String: Any] = ["contract": Ponte.contrato, "type": "copiaLocal", "action": "restaurar",
                                      "id": UUID().uuidString, "confirmado": true]
