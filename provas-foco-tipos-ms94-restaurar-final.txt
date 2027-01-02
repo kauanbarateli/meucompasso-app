@@ -1,0 +1,4 @@
+provas/foco-tipos-ms94-restaurar-final (53761021813753c19fae1c37c1c6711b08ede678): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 38 s
