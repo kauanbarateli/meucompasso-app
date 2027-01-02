@@ -1,0 +1,12 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": false,
+  "error": {
+    "code": "desafio_necessario",
+    "message": "Resolva o desafio para continuar.",
+    "desafio": {
+      "token": "desafio-sintetico",
+      "pergunta": "Quanto é três mais quatro?"
+    }
+  }
+}
