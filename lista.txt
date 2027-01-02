@@ -1,0 +1,178 @@
+capturas: 68 · 8.6 MB
+roteiro: 36 passaram, 12 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · claro · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Buscar no ClickUp', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · claro · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Buscar no ClickUp', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · claro · mostra conta e destino antes de alterar
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('dialog:has(.confirmacao-acao)')
+Expected substring: "Estúdio Ipê"
+Error: strict mode violation: locator('dialog:has(.confirmacao-acao)') resolved to 2 elements:
+    1) <dialog open="" class="dialogo tarefas-origem" aria-label="Tarefa de ClickUp">…</dialog> aka getByRole('dialog', { name: 'Tarefa de ClickUp' })
+    2) <dialog open="" aria-labelledby="_r_4_" class="dialogo confirmacao">…</dialog> aka getByRole('dialog', { name: 'Tarefa do ClickUp' })
+
+Call log:
+  - Expect "toContainText" locator('dialog:has(.confirmacao-acao)') with timeout 5000ms
+  - waiting for locator('dialog:has(.confirmacao-acao)')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · claro · mostra conta e destino antes de alterar
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('dialog:has(.confirmacao-acao)')
+Expected substring: "Estúdio Ipê"
+Error: strict mode violation: locator('dialog:has(.confirmacao-acao)') resolved to 2 elements:
+    1) <dialog open="" class="dialogo tarefas-origem" aria-label="Tarefa de ClickUp">…</dialog> aka getByRole('dialog', { name: 'Tarefa de ClickUp' })
+    2) <dialog open="" aria-labelledby="_r_4_" class="dialogo confirmacao">…</dialog> aka getByRole('dialog', { name: 'Tarefa do ClickUp' })
+
+Call log:
+  - Expect "toContainText" locator('dialog:has(.confirmacao-acao)') with timeout 5000ms
+  - waiting for locator('dialog:has(.confirmacao-acao)')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · claro · criação só depois de confirmar
+Test timeout of 30000ms exceeded.
+vermelho: [safari] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · claro · criação só depois de confirmar
+Test timeout of 30000ms exceeded.
+vermelho: [memoria] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · grafite · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Buscar no ClickUp', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · grafite · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Buscar no ClickUp', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Buscar no ClickUp', exact: true })
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · grafite · mostra conta e destino antes de alterar
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('dialog:has(.confirmacao-acao)')
+Expected substring: "Estúdio Ipê"
+Error: strict mode violation: locator('dialog:has(.confirmacao-acao)') resolved to 2 elements:
+    1) <dialog open="" class="dialogo tarefas-origem" aria-label="Tarefa de ClickUp">…</dialog> aka getByRole('dialog', { name: 'Tarefa de ClickUp' })
+    2) <dialog open="" aria-labelledby="_r_4_" class="dialogo confirmacao">…</dialog> aka getByRole('dialog', { name: 'Tarefa do ClickUp' })
+
+Call log:
+  - Expect "toContainText" locator('dialog:has(.confirmacao-acao)') with timeout 5000ms
+  - waiting for locator('dialog:has(.confirmacao-acao)')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · grafite · mostra conta e destino antes de alterar
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('dialog:has(.confirmacao-acao)')
+Expected substring: "Estúdio Ipê"
+Error: strict mode violation: locator('dialog:has(.confirmacao-acao)') resolved to 2 elements:
+    1) <dialog open="" class="dialogo tarefas-origem" aria-label="Tarefa de ClickUp">…</dialog> aka getByRole('dialog', { name: 'Tarefa de ClickUp' })
+    2) <dialog open="" aria-labelledby="_r_4_" class="dialogo confirmacao">…</dialog> aka getByRole('dialog', { name: 'Tarefa do ClickUp' })
+
+Call log:
+  - Expect "toContainText" locator('dialog:has(.confirmacao-acao)') with timeout 5000ms
+  - waiting for locator('dialog:has(.confirmacao-acao)')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · grafite · criação só depois de confirmar
+Test timeout of 30000ms exceeded.
+vermelho: [safari] tarefas-moldura-mc30-01ms101ba-clickup-janela.spec.ts › ClickUp · grafite · criação só depois de confirmar
+Test timeout of 30000ms exceeded.
+moldura/memoria-claro-01-ajustes.png
+moldura/memoria-claro-02-chave.png
+moldura/memoria-claro-03-recusada.png
+moldura/memoria-claro-04-sem-internet.png
+moldura/memoria-claro-05-trazendo.png
+moldura/memoria-claro-06-limite.png
+moldura/memoria-claro-07-listas.png
+moldura/memoria-claro-08-estreita.png
+moldura/memoria-claro-09-filtrada.png
+moldura/memoria-claro-10-vazia.png
+moldura/memoria-claro-11-sem-acesso.png
+moldura/memoria-claro-12-revogada.png
+moldura/memoria-claro-13-desconectar.png
+moldura/memoria-claro-14-desconectada.png
+moldura/memoria-claro-15-desatualizada.png
+moldura/memoria-claro-21-conferindo.png
+moldura/memoria-claro-23-comentar.png
+moldura/memoria-grafite-01-ajustes.png
+moldura/memoria-grafite-02-chave.png
+moldura/memoria-grafite-03-recusada.png
+moldura/memoria-grafite-04-sem-internet.png
+moldura/memoria-grafite-05-trazendo.png
+moldura/memoria-grafite-06-limite.png
+moldura/memoria-grafite-07-listas.png
+moldura/memoria-grafite-08-estreita.png
+moldura/memoria-grafite-09-filtrada.png
+moldura/memoria-grafite-10-vazia.png
+moldura/memoria-grafite-11-sem-acesso.png
+moldura/memoria-grafite-12-revogada.png
+moldura/memoria-grafite-13-desconectar.png
+moldura/memoria-grafite-14-desconectada.png
+moldura/memoria-grafite-15-desatualizada.png
+moldura/memoria-grafite-21-conferindo.png
+moldura/memoria-grafite-23-comentar.png
+moldura/safari-claro-01-ajustes.png
+moldura/safari-claro-02-chave.png
+moldura/safari-claro-03-recusada.png
+moldura/safari-claro-04-sem-internet.png
+moldura/safari-claro-05-trazendo.png
+moldura/safari-claro-06-limite.png
+moldura/safari-claro-07-listas.png
+moldura/safari-claro-08-estreita.png
+moldura/safari-claro-09-filtrada.png
+moldura/safari-claro-10-vazia.png
+moldura/safari-claro-11-sem-acesso.png
+moldura/safari-claro-12-revogada.png
+moldura/safari-claro-13-desconectar.png
+moldura/safari-claro-14-desconectada.png
+moldura/safari-claro-15-desatualizada.png
+moldura/safari-claro-21-conferindo.png
+moldura/safari-claro-23-comentar.png
+moldura/safari-grafite-01-ajustes.png
+moldura/safari-grafite-02-chave.png
+moldura/safari-grafite-03-recusada.png
+moldura/safari-grafite-04-sem-internet.png
+moldura/safari-grafite-05-trazendo.png
+moldura/safari-grafite-06-limite.png
+moldura/safari-grafite-07-listas.png
+moldura/safari-grafite-08-estreita.png
+moldura/safari-grafite-09-filtrada.png
+moldura/safari-grafite-10-vazia.png
+moldura/safari-grafite-11-sem-acesso.png
+moldura/safari-grafite-12-revogada.png
+moldura/safari-grafite-13-desconectar.png
+moldura/safari-grafite-14-desconectada.png
+moldura/safari-grafite-15-desatualizada.png
+moldura/safari-grafite-21-conferindo.png
+moldura/safari-grafite-23-comentar.png
