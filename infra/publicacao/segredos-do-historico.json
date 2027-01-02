@@ -1,0 +1,18 @@
+[
+  {
+    "commit": "c628b35e1743",
+    "arquivo": "infra/uso/tests/subir.test.ts",
+    "linha": 89,
+    "regra": "variável de segredo com valor",
+    "resumo": "9305296dc9455f5fa0fbdaab5268b6e58795f9d22640e2fb5dd560d7351fb49b",
+    "motivo": "Falso: é o número de um commit, usado por um teste para voltar à versão de antes."
+  },
+  {
+    "commit": "bb261625594f",
+    "arquivo": "infra/uso/tests/subir.test.ts",
+    "linha": 100,
+    "regra": "variável de segredo com valor",
+    "resumo": "9305296dc9455f5fa0fbdaab5268b6e58795f9d22640e2fb5dd560d7351fb49b",
+    "motivo": "Falso: é o número de um commit, usado por um teste para voltar à versão de antes."
+  }
+]
