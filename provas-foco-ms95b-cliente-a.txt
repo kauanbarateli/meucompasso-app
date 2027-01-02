@@ -1,0 +1,4 @@
+provas/foco-ms95b-cliente-a (a172696077874faaacc713f0f060ed488668ae3a): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 13 s, 3 passaram, 0 falharam, 8 pulados
