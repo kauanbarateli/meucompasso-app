@@ -129,6 +129,18 @@ struct RestorePlan: Sendable {
     private let archive: ChosenArchive
     private let digest: Data
 
+    // A mesma conferência também condiciona a publicação de uma cópia nova.
+    // Uma árvore que o leitor recusaria não pode aposentar uma cópia boa.
+    static func inspect(_ file: FileHandle, id: UUID, key: SymmetricKey) throws
+        -> (digest: Data, counts: RestoreCounts) {
+        let check = RestoreCatalog()
+        let digest = try ArchiveReader.verify(file, id: id, key: key) { entry, block in
+            try check.accept(entry, block, insert: { _, _, _ in }, tree: nil)
+        }
+        try check.finish()
+        return (digest, check.counts)
+    }
+
     init(url: URL, code: String, scoped: Bool = true) throws {
         let key = try Recovery.parse(code)
         let source = try ChosenArchive(url, scoped: scoped)
@@ -140,15 +152,12 @@ struct RestorePlan: Sendable {
             else { throw BackupIssue.invalid }
         }
         try source.file.seek(toOffset: 0)
-        let check = RestoreCatalog()
-        digest = try ArchiveReader.verify(source.file, id: header.id, key: key) { entry, block in
-            try check.accept(entry, block, insert: { _, _, _ in }, tree: nil)
-        }
-        try check.finish()
+        let checked = try Self.inspect(source.file, id: header.id, key: key)
+        digest = checked.digest
         try source.check()
         self.key = key
         self.header = header
-        counts = check.counts
+        counts = checked.counts
         archive = source
     }
 

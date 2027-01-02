@@ -287,7 +287,7 @@ private extension BackupBridge {
         let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 60),
                             styleMask: [.titled], backing: .buffered, defer: false)
         sheet.title = "Restaurando a cópia…"
-        window.beginSheet(sheet)
+        window.beginSheet(sheet, completionHandler: nil)
         defer { window.endSheet(sheet) }
         guard await save() else { throw BackupIssue.busy }
         switching = true

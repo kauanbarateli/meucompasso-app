@@ -1799,7 +1799,27 @@ export type CopiaDeSeguranca = {
   notas: boolean;
 };
 
+export type PreviaDaRestauracao = {
+  id: string;
+  data: number;
+  versao: number;
+  registros: number;
+  tarefas: number;
+  fotos: number;
+  notas: number;
+  arquivos: number;
+  pastas: number;
+  temPastaDeNotas: boolean;
+};
+
+export type ResultadoDaRestauracao = {
+  anterior: string | null;
+  pastaNotas: string | null;
+  reabrir: true;
+};
+
 export type EstadoDaCopiaLocal = {
+  anterior?: string;
   pasta: string | null;
   ultima: CopiaDeSeguranca | null;
   chaveConfirmada: boolean;
@@ -1808,6 +1828,10 @@ export type EstadoDaCopiaLocal = {
 };
 
 const falhasDaCopiaLocal = new Set([
+  "versao_mais_nova",
+  "copia_incompleta",
+  "confirmacao_invalida",
+  "reabrir_app",
   "sem_pasta",
   "disco_ausente",
   "sem_espaco",
@@ -1835,10 +1859,27 @@ function copiaConferida(item: unknown): item is CopiaDeSeguranca {
   );
 }
 
-function estadoDaCopiaLocal(item: unknown): item is EstadoDaCopiaLocal {
+function previaValida(item: unknown): item is PreviaDaRestauracao {
+  const totais = ["registros", "tarefas", "fotos", "notas", "arquivos", "pastas"];
   return (
     objeto(item) &&
-    campos(item, ["pasta", "ultima", "chaveConfirmada", "emAndamento", "erro"]) &&
+    campos(item, ["id", "data", "versao", "temPastaDeNotas", ...totais]) &&
+    texto(item.id, ID) &&
+    Number.isSafeInteger(item.data) &&
+    (item.versao === 1 || item.versao === 2) &&
+    typeof item.temPastaDeNotas === "boolean" &&
+    totais.every((campo) => {
+      const valor = item[campo];
+      return typeof valor === "number" && Number.isSafeInteger(valor) && valor >= 0;
+    })
+  );
+}
+
+function estadoDaCopiaLocal(item: unknown): item is EstadoDaCopiaLocal {
+  const nomes = ["pasta", "ultima", "chaveConfirmada", "emAndamento", "erro"];
+  return (
+    objeto(item) &&
+    (campos(item, nomes) || (campos(item, [...nomes, "anterior"]) && nomeDePasta(item.anterior))) &&
     (item.pasta === null || (typeof item.pasta === "string" && !item.pasta.includes("/"))) &&
     (item.ultima === null || copiaConferida(item.ultima)) &&
     typeof item.chaveConfirmada === "boolean" &&
@@ -1889,6 +1930,27 @@ export function copiaDoMac(canal: CanalDaPonte = canalDoApp()) {
       if (typeof valor !== "string" || !/^(?:[A-Z2-7]{4}-){13}[A-Z2-7]{4}$/.test(valor))
         return falha();
       return valor;
+    },
+    async conferir(chave: string): Promise<PreviaDaRestauracao | null> {
+      if (!texto(chave, /^[A-Za-z2-7 \t\n\r-]{1,128}$/))
+        throw new FalhaDeDados("chave_invalida", "Confira a chave de recuperação.");
+      const valor = await pedir("conferir", { chave });
+      return valor === null || previaValida(valor) ? valor : falha();
+    },
+    async restaurar(id: string, confirmado: true): Promise<ResultadoDaRestauracao | null> {
+      if (!texto(id, ID) || confirmado !== true)
+        throw new FalhaDeDados("confirmacao_invalida", "Confira a cópia novamente.");
+      const valor = await pedir("restaurar", { id, confirmado });
+      if (valor === null) return null;
+      if (
+        !objeto(valor) ||
+        !campos(valor, ["anterior", "pastaNotas", "reabrir"]) ||
+        valor.reabrir !== true ||
+        (valor.anterior !== null && !nomeDePasta(valor.anterior)) ||
+        (valor.pastaNotas !== null && !nomeDePasta(valor.pastaNotas))
+      )
+        return falha();
+      return { anterior: valor.anterior, pastaNotas: valor.pastaNotas, reabrir: true };
     },
     async confirmarChave(chave: string): Promise<void> {
       if (!texto(chave, /^[A-Za-z2-7 \t\n\r-]{1,128}$/))

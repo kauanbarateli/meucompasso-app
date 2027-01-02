@@ -109,7 +109,7 @@ extension BackupEngine {
         try parent.rename(stage.url.lastPathComponent, to: previous)
         checkpoint(.beforeSwap)
         try plan.validateSource()
-        try restored?.validate()
+        if let tree, let restored { try tree.verify(restored) }
         try parent.validate()
         guard let ready = try parent.info(previous), DiskID(ready) == stage.identity,
               try parent.info(name).map(DiskID.init) == existing.map(DiskID.init)
