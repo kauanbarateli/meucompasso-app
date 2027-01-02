@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms85b-juntahabitos (63fe58b1b7bb55ec595d8731edeb9500407e6cac): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
