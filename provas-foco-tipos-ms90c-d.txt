@@ -1,0 +1,4 @@
+provas/foco-tipos-ms90c-d (c10cc43afbb7526ebe5ad6bbd737e3a29083016b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 37 s
