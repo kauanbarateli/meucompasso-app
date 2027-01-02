@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms95c-junta7a (20e1c4d0f0b7665d7654582671475b963d20160d): VERDE
+minutos: 14
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 796 s, 604 passaram, 0 falharam, 76 pulados
