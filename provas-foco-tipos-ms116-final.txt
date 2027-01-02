@@ -1,0 +1,4 @@
+provas/foco-tipos-ms116-final (76b0aa4f10cfbc5262de05c0435e0c3ebad1be92): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
