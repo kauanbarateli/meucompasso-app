@@ -1,0 +1,50 @@
+provas/foco-tipos-ms89-c (a37d10b1fe90c3687ae16e39e37aa3b108988d3f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/moldura.spec.tsx:590:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      588 │   const antes = await painel.evaluate((el) => el.scrollTop);
+      589 │   expect(antes).toBeGreaterThan(0);
+    > 590 │   pasta.porFora.escrever("Diário.md", longa + "\n\nFim do diário.");
+          │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      591 │   await avisarMudanca(page);
+      592 │   await expect(texto(page)).toContainText("Fim do diário.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      588 588 │     const antes = await painel.evaluate((el) => el.scrollTop);
+      589 589 │     expect(antes).toBeGreaterThan(0);
+      590     │ - ··pasta.porFora.escrever("Diário.md",·longa·+·"\n\nFim·do·diário.");
+          590 │ + ··pasta.porFora.escrever("Diário.md",·`${longa}\n\nFim·do·diário.`);
+      591 591 │     await avisarMudanca(page);
+      592 592 │     await expect(texto(page)).toContainText("Fim do diário.");
+  modules/agenda/tests/local-no-mac.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      658 658 │       await medir("painel_ms", () => painel(porta));
+      659 659 │       const estudo = await cheio.tarefa(porta, "Estudar");
+      660     │ - ····const·id·=·await·medir("criar_ms",·()·=>
+      661     │ - ······cheio.evento(porta,·"Novo",·umaVez(as("2026-03-17"))),
+      662     │ - ····);
+          660 │ + ····const·id·=·await·medir("criar_ms",·()·=>·cheio.evento(porta,·"Novo",·umaVez(as("2026-03-17"))));
+      663 661 │       await medir("editar_ms", () =>
+      664 662 │         cheio.enviar(porta, "editarEvento", id, 1, troca("title", "Novo", "Mudado")),
+  Checked 2566 files in 1957ms. No fixes applied.
+  Found 1 error.
+  Found 1 info.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
