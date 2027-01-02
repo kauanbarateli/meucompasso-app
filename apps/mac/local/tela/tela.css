@@ -1,0 +1,100 @@
+.tarefas-locais {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+.tarefas-locais .casca-conteudo {
+  overflow: auto;
+  min-height: 0;
+}
+/* No app local, Hábitos ocupa o espaço que sobra do menu, sem as ações flutuantes do site. */
+.tarefas-locais .habitos {
+  padding: var(--mc-space-24) var(--mc-space-34) var(--mc-space-34);
+}
+.tarefas-locais .habitos-mes > :is(.habito-tarja, .habito-rodape),
+.tarefas-locais .habito-postais .habito-postal {
+  padding-inline-end: 0;
+}
+.tarefas-locais .habito-saudacao .botao {
+  margin-top: var(--mc-space-16);
+  border-radius: var(--mc-radius-pilula);
+}
+/* Mantém a prévia ao lado da paleta ao escolher a última cor na janela de 900 × 600. */
+@media (min-width: 760px) {
+  .tarefas-locais .habito-consulta:has(.habito-provador) {
+    width: calc(var(--mc-tamanho-dialogo) + var(--mc-size-216) + var(--mc-space-24));
+  }
+  .tarefas-locais .dialogo-corpo:has(> .habito-provador) {
+    grid-template-columns: var(--mc-size-216) minmax(0, 1fr);
+    gap: var(--mc-space-10) var(--mc-space-24);
+    padding-bottom: var(--mc-space-16);
+  }
+  .tarefas-locais .habito-provador {
+    grid-area: 1 / 1 / 4;
+    display: grid;
+    align-items: end;
+  }
+  .tarefas-locais .habito-provador .habito-retrato {
+    width: 100%;
+    margin: 0;
+  }
+  .tarefas-locais .habito-visibilidade {
+    grid-area: 4 / 1 / 6;
+    align-items: start;
+  }
+  .tarefas-locais .habito-paleta {
+    grid-column: 2;
+    margin: 0;
+  }
+  .tarefas-locais .habito-paleta ~ .erro {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 800px) {
+  .tarefas-locais .habitos {
+    padding: var(--mc-space-16) var(--mc-space-12);
+  }
+}
+/* Sem uma escolha, um grupo de rádios inteiro casa com :indeterminate. */
+.tarefas-locais .tarefa-alerta .selecao--radio {
+  display: flex;
+  gap: var(--mc-space-8);
+}
+.tarefas-locais .tarefa-alerta .selecao--radio input:not(:checked) {
+  background: var(--mc-superficie-painel);
+  border-color: var(--mc-controle-caixa);
+  box-shadow: var(--mc-shadow-caixa);
+}
+.falha-local {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--mc-space-24);
+  text-align: center;
+}
+.falha-local h1 {
+  margin: var(--mc-space-16) 0 var(--mc-space-8);
+  text-wrap: balance;
+}
+.falha-local p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  text-wrap: balance;
+}
+.falha-local .icone {
+  color: var(--mc-acao-horizonte);
+  width: var(--mc-size-39);
+  height: var(--mc-size-39);
+}
+
+/* WebKit desenha dois traços no foco automático de um título. */
+.tarefas-locais .tarefas-topo h1[tabindex="-1"],
+.tarefas-locais .habitos-data h1[tabindex="-1"],
+.tarefas-locais .notas :is(h1, h2)[tabindex="-1"] {
+  width: fit-content;
+  border-radius: var(--mc-radius-4);
+}
+.tarefas-locais :is(h1, h2)[tabindex="-1"]:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
