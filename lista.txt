@@ -1,0 +1,26 @@
+capturas: 24 · 2.3 MB
+roteiro: 20 passaram, 0 falharam, 0 pulados
+moldura/memoria-claro-esvaziar.png
+moldura/memoria-claro-excluidas.png
+moldura/memoria-grafite-esvaziar.png
+moldura/memoria-grafite-excluidas.png
+moldura/memoria-oculto-aporte.png
+moldura/memoria-oculto-banco.png
+moldura/memoria-oculto-cartao.png
+moldura/memoria-oculto-compra.png
+moldura/memoria-oculto-dia.png
+moldura/memoria-oculto-limites.png
+moldura/memoria-oculto-meta.png
+moldura/memoria-oculto-transferencia.png
+moldura/safari-claro-esvaziar.png
+moldura/safari-claro-excluidas.png
+moldura/safari-grafite-esvaziar.png
+moldura/safari-grafite-excluidas.png
+moldura/safari-oculto-aporte.png
+moldura/safari-oculto-banco.png
+moldura/safari-oculto-cartao.png
+moldura/safari-oculto-compra.png
+moldura/safari-oculto-dia.png
+moldura/safari-oculto-limites.png
+moldura/safari-oculto-meta.png
+moldura/safari-oculto-transferencia.png
