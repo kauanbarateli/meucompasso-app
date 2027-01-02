@@ -1,0 +1,7 @@
+provas/foco-ms116-extremos (cb9325b59fd0f6a5a7cd88e5c1cb72b459448769): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 11 s, 43 passaram, 2 falharam, 0 pulados
+  1x Retomada sem perder uma versão da nota aceita o reenvio da versão antiga se a confirmação da cópia se perder ⇒ AssertionError: expected [ …(3) ] to deeply equal [ 'Rota (cópia de conflito).md', …(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:1117:30 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work
+  1x Retomada sem perder uma versão da nota confere a cópia pelo caminho quando o id em várias linhas é de outro editor ⇒ FalhaDeDados: A pasta mudou enquanto o app gravava. Tente de novo em instantes. at paraATela (/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/local.ts:104:33) at /home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/local.ts:636:19 at process.processTicksAndRejections
+  diferença: +   "Rota (cópia de conflito) 2.md",
