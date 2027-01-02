@@ -51,7 +51,7 @@ function AjustesDoMenu() {
       ) : (
         <>
           <Grupo aria-busy={ocupado}>
-            <legend>Como você quer navegar?</legend>
+            <legend>Formato</legend>
             <div className="menu-opcoes">
               {formatosDoMenu.map((formato) => {
                 const [nome, descricao] = opcoes[formato];
@@ -92,7 +92,7 @@ function AjustesDoMenu() {
               {edicao ? "Concluir" : "Editar"}
             </button>
           </div>
-          <p>Escolha até cinco. Os três primeiros aparecem na barra da Cápsula no celular.</p>
+          <p>Até cinco atalhos. No celular, a Cápsula mostra os três primeiros.</p>
           {ocultos > 0 && (
             <p>
               {ocultos === 1
@@ -189,5 +189,10 @@ function AjustesDoMenu() {
 export const menuSection: SecaoDeAjustes = {
   id: "menu",
   titulo: "Menu lateral",
+  modulo: "conta",
+  endereco: "/ajustes/menu",
+  icone: "painel",
+  lugar: { coluna: "estreita", ordem: 2 },
+  precisaDeInternet: false,
   Secao: AjustesDoMenu,
 };

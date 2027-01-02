@@ -49,6 +49,12 @@ function rodar(
   });
 }
 
+/** No computador de quem publica, a suíte inteira estoura prazos por lentidão. */
+const COM_FOLGA = { VERIFICAR_COM_FOLGA: "1" };
+
+/** O caso de `isolamento.banco` que pede uma linha de exemplo em cada tabela; os outros ficam. */
+const UMA_LINHA_POR_TABELA = "não mostra a B nem deixa B mexer em linha de A";
+
 export function oficina({
   repositorio,
   copias,
@@ -78,9 +84,7 @@ export function oficina({
       return copia;
     },
 
-    // Com folga: no computador de quem publica, a suíte inteira estoura prazos por lentidão.
-    verificar: (copia) =>
-      rodar(copia, "publicação: verificar", ["pnpm", "verificar"], { VERIFICAR_COM_FOLGA: "1" }),
+    verificar: (copia) => rodar(copia, "publicação: verificar", ["pnpm", "verificar"], COM_FOLGA),
 
     compilar: (copia) =>
       rodar(copia, "publicação: compilar", ["pnpm", "--filter", "@app/web", "build"]),
@@ -91,13 +95,23 @@ export function oficina({
       }
       try {
         // As suítes de `infra/` provam o contêiner, e não o código que atende.
-        await rodar(anterior, "publicação: compatibilidade", [
-          ...["pnpm", "exec", "vitest", "run", "--project", "banco"],
-          ...["apps", "modules", "packages"],
-          // O inventário compara o catálogo com o que o código declara: julga o código novo, e
-          // a cópia anterior reprovaria toda coluna nova.
-          ...["--exclude", "**/inventario.banco.test.ts"],
-        ]);
+        await rodar(
+          anterior,
+          "publicação: compatibilidade",
+          [
+            ...["pnpm", "exec", "vitest", "run", "--project", "banco"],
+            ...["apps", "modules", "packages"],
+            // O inventário compara o catálogo com o que o código declara: julga o código novo, e
+            // a cópia anterior reprovaria toda coluna nova.
+            ...["--exclude", "**/inventario.banco.test.ts"],
+            // Estes três percorrem as tabelas do banco e pedem que o código conheça cada uma: a versão
+            // no ar reprovaria toda tabela nova. Quem os roda com ela é o `verificar` da versão nova.
+            ...["--exclude", "**/inventario-exclusao.banco.test.ts"],
+            ...["--exclude", "**/eliminacao-com-dados.banco.test.ts"],
+            ...["--testNamePattern", `^(?!.*${UMA_LINHA_POR_TABELA}$)`],
+          ],
+          COM_FOLGA,
+        );
       } finally {
         git(anterior, "checkout", "--quiet", "--", MIGRACOES);
         git(anterior, "clean", "--quiet", "--force", "--", MIGRACOES);

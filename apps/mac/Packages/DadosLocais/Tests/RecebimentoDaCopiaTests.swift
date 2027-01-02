@@ -255,7 +255,8 @@ final class RecebimentoDaCopiaTests: XCTestCase {
              "cursor":"ponto","has_more":false,"changes":[{"type":"habito",
              "entity_id":"01990000-0000-7000-8000-000000000022","version":3,"operation":"upsert",
              "fields":{"name":"Hábito sintético","icon":"book","started_on":"2026-03-02",
-             "day_2026_03_16":true,"goal_2026_03_02":3,"pause_2026_03_09":"2026-03-10",
+             "day_2026_03_16":true,"goal_2026_03_02":3,"weekdays_2026_03_02":21,
+             "pause_2026_03_09":"2026-03-10",
              "archive_2026_03_12":null,"campo_novo":1}}]}
             """
         let dados = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(Data(json.utf8), pedido: pedido))
@@ -265,6 +266,7 @@ final class RecebimentoDaCopiaTests: XCTestCase {
         XCTAssertEqual(campos["name"] as? String, "Hábito sintético")
         XCTAssertEqual(campos["day_2026_03_16"] as? Bool, true)
         XCTAssertEqual(campos["goal_2026_03_02"] as? Int, 3)
+        XCTAssertEqual(campos["weekdays_2026_03_02"] as? Int, 21)
         XCTAssertEqual(campos["pause_2026_03_09"] as? String, "2026-03-10")
         XCTAssertTrue(campos["archive_2026_03_12"] is NSNull)
         XCTAssertNil(campos["campo_novo"])

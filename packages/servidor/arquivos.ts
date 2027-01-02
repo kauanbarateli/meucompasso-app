@@ -40,8 +40,9 @@ export const CAMINHOS_DE_ARQUIVOS = [
   "/api/v1/arquivos/pedir",
   "/api/v1/arquivos/finalizar",
   "/api/v1/arquivos/[id]",
+  "/api/v1/arquivos/leituras",
 ] as const;
-const [PEDIR, FINALIZAR] = CAMINHOS_DE_ARQUIVOS;
+const [PEDIR, FINALIZAR, , LEITURAS] = CAMINHOS_DE_ARQUIVOS;
 
 export function criarApiDeArquivos(
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDeArquivos },
@@ -52,6 +53,7 @@ export function criarApiDeArquivos(
       const inicio = performance.now();
       const cabecalhos = new Headers({ "cache-control": "no-store" });
       const caminho = new URL(pedido.url).pathname;
+      const lote = pedido.method === "POST" && caminho === LEITURAS;
       const escrita = pedido.method === "POST" && (caminho === PEDIR || caminho === FINALIZAR);
       const leitura =
         pedido.method === "GET"
@@ -92,15 +94,19 @@ export function criarApiDeArquivos(
         const inicioDaSessao = fontes.relogio.agora();
         const sessao = await fontes.sessoes.sessaoDe(pedido, inicioDaSessao);
         if (!sessao) throw new Recusa("sem_sessao");
-        if (!escrita && !leitura) throw new Recusa("nao_encontrado");
+        if (!escrita && !leitura && !lote) throw new Recusa("nao_encontrado");
         if (pedido.headers.has("cookie")) {
           const conta = pedido.headers.get("x-app-account");
           if (!conta) throw new Recusa("invalido");
           if (conta !== sessao.titular) throw new Recusa("sem_sessao");
         }
-        if (escrita || leitura) titular = sessao.titular;
+        if (escrita || leitura || lote) titular = sessao.titular;
         nota.canal = sessao.canal;
-        if (escrita && sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
+        if (
+          (escrita || lote) &&
+          sessao.canal === "web" &&
+          pedido.headers.get("origin") !== fontes.origem
+        )
           throw new Recusa("sem_permissao");
         const capacidade = escrita ? "arquivos:escrever" : "arquivos:ler";
         if (sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade))
@@ -176,7 +182,64 @@ export function criarApiDeArquivos(
             throw new Recusa("sem_permissao");
           const corpo = lido.corpo;
           if (!corpo) throw new Recusa("invalido");
-          if (caminho.endsWith("/pedir")) {
+          if (lote) {
+            if (
+              typeof corpo.purpose !== "string" ||
+              !Array.isArray(corpo.ids) ||
+              !corpo.ids.length ||
+              corpo.ids.length > 128
+            )
+              throw new Recusa("invalido");
+            const finalidade = corpo.purpose;
+            const autorizar = finalidades[finalidade]?.imagensVisiveis;
+            if (!autorizar || !finalidades[finalidade]?.imagem) throw new Recusa("invalido");
+            const armazenamento = fontes.armazenamento;
+            if (!armazenamento) throw new Recusa("indisponivel");
+            let ids: Id[];
+            try {
+              ids = corpo.ids.map((id) => identificador(id));
+            } catch {
+              throw new Recusa("invalido");
+            }
+            const quem = sessaoAposCorpo.titular;
+            const linhas = await fontes.banco.lerComoPessoa(quem, async (banco) => {
+              await contaComAceite(vigiadas, banco, quem);
+              const autorizadas = await autorizar(banco, quem, ids);
+              const { rows } = await sql<{
+                id: string;
+                current_key: string;
+                media_type: string;
+                stored_size: string;
+                stored_sha256: Buffer;
+              }>`
+                SELECT o.id, o.current_key, v.media_type, v.stored_size, v.stored_sha256
+                FROM stored_objects o JOIN stored_versions v ON v.owner_id=o.owner_id AND v.id=o.current_version_id
+                WHERE o.owner_id=${quem} AND o.id = ANY(${ids}::uuid[]) AND o.purpose=${finalidade}
+                AND v.status='ready' AND v.media_type IN ('image/jpeg','image/png')
+              `.execute(banco);
+              return rows.filter(({ id }) => autorizadas.has(id));
+            });
+            resposta = {
+              data: await Promise.all(
+                linhas.map(async (linha) => {
+                  const url = await armazenamento.enderecoLeitura({
+                    chave: linha.current_key,
+                    tipo: linha.media_type,
+                    imagemReprocessada: true,
+                  });
+                  if (new URL(url).origin === new URL(fontes.origem).origin)
+                    throw new Recusa("indisponivel");
+                  return {
+                    id: linha.id,
+                    url,
+                    type: linha.media_type,
+                    size: Number(linha.stored_size),
+                    sha256: linha.stored_sha256.toString("hex"),
+                  };
+                }),
+              ),
+            };
+          } else if (caminho.endsWith("/pedir")) {
             if (typeof corpo.purpose !== "string" || !Object.hasOwn(finalidades, corpo.purpose))
               throw new Recusa("invalido");
             const finalidade = finalidades[corpo.purpose];

@@ -1,6 +1,6 @@
 # Imagem do topo do Painel
 
-29/12/2026. Escrito com o ticket MS-05; os testes do projeto ainda não rodaram.
+29/12/2026. Escrito com o ticket MS-05; os testes do projeto ainda não rodaram. Desde o [ADR 0148](0148-foto-trocada-e-apagada.md), enviar outra foto apaga a anterior.
 
 ## Decisão
 

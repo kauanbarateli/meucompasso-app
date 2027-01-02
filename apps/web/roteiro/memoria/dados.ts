@@ -115,8 +115,11 @@ export interface Controle {
     destino: string | null;
   }[];
   sugestoesDeProva?: SugestoesDeProva;
+  falhaDasRegras?: boolean;
   origemDaReuniao?: unknown;
 
+  /** O que o serviço diz do armazenamento na capa do Painel. Sem nada, há onde guardar. */
+  armazenamentoDeProva?: "desligado" | "sem_sinal" | "falha";
   projetosDeProva?: unknown;
   projetoDeProva?: unknown;
   vinculoDeProjetoDeProva?: {
@@ -667,6 +670,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (nome === "conexoesDeTranscricao")
         return { devices: structuredClone(dispositivosDeTranscricao) };
+      if (nome === "atalhos") return { combos: "{}", version: 1 };
       if (nome === "contasConectadas")
         return structuredClone(
           controle.googleContas ?? { servicos: [], conexoes: [], conectando: [] },
@@ -840,6 +844,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         return structuredClone(
           controle.projetosDeProva ?? { hoje: "2026-03-16", projetos: [], entregas: [] },
         );
+      if (nome === "materiaisRecentes") return { materiais: [] };
       if (nome === "detalheDoProjeto") return structuredClone(controle.projetoDeProva ?? null);
       if (nome === "historicoDeDelegacoesDoProjeto")
         return structuredClone(controle.delegacoesDeProva ?? { itens: [], continuar: null });
@@ -1082,6 +1087,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           }
         );
       }
+      if (nome === "regrasPessoais" && controle.falhaDasRegras)
+        throw new FalhaDeDados("indisponivel", SEM_RESPOSTA);
       if (nome === "regrasPessoais" && controle.sugestoesDeProva?.regras)
         return controle.sugestoesDeProva.regras;
       if (nome === "origemDaReuniao") return controle.origemDaReuniao ?? { origem: null };

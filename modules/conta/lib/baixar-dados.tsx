@@ -190,7 +190,7 @@ export function BaixarMeusDados({
 
   return (
     <Bloco titulo="Baixar meus dados" icone="lista" className="conta-exportacao">
-      <p>Peça uma cópia dos seus registros e dos arquivos guardados na sua conta.</p>
+      <p>Cópia dos seus registros e arquivos.</p>
       <div className="conta-exportacao-estado" tabIndex={-1} ref={retorno}>
         <div role="status" aria-atomic="true">
           {!estado && !falha && <p>Carregando a situação do pedido…</p>}

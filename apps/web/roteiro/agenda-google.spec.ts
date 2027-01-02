@@ -182,7 +182,7 @@ test("o filtro por conta funciona pelo teclado, esconde a conta e diz quando nad
   await expect(pessoal).toBeVisible();
   await expect(trabalho).toBeVisible();
 
-  const contas = page.getByRole("button", { name: "Contas", exact: true });
+  const contas = page.getByRole("button", { name: "Calendários", exact: true });
   await expect(contas).toHaveAttribute("aria-expanded", "false");
   await contas.focus();
   await page.keyboard.press("Enter");
@@ -205,9 +205,7 @@ test("o filtro por conta funciona pelo teclado, esconde a conta e diz quando nad
   const proprios = lista.getByRole("checkbox").first();
   await proprios.uncheck();
   await lista.getByRole("checkbox", { name: "Conta pessoal" }).uncheck();
-  await expect(
-    page.getByText("Nenhuma conta selecionada. Escolha uma conta para ver compromissos."),
-  ).toBeVisible();
+  await expect(page.getByText("Nenhuma conta selecionada.")).toBeVisible();
 });
 
 test("uma leitura antiga não desfaz a escolha nova enquanto o serviço confirma", async ({
@@ -222,7 +220,7 @@ test("uma leitura antiga não desfaz a escolha nova enquanto o serviço confirma
   await expect(
     page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Contas", exact: true }).click();
+  await page.getByRole("button", { name: "Calendários", exact: true }).click();
   const conta = page.getByRole("checkbox", { name: "Conta de trabalho" });
   const leituraIniciada = Promise.withResolvers<void>();
   const liberarLeitura = Promise.withResolvers<void>();
@@ -267,7 +265,7 @@ test("uma recusa explícita devolve a marca anterior e avisa", async ({ page, ap
   await expect(
     page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Contas", exact: true }).click();
+  await page.getByRole("button", { name: "Calendários", exact: true }).click();
   guardado.recusarProximo = true;
   await page.getByRole("checkbox", { name: "Conta de trabalho" }).click();
   await expect(
@@ -698,12 +696,21 @@ test("criação e alteração no Google preservam texto ao pedir saída", async 
   await app.abrir();
   await comDuasContas(page, true);
   await page.getByRole("link", { name: "Agenda", exact: true }).click();
-  const novo = page.getByRole("button", { name: "Novo evento no Google" });
-  await novo.click();
+  const novo = page.getByRole("button", { name: /^Novo evento/ });
+  await expect(novo).toHaveCount(1);
+  // O botão já aparece enquanto a semana ainda não informou os calendários disponíveis.
+  await expect(novo).toBeEnabled();
+  await expect(novo).toHaveAttribute("aria-expanded", "false");
+  const google = page.getByRole("button", { name: "Google Agenda", exact: true });
+  await novo.press("Enter");
+  await expect(novo).toHaveAttribute("aria-expanded", "true");
+  await google.press("Enter");
   const criar = page.getByRole("dialog", { name: "Criar evento no Google" });
+  await expect(criar).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(criar).toHaveCount(0);
   await novo.click();
+  await google.click();
   const diaInteiro = criar.getByRole("checkbox", { name: "Dia inteiro" });
   await diaInteiro.check();
   await page.keyboard.press("Escape");

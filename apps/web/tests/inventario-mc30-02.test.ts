@@ -141,6 +141,8 @@ const ROTAS_AINDA_SEM_PROVA = [
 
 // Provas por cenário não eliminam a lacuna de outros caminhos da mesma rota.
 const ROTAS_COM_PROVA: Record<string, string> = {
+  "/api/v1/capas/[coverId]":
+    "capas.banco.test.ts: a imagem passa pelo servidor, só para quem tem sessão",
   "/api/aplicativo/entrar":
     "aplicativo-entrada.banco.test.ts: senha errada e conta ausente respondem igual",
   "/api/conexoes/[servico]/chave":

@@ -70,7 +70,14 @@ describe.skipIf(!PASTA)("a primeira tela com dados locais", { timeout: 900_000 }
 
   it(`abre em até 1 s com ${TAREFAS} tarefas guardadas`, async () => {
     app = await abrir(instalada);
-    await esperar("a tela de entrada", naTela("Que bom ter você aqui"), 30_000);
+    await esperar(
+      "a tela de entrada",
+      async () =>
+        app
+          .js<boolean>('return document.querySelector("main h1")?.textContent === "Entrar";')
+          .catch(() => false),
+      30_000,
+    );
     await app.js(clicar("Entrar pelo navegador"));
     await esperar("a espera do navegador", naTela("Continue no navegador"), 10_000);
     // O "navegador": o aceite simulado devolve direto ao app.

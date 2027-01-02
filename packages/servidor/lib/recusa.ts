@@ -1,8 +1,9 @@
+import { MENSAGENS_DO_RECIBO } from "@app/base/recibo";
 import { LIMITES } from "./limites.ts";
 
 /** Recusa sem recibo: nada foi gravado, e quem a lança desfaz a transação. */
 const RECUSAS = {
-  invalido: [400, "Confira os campos e tente de novo."],
+  invalido: [400, MENSAGENS_DO_RECIBO.invalido],
   imagem_grande: [
     400,
     "Reduza as dimensões, a profundidade de cor ou os metadados da imagem. Cada lado aceita até 16.384 pixels; imagens complexas têm limite menor.",
@@ -15,13 +16,13 @@ const RECUSAS = {
     403,
     "Há um texto novo para aceitar. Abra /aceite, leia, aceite e tente de novo.",
   ],
-  nao_encontrado: [404, "Registro não encontrado."],
-  conflito_de_recibo: [409, "Esta operação já foi enviada com outro conteúdo."],
+  nao_encontrado: [404, MENSAGENS_DO_RECIBO.nao_encontrado],
+  conflito_de_recibo: [409, MENSAGENS_DO_RECIBO.conflito_de_recibo],
   em_andamento: [409, "A conferência está em andamento. Tente de novo."],
   envio_vencido: [409, "O prazo deste envio venceu. Peça outro envio."],
   envio_cancelado: [409, "Este envio foi cancelado."],
   versao_preterida: [409, "Uma versão mais recente já foi salva."],
-  operacao_anterior_desconhecida: [409, "Envie antes a alteração anterior e tente de novo."],
+  operacao_anterior_desconhecida: [409, MENSAGENS_DO_RECIBO.operacao_anterior_desconhecida],
   app_desatualizado: [426, "Atualize o app para continuar."],
   limite_gravacoes_conta_nova: [
     429,

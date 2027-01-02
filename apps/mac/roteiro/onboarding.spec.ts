@@ -1,6 +1,7 @@
 /** Os estados do primeiro acesso na casca do Mac, com a ponte simulada. */
 import { lerProduto } from "@app/base/produto";
 import { expect, type Page, test } from "@playwright/test";
+import { conferirDesenho } from "./cartao-da-entrada.ts";
 
 const BOAS_VINDAS = `Boas-vindas ao ${lerProduto().nome}`;
 const titulo = (page: Page, name: string) =>
@@ -12,17 +13,18 @@ const abrir = async (page: Page, estados = "") => {
   await expect(titulo(page, BOAS_VINDAS)).toBeVisible();
 };
 
-test("as telas não têm personagem: o painel fala sem primeira pessoa", async ({ page }) => {
+test("estado sem conta configurada: boas-vindas e perfil no cartão, sem personagem", async ({
+  page,
+}) => {
   await abrir(page);
-  const painel = page.locator(".moldura-painel");
-  // A foto e a assinatura.
-  await expect(painel.locator("img")).toHaveCount(2);
-  await expect(painel).toHaveText("Organize o dia. Do seu jeito.");
+  await conferirDesenho(page, "primeiro acesso");
+  await expect(page.locator(".moldura-principal img:visible")).toHaveCount(2);
   await botao(page, "Vamos começar").click();
-  await expect(painel).toContainText("Seu nome, do seu jeito.");
   await expect(page.getByText("Escolha o nome que aparece na saudação.")).toBeVisible();
-  await expect(painel.locator("img")).toHaveCount(2);
+  await expect(page.locator(".moldura-principal img:visible")).toHaveCount(2);
   await expect(page.locator(".moldura-alto img")).toHaveCount(1);
+  await expect(botao(page, "Usar só o nome")).toBeVisible();
+  await conferirDesenho(page, "perfil");
 });
 
 /** Vai das boas-vindas até a etapa das contas, deixando as outras para depois. */

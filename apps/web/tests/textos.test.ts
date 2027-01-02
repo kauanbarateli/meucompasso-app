@@ -18,6 +18,7 @@ import { INVENTARIO } from "../servidor/inventario.ts";
 const PUBLICADAS: Record<string, string> = {
   "privacidade/1": "1624123164c1a6745d2874d6f801db5c0b0f382b8826348d034394b3693903e6",
   "privacidade/2": "e79d1b6ca353a8448bb24e4319c22e51e77fa82b1b3224f47444880d90537327",
+  "privacidade/3": "7c49b8ae219639c4061e8cab79e31fdb538e2de41ab69b3dbf1c5342d156b437",
   "termos/1": "cdff6f512a42c1fe4de9f9b45aa7f85df68ba7b71e2733ecd7b7d41437ecaed2",
 };
 
@@ -55,7 +56,15 @@ describe("a política de agora", () => {
   const itens = secoes.flatMap((secao) => secao.itens ?? []);
   const completa = secoes.at(-1);
   const corpo = secoes.slice(0, -1).flatMap((secao) => secao.dados ?? []);
-  const doInventario = INVENTARIO.flatMap((d) => ("guarda" in d ? [dadoDoInventario(d)] : []));
+  // Uma só tabela para obras e cronômetro, dois prazos. A lista deve conter ambos.
+  const doInventario = INVENTARIO.flatMap((d) => {
+    if (!("guarda" in d)) return [];
+    const principal = dadoDoInventario(d);
+    if (d.tabela !== "public.works") return [principal];
+    if (!("leituraEmAndamento" in d) || d.colunas.reading_session !== "texto")
+      throw new Error("Faltou a leitura em andamento no inventário da Biblioteca.");
+    return [principal, d.leituraEmAndamento];
+  });
 
   it("termina na lista completa, com cada dado do inventário: o que é, para quê e até quando", () => {
     expect(completa?.titulo).toBe("Lista completa");
@@ -95,8 +104,14 @@ describe("a política de agora", () => {
     // As cópias de segurança têm retenção própria, conferida na página de privacidade.
     const texto = JSON.stringify(secoes.filter((secao) => secao.titulo !== "Cópias de segurança"));
     for (const dias of Object.values(PRAZOS_CUMPRIDOS)) expect(texto).toContain(`${dias} dias`);
-    // O único número redondo que fica é o da sessão, que não é da limpeza.
-    expect(texto.replaceAll("30 dias sem uso", "")).not.toMatch(/(?<!\d)(30|90|91|31|92|32) dias/);
+    // Sessão e janela de desfazer a exclusão do projeto não são prazos da limpeza.
+    const prazosDeLimpeza = texto
+      .replaceAll("30 dias sem uso", "")
+      .replaceAll("depois dos 30 dias em que dá para desfazer", "")
+      // A foto do livro tem um prazo separado do prazo do registro da obra.
+      .replaceAll("a foto de capa de um livro excluído, depois de 30 dias", "")
+      .replaceAll("a foto de capa de um livro excluído, na limpeza diária depois de 30 dias", "");
+    expect(prazosDeLimpeza).not.toMatch(/(?<!\d)(30|90|91|31|92|32) dias/);
     expect(texto).not.toMatch(/um dia ou mais/i);
   });
 

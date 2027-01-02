@@ -13,11 +13,13 @@ public struct ProjetoEmCopia: Codable, Sendable {
     public let archived: Bool
     /// Os identificadores da capa: a imagem não vai para a cópia.
     public let cover_id: String?
+    public let cover_scene: String?
     public let pending_cover_id: String?
     public let created_at: String
 
     var valido: Bool {
         !name.isEmpty && name.unicodeScalars.count <= 200 && !created_at.isEmpty
+            && cover_scene.map(CenasDeCapa.todas.contains) != false
             && cover_id.map(ehIdentificador) != false && pending_cover_id.map(ehIdentificador) != false
     }
 }

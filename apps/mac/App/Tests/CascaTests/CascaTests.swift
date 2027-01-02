@@ -54,6 +54,75 @@ final class CascaTests: XCTestCase {
         try FileManager.default.removeItem(at: pasta)
     }
 
+    func testContinuarEEditarAntesDeVoltarAoMacNaoPrendeOProximoPedido() async throws {
+        // A escolha pode vir antes de o Swift receber a primeira resposta do WebKit.
+        _ = try await js("""
+            window.addEventListener('casca:largar', e => {
+                e.preventDefault();
+                queueMicrotask(() => window.dispatchEvent(new CustomEvent('casca:decidido', { detail: false })));
+            }, { once: true });
+            """)
+        var respostas: [Casca.Largada] = []
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { !respostas.isEmpty }
+        XCTAssertEqual(respostas, [.fica])
+
+        // Sem texto na próxima saída, a decisão anterior não deve voltar.
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { respostas.count == 2 }
+        XCTAssertEqual(respostas, [.fica, .livre])
+    }
+
+    func testDescartarDeImediatoSoLiberaOUltimoPedido() async throws {
+        _ = try await js("""
+            window.addEventListener('casca:largar', e => {
+                e.preventDefault();
+                window.primeiroPedido = true;
+            }, { once: true });
+            """)
+        var respostas: [Casca.Largada] = []
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperar("window.primeiroPedido")
+        _ = try await js("""
+            window.addEventListener('casca:largar', e => {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('casca:decidido', { detail: true }));
+            }, { once: true });
+            """)
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { respostas.count == 2 }
+        XCTAssertEqual(respostas, [.fica, .livre])
+    }
+
+    func testPaginaQueFalhaAoResponderNaoPrendeASaida() async throws {
+        _ = try await js("window.dispatchEvent = () => { throw new Error('caiu') };")
+        var respostas: [Casca.Largada] = []
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { !respostas.isEmpty }
+        XCTAssertEqual(respostas, [.travada])
+
+        // ⌘R continua sendo a saída: a página volta em outra janela web.
+        let caida = casca.webView
+        casca.recarregar()
+        try await esperarNativo { casca.webView !== caida }
+        try await esperar("window.pronto === true")
+    }
+
+    func testProcessoDaPaginaEncerradoNaoPrendeASaida() async throws {
+        let encerrar = Selector(("_killWebContentProcess"))
+        try XCTSkipUnless(casca.webView.responds(to: encerrar), "este WebKit não encerra a página a pedido")
+        _ = casca.webView.perform(encerrar)
+        var respostas: [Casca.Largada] = []
+        for vez in 1...2 {
+            casca.pedirParaLargar { respostas.append($0) }
+            try await esperarNativo { respostas.count == vez }
+        }
+        XCTAssertFalse(respostas.contains(.fica), "\(respostas)")
+
+        casca.recarregar()
+        try await esperar("window.pronto === true")
+    }
+
     func testTextoDoGmailApareceSemInterpretarMarcacao() async throws {
         _ = try await js(
             """
@@ -623,6 +692,27 @@ final class CascaTests: XCTestCase {
         XCTAssertTrue(abertos.isEmpty)
     }
 
+    /// A chave colada no app segue para o serviço e nada é aberto fora dele (ADR 0145).
+    func testAChaveColadaVaiAoServicoSemAbrirONavegador() async throws {
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "conectarPorChave",
+            "input": [
+                "servico": "clickup", "chave": "pk_1_CHAVESINTETICA000",
+                "permissoes": ["consultar_tarefas"], "trazer": true,
+            ] as [String: Any],
+        ]) as? [String: Any]
+
+        XCTAssertEqual((resposta?["data"] as? [String: Any])?["conexao"] as? String, "sintetica")
+        let chaves = await servico.chaves
+        XCTAssertEqual(chaves, [
+            PedidoComChave(
+                servico: "clickup", chave: "pk_1_CHAVESINTETICA000",
+                permissoes: ["consultar_tarefas"], trazer: true)
+        ])
+        XCTAssertEqual("\(chaves)", "[conexão por chave]")
+        XCTAssertTrue(abertos.isEmpty)
+    }
+
     func testODocumentoDoAceiteAbreNoNavegadorNoEnderecoDoServico() async throws {
         for documento in ["termos", "privacidade"] {
             _ = try await postar(["contract": Ponte.contrato, "type": "abrirDocumento", "document": documento])
@@ -765,6 +855,12 @@ actor ServicoFalso: Servico {
         privadas.append(nome)
         await talvezEsperar()
         return RespostaDoServico(.dados(Data(#"{"data":"resultado-sintetico"}"#.utf8)))
+    }
+
+    private(set) var chaves: [PedidoComChave] = []
+    func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico {
+        chaves.append(pedido)
+        return RespostaDoServico(.dados(Data(#"{"conexao":"sintetica"}"#.utf8)))
     }
 
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {

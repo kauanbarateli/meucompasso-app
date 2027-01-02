@@ -4,6 +4,7 @@ import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { useState } from "react";
 import { useProjetos } from "./consultar.ts";
+import { useProjetosNoMac } from "./no-mac.tsx";
 import { AvisoDeFalha, Cartao } from "./pecas.tsx";
 import { ENDERECO } from "./tela.tsx";
 
@@ -16,7 +17,9 @@ export function ProjetosDoPainel() {
   const { dados, erro, tentarDeNovo } = useProjetos(NO_PAINEL);
   const [pastaAberta, definirPastaAberta] = useState<string | null>(null);
   const { navegacao } = useCliente();
+  const local = useProjetosNoMac();
   function abrir(id?: string) {
+    if (local) return local.abrir(id ?? null);
     // O parâmetro vai junto: a tela o lê quando nasce, e o roteador do site não o apaga depois.
     navegacao.irPara(id ? `${ENDERECO}?projeto=${id}` : ENDERECO);
   }
@@ -41,7 +44,7 @@ export function ProjetosDoPainel() {
       {erro && (
         <AvisoDeFalha
           texto={
-            semPermissao
+            semPermissao && !local
               ? "Esta conta não pode ver os projetos aqui."
               : "Não foi possível atualizar."
           }

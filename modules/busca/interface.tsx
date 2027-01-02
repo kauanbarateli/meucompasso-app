@@ -57,7 +57,9 @@ export function Busca({ comandos = SEM_COMANDOS, ...props }: BuscaDaCasca) {
         className="busca-botao"
         aria-haspopup="dialog"
         aria-keyshortcuts={apple === null ? undefined : apple ? "Meta+K" : "Control+K"}
-        onClick={(evento) => abrirJanela(evento.currentTarget)}
+        onClick={(evento) => {
+          if (!document.querySelector("dialog[open]")) abrirJanela(evento.currentTarget);
+        }}
       >
         <Icone nome="busca" tamanho={16} />
         <span className="busca-botao-rotulo">Buscar</span>

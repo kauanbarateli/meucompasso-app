@@ -76,10 +76,13 @@ async function nomesInteiros(page: Page, onde: string) {
   // A letra do Linux e do Windows é um pouco mais larga. Abaixo de 1280, o nome tem de aguentar.
   const estreita = (page.viewportSize()?.width ?? 0) < 1280;
   const folga = estreita
-    ? await page.addStyleTag({ content: ".habitos-lista-habito { letter-spacing: 0.06em; }" })
+    ? await page.addStyleTag({
+        content:
+          ".habitos-lista-habito, .habito-no-painel-texto strong { letter-spacing: 0.06em; }",
+      })
     : null;
   const cortados = await page.evaluate(() =>
-    [...document.querySelectorAll(".habitos-lista-habito")]
+    [...document.querySelectorAll(".habitos-lista-habito, .habito-no-painel-texto strong")]
       .filter((celula) => celula.scrollWidth > celula.clientWidth)
       .map((celula) => celula.textContent),
   );
@@ -112,7 +115,8 @@ async function fotografar(page: Page, nome: string, seletor = "main") {
     if (largura === 768 && nome.startsWith("comeca-em-painel")) {
       // Como no Linux e no Windows: o nome que não cabe passa para a segunda linha.
       const larga = await page.addStyleTag({
-        content: ".habitos-lista-habito { letter-spacing: 0.06em; }",
+        content:
+          ".habitos-lista-habito, .habito-no-painel-texto strong { letter-spacing: 0.06em; }",
       });
       await capturarParaAprovacao(page.locator(".habitos-do-painel"), {
         ticket: "MC14-01",

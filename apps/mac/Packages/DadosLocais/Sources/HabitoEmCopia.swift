@@ -14,12 +14,14 @@ public struct HabitoEmCopia: Codable, Sendable {
         case marca(Bool)
         /// `goal_`: vezes por semana desde aquela segunda.
         case meta(Int)
+        /// `weekdays_`: os dias escolhidos desde aquela segunda, um bit por dia (ADR 0146).
+        case escolhidos(Int)
         /// `pause_` e `archive_`: o dia em que voltou, ou nulo enquanto segue parado.
         case parada(String?)
     }
 
     static let icones = ["target", "steps", "book", "graduation", "sprout", "flame"]
-    private static let diaNoNome = #"\A(day|study|goal|pause|archive)_\d{4}_\d{2}_\d{2}\z"#
+    private static let diaNoNome = #"\A(day|study|goal|weekdays|pause|archive)_\d{4}_\d{2}_\d{2}\z"#
     private static let dia = #"\A\d{4}-\d{2}-\d{2}\z"#
 
     private struct Chave: CodingKey {
@@ -42,6 +44,8 @@ public struct HabitoEmCopia: Codable, Sendable {
                 dias[chave.stringValue] = .marca(try campos.decode(Bool.self, forKey: chave))
             } else if chave.stringValue.hasPrefix("goal_") {
                 dias[chave.stringValue] = .meta(try campos.decode(Int.self, forKey: chave))
+            } else if chave.stringValue.hasPrefix("weekdays_") {
+                dias[chave.stringValue] = .escolhidos(try campos.decode(Int.self, forKey: chave))
             } else {
                 dias[chave.stringValue] = .parada(
                     try campos.decodeNil(forKey: chave) ? nil : campos.decode(String.self, forKey: chave))
@@ -60,6 +64,7 @@ public struct HabitoEmCopia: Codable, Sendable {
             switch valor {
             case .marca(let marcado): try campos.encode(marcado, forKey: chave)
             case .meta(let vezes): try campos.encode(vezes, forKey: chave)
+            case .escolhidos(let escolhidos): try campos.encode(escolhidos, forKey: chave)
             case .parada(let volta): try campos.encode(volta, forKey: chave)
             }
         }
@@ -75,6 +80,7 @@ public struct HabitoEmCopia: Codable, Sendable {
         switch valor {
         case .marca: return true
         case .meta(let vezes): return (1...7).contains(vezes)
+        case .escolhidos(let escolhidos): return (1...127).contains(escolhidos)
         case .parada(let volta):
             guard let volta else { return true }
             return Expressao.casa(volta, dia)

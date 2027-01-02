@@ -28,13 +28,24 @@ export interface NotaEmEdicao extends Rascunho {
   fila?: FilaDaNota | undefined;
 }
 
-export type Situacao = "salvo" | "salvando" | "neste_mac" | "nao_salvo";
+export type Situacao = "salvo" | "salvando" | "neste_mac" | "nao_salvo" | "sem_confirmacao";
 
 export interface Problema {
   /** `excluida` e `parada` não se resolvem tentando de novo. */
   tipo: "sem_resposta" | "recusado" | "mudou" | "grande" | "excluida" | "parada";
   mensagem: string;
+  /** O pedido pode ter chegado: a tela não afirma que não salvou. */
+  semConfirmacao?: boolean;
 }
+
+const FALHAS_SEM_RESPOSTA = [
+  "sem_resposta",
+  "sem_internet",
+  "indisponivel",
+  "copia_trancada_sem_confirmacao",
+];
+const podeTerChegado = (erro: unknown) =>
+  !(erro instanceof FalhaDeDados) || FALHAS_SEM_RESPOSTA.includes(erro.codigo);
 
 const MENSAGEM_GRANDE =
   "A nota passou do limite. Copie o texto ou divida em mais de uma nota para guardar.";
@@ -188,7 +199,7 @@ export function criarSalvamento({
         aplicar();
         return null;
       }
-      problema = { tipo: "sem_resposta", mensagem };
+      problema = { tipo: "sem_resposta", mensagem, semConfirmacao: podeTerChegado(erro) };
       return mensagem;
     }
   }
@@ -293,7 +304,7 @@ export function criarSalvamento({
       } else {
         semResposta = pedido;
         const mensagem = erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar.";
-        problema = { tipo: "sem_resposta", mensagem };
+        problema = { tipo: "sem_resposta", mensagem, semConfirmacao: podeTerChegado(erro) };
       }
     } finally {
       indo = null;
@@ -369,7 +380,7 @@ export function criarSalvamento({
     pendente,
     situacao(): Situacao {
       if (envio) return "salvando";
-      if (problema) return "nao_salvo";
+      if (problema) return problema.semConfirmacao ? "sem_confirmacao" : "nao_salvo";
       if (pendente()) return "salvando";
       return naFila ? "neste_mac" : "salvo";
     },

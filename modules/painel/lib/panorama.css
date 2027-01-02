@@ -52,6 +52,10 @@
   ) {
   grid-column: span 2;
 }
+/* Sem tarefas, a linha termina depois de Adicionar tarefa, sem reservar linhas de lista. */
+.panorama .tarefas-de-hoje:has(.tarefas-vazio) {
+  min-height: 0;
+}
 .panorama [data-bloco="agenda"] {
   grid-column: 1 / -1;
   padding-top: var(--mc-space-16);
@@ -359,6 +363,10 @@
   .panorama [data-bloco="dia"] {
     order: -1;
   }
+  /* As ações à direita continuam clicáveis ao passar pela altura do Timbro. */
+  body:has(.assistente-flutuante) .panorama .bloco-acao {
+    margin-inline-end: var(--mc-space-64);
+  }
   .panorama .projetos-cartoes--painel {
     display: grid;
     grid-auto-flow: column;
@@ -440,8 +448,12 @@
 .painel-controles-topo .perfis-controles {
   position: static;
   min-width: 0;
-  max-width: calc(100% - var(--mc-size-52));
+  max-width: 100%;
   gap: var(--mc-space-6);
+}
+/* Reserva o lugar do botão do topo só quando ele está ao lado: no primeiro registro, não está. */
+.painel-controles-topo:has(> .topo-abrir) .perfis-controles {
+  max-width: calc(100% - var(--mc-size-52));
 }
 .painel-controles-topo .perfis-controles > :where(button:first-child) {
   min-width: 0;

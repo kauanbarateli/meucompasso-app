@@ -29,7 +29,7 @@ const sairAvisa = (page: Page) =>
 async function criarPelaJanela(page: Page, nome: string, meta = "3") {
   const janela = dialogo(page, "Novo hábito");
   await janela.getByLabel("Nome do hábito").fill(nome);
-  await janela.getByLabel("Meta semanal").selectOption(meta);
+  await janela.getByLabel("Quantas vezes").selectOption(meta);
   await janela.getByRole("button", { name: "Salvar" }).click();
   await expect(janela).toHaveCount(0);
 }
@@ -57,11 +57,13 @@ test("criar no bloco, marcar e desfazer o dia de hoje, que fica depois de recarr
   await criarPelaJanela(page, "Caminhar");
 
   const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
-  // O panorama lista hábitos com um único alvo de 44 px para hoje. A semana continua em tabela.
+  // O cartão inteiro é o alvo de hoje, com pelo menos 44 px em cada direção.
   await expect(bloco(page).getByRole("list").getByRole("button")).toHaveCount(1);
   await expect(hoje).toHaveAttribute("aria-pressed", "false");
   const caixa = await hoje.boundingBox();
-  expect([caixa?.width, caixa?.height]).toEqual([44, 44]);
+  expect(caixa?.width).toBeGreaterThanOrEqual(44);
+  expect(caixa?.height).toBeGreaterThanOrEqual(44);
+  expect(caixa).toEqual(await bloco(page).getByRole("listitem").boundingBox());
 
   await app.enviando(() => hoje.click());
   await expect(hoje).toHaveAttribute("aria-pressed", "true");
@@ -107,12 +109,7 @@ test("a tela mostra a semana, o mês e a meta com o mesmo dado, e marca pelo tec
   await doDia.focus();
   // Pelas setas anda um dia; Home vai ao primeiro do mês.
   await page.keyboard.press("Home");
-  await expect(
-    mes
-      .getByRole("gridcell")
-      .filter({ hasText: /^1?1 de / })
-      .first(),
-  ).toBeFocused();
+  await expect(mes.getByRole("gridcell", { name: /^1 de / })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowDown");
@@ -126,6 +123,81 @@ test("a tela mostra a semana, o mês e a meta com o mesmo dado, e marca pelo tec
   );
 });
 
+test("escolher os dias da semana, voltar a eles e trocar para vezes por semana", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await bloco(page).getByRole("button", { name: "Novo hábito" }).click();
+  const novo = dialogo(page, "Novo hábito");
+  await novo.getByLabel("Nome do hábito").fill("Caminhar");
+  await novo.getByRole("radio", { name: "Dias da semana" }).check();
+  await expect(novo.getByLabel("Quantas vezes")).toHaveCount(0);
+
+  // Sem dia nenhum a janela não salva e diz o que falta.
+  await novo.getByRole("button", { name: "Salvar" }).click();
+  await expect(novo.getByRole("alert")).toHaveText("Escolha pelo menos um dia.");
+
+  for (const dia of ["Segunda-feira", "Quarta-feira", "Sexta-feira"]) {
+    await novo.getByRole("checkbox", { name: dia }).check();
+  }
+  await expect(novo.getByRole("alert")).toHaveCount(0);
+  await app.enviando(() => novo.getByRole("button", { name: "Salvar" }).click());
+  await expect(novo).toHaveCount(0);
+
+  await irParaATela(page);
+  await expect(rotina(page)).toContainText("Dias: segunda-feira, quarta-feira, sexta-feira");
+  // O dia de fora se distingue pela forma, e a legenda diz o que ela quer dizer.
+  await expect(rotina(page)).toContainText("Dia fora dos escolhidos.");
+
+  await page.reload();
+  await page.getByRole("button", { name: "Caminhar: editar" }).click();
+  const janela = dialogo(page, "Editar hábito");
+  await expect(janela.getByRole("radio", { name: "Dias da semana" })).toBeChecked();
+  await expect(janela.getByRole("checkbox", { name: "Quarta-feira" })).toBeChecked();
+  await expect(janela.getByRole("checkbox", { name: "Terça-feira" })).not.toBeChecked();
+
+  await janela.getByRole("radio", { name: "Vezes por semana" }).check();
+  await expect(janela.getByLabel("Quantas vezes")).toHaveValue("3");
+  await app.enviando(() => janela.getByRole("button", { name: "Salvar" }).click());
+  await expect(janela).toHaveCount(0);
+  await expect(rotina(page)).toContainText("3 vezes por semana");
+  await expect(rotina(page)).not.toContainText("Dia fora dos escolhidos.");
+});
+
+test("Editar hábito mantém Salvar inteiro em 320 × 740 e acessível na janela mínima", async ({
+  page,
+  app,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByRole("button", { name: "Caminhar: editar" }).click();
+  const editor = dialogo(page, "Editar hábito");
+  await editor.getByRole("radio", { name: "Dias da semana" }).check();
+  await editor.getByRole("checkbox", { name: "Segunda-feira" }).check();
+  const save = editor.getByRole("button", { name: "Salvar" });
+  // Antes do clique, que rolaria a janela automaticamente, confira o botão inteiro.
+  const visible = () =>
+    save.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return [rect.left + 16, rect.right - 16].every((x) =>
+        [rect.top + 2, rect.bottom - 2].every((y) =>
+          button.contains(document.elementFromPoint(x, y)),
+        ),
+      );
+    });
+  await page.evaluate(() => document.fonts.ready);
+  await editor.evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(visible).toBe(true);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await save.scrollIntoViewIfNeeded();
+  await expect.poll(visible).toBe(true);
+  await app.enviando(() => save.click());
+  await expect(editor).toHaveCount(0);
+});
+
 test("editar, pausar, retomar, arquivar e desarquivar", async ({ page, app }) => {
   await abrirComHabito(page, app);
   await irParaATela(page);
@@ -134,7 +206,7 @@ test("editar, pausar, retomar, arquivar e desarquivar", async ({ page, app }) =>
 
   await editar();
   await janela.getByLabel("Nome do hábito").fill("Caminhar no parque");
-  await janela.getByLabel("Meta semanal").selectOption("5");
+  await janela.getByLabel("Quantas vezes").selectOption("5");
   await janela.getByRole("radio", { name: "Passos" }).check();
   await janela.getByRole("button", { name: "Salvar" }).click();
   await expect(janela).toHaveCount(0);

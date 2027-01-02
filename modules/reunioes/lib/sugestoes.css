@@ -31,6 +31,11 @@
 .sugestoes-resumo h3 {
   margin: 0;
 }
+.sugestoes-resumo > h3 {
+  margin-block-start: var(--mc-space-12);
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
 /* Cabeçalho e ações ficam parados; só o corpo rola. */
 .dialogo.reuniao-dialogo[open] {
   display: grid;
@@ -53,4 +58,85 @@
 }
 .reuniao-dialogo a.botao {
   text-decoration: none;
+}
+/* Sugestões e tarefas cadastradas: linhas com ícone, como nas outras listas. */
+.sugestoes-resumo > .sugestoes {
+  justify-self: stretch;
+}
+.sugestoes-resumo p.sugestoes-linha,
+.sugestao--cadastrada {
+  display: flex;
+  gap: var(--mc-space-12);
+}
+.sugestoes-resumo p.sugestoes-linha {
+  justify-self: stretch;
+  align-items: center;
+  padding-block: var(--mc-space-12);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  font: var(--mc-type-linha-forte);
+}
+.sugestoes-linha > .icone,
+.sugestao--cadastrada > .icone {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
+.sugestao--cadastrada > div {
+  min-width: 0;
+}
+.sugestao--cadastrada .botao {
+  margin-inline-start: calc(-1 * var(--mc-space-12));
+}
+/* "Tarefas da reunião": um cartão com uma linha por sugestão, e a escolha à direita. */
+.reuniao-dialogo--revisao .dialogo-corpo > h3 {
+  margin: 0;
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+@media (max-height: 700px) {
+  .reuniao-dialogo--revisao > .dialogo-cabecalho {
+    padding-block: var(--mc-space-16);
+  }
+  .reuniao-dialogo--revisao > .dialogo-corpo {
+    gap: var(--mc-space-10);
+    padding-bottom: var(--mc-space-12);
+  }
+  .reuniao-dialogo--revisao .sugestao {
+    padding-block: var(--mc-space-8);
+  }
+  .reuniao-dialogo--revisao > .dialogo-rodape {
+    min-height: var(--mc-size-64);
+  }
+}
+.reuniao-dialogo--revisao .sugestoes {
+  padding-inline: var(--mc-space-16);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-20);
+}
+.reuniao-dialogo--revisao .sugestoes:empty {
+  display: none;
+}
+.reuniao-dialogo--revisao .sugestao:first-child {
+  border-top: 0;
+}
+.reuniao-dialogo--revisao .sugestao > .selecao {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  font: var(--mc-type-linha-forte);
+}
+.reuniao-dialogo--revisao .sugestao > p,
+.reuniao-dialogo--revisao .sugestao blockquote {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+  letter-spacing: var(--mc-type-explicacao-tracking);
+}
+.reuniao-dialogo--revisao .sugestao > p {
+  margin: var(--mc-space-4) 0;
+}
+.reuniao-dialogo--revisao .sugestao-campos {
+  margin-block-start: var(--mc-space-12);
+}
+.reuniao-dialogo--revisao .sugestao-acoes .botao:first-child {
+  margin-inline-start: calc(-1 * var(--mc-space-12));
 }

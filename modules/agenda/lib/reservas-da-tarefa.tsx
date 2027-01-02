@@ -5,11 +5,13 @@ import { avisoSemServico, Botao, Esqueleto } from "@app/ui";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { respostaReservasDaTarefa } from "../contrato.ts";
+import { useAgendaLocal } from "./local.tsx";
 import { diaPorExtenso, faltaRespostaDaAgenda } from "./semana.ts";
 
 type ReservasLidas = z.infer<typeof respostaReservasDaTarefa>;
 
 export function useReservasDaTarefa(tarefa?: string) {
+  const local = !!useAgendaLocal();
   const { dados: porta } = useCliente();
   const [tentativa, setTentativa] = useState(0);
   const [resultado, setResultado] = useState<{
@@ -34,18 +36,19 @@ export function useReservasDaTarefa(tarefa?: string) {
           setResultado({
             tarefa,
             porta,
-            falha: faltaRespostaDaAgenda(erro)
-              ? avisoSemServico(
-                  "A Agenda precisa de internet para conferir os horários já reservados.",
-                )
-              : "Não foi possível conferir os horários já reservados.",
+            falha:
+              !local && faltaRespostaDaAgenda(erro)
+                ? avisoSemServico(
+                    "A Agenda precisa de internet para conferir os horários já reservados.",
+                  )
+                : "Não foi possível conferir os horários já reservados.",
           });
         }
       });
     return () => {
       vigente = false;
     };
-  }, [porta, tarefa, tentativa]);
+  }, [local, porta, tarefa, tentativa]);
 
   const atual = resultado?.tarefa === tarefa && resultado?.porta === porta ? resultado : undefined;
   return {

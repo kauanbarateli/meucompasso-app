@@ -519,6 +519,7 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
       "photo_id",
       "panel_cover_id",
       "panel_cover_choice",
+      "panel_cover_scene",
       "panel_focus_x",
       "panel_focus_y",
       "links",

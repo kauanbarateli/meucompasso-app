@@ -6,6 +6,7 @@ As portas por onde uma tela fala com quem a monta: dados e navegação, e o que 
 |---|---|
 | `dados.ts` | `PortaDeDados` (a conta da tela, comandos e consultas), o envelope do comando (`criarOperacao`), o recibo e `FalhaDeDados` |
 | `envio.ts` | o conflito por campo e o rascunho que esperam a pessoa, como a casca os entrega à tela |
+| `local.ts` | `abrirDadosLocais`: a mesma `PortaDeDados` gravando no aparelho, sem fila, conta nem envio. Recebe o armazém e as áreas e não conhece nenhuma delas. `enviar` só responde depois de o armazém confirmar; falha do disco é `FalhaDeDados` com `falha_no_disco` |
 | `http.ts` | o adaptador do navegador: `/api/v1` na mesma origem |
 | `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta` e `PortaDeNavegacao` |
 | `rascunho.ts` | depósito cifrado, ainda sem ligação com telas e serviço |

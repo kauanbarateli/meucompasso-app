@@ -1,3 +1,4 @@
+import { FalhaDeDados } from "@app/cliente/dados";
 import { describe, expect, it, vi } from "vitest";
 import { capturaNativa } from "../pacote/captura-nativa.ts";
 
@@ -61,4 +62,29 @@ it("não grava se a conta é bloqueada enquanto a leitura está em andamento", a
   liberar(true);
   expect(await resultado).toBe(false);
   expect(registrar).not.toHaveBeenCalled();
+});
+
+it.each(["copia_trancada", "copia_trancada_com_fila"])(
+  "com a cópia trancada (%s), diz à janela que falta a chave e guarda depois que ela abre",
+  async (codigo) => {
+    let trancada = true;
+    const { captura, motor } = montar();
+    motor.temLeituraConferida = async () => {
+      if (trancada) throw new FalhaDeDados(codigo, "A cópia está trancada.");
+      return true;
+    };
+    expect(await captura.guardar("a", id, "Ideia")).toBe("copia_trancada");
+    expect(motor.registrar).not.toHaveBeenCalled();
+    trancada = false;
+    expect(await captura.guardar("a", id, "Ideia")).toBe(true);
+    expect(motor.registrar).toHaveBeenCalledOnce();
+  },
+);
+
+it("outra falha da cópia não vira pedido de chave", async () => {
+  const { captura, motor } = montar();
+  motor.temLeituraConferida = async () => {
+    throw new FalhaDeDados("falha_local", "Não foi possível guardar.");
+  };
+  expect(await captura.guardar("a", id, "Ideia")).toBe(false);
 });

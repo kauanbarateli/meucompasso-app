@@ -99,11 +99,15 @@ test("arquiva e devolve notas selecionadas", async ({ page, app, casca }) => {
     await expect(page.getByLabel(`Selecionar ${nome}`)).toBeVisible();
   }
   await page.getByLabel("Selecionar Primeira nota sintética").click();
+  await expect(page.getByRole("status").filter({ hasText: "1 nota selecionada" })).toHaveText(
+    "1 nota selecionada",
+  );
   await page.getByLabel("Selecionar Segunda nota sintética").click();
   await page.getByRole("button", { name: "Arquivar selecionadas" }).click();
-  const resultado = page.getByRole("status").filter({ hasText: "2 notas alteradas" });
+  const resultado = page.getByRole("status").filter({ hasText: "2 notas arquivadas" });
   await expect(resultado).toBeVisible();
-  await resultado.getByRole("button", { name: "Desfazer" }).click();
+  await expect(resultado.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 notas desfeitas" })).toBeVisible();
   await expect(page.getByLabel("Selecionar Primeira nota sintética")).toBeVisible();
   await expect(page.getByLabel("Selecionar Segunda nota sintética")).toBeVisible();
@@ -130,11 +134,22 @@ test("arquiva e devolve projetos selecionados", async ({ page, app, casca }) => 
   }
   await page.locator(`a[href="${ENDERECOS.projetos}"]`).first().click();
   await page.getByLabel("Selecionar Primeiro projeto sintético").click();
+  const contagem = page.getByRole("status").filter({ hasText: "1 projeto selecionado" });
+  await expect(contagem).toHaveText("1 projeto selecionado");
+  await expect(contagem.getByRole("button")).toHaveCount(0);
+  const excluir = page.getByRole("button", { name: "Excluir selecionados" });
+  await expect(excluir).toHaveClass(/botao--contorno/);
+  await excluir.press("Enter");
+  const janela = page.getByRole("dialog", { name: "Excluir projeto", exact: true });
+  await expect(janela).toContainText("1 projeto.");
+  await janela.getByRole("button", { name: "Cancelar" }).press("Enter");
+  await expect(excluir).toBeFocused();
   await page.getByLabel("Selecionar Segundo projeto sintético").click();
   await page.getByRole("button", { name: "Arquivar selecionados" }).click();
   const resultado = page.getByRole("status").filter({ hasText: "2 projetos arquivados" });
   await expect(resultado).toBeVisible();
-  await resultado.getByRole("button", { name: "Desfazer" }).click();
+  await expect(resultado.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 projetos desfeitos" })).toBeVisible();
   await expect(page.getByLabel("Selecionar Primeiro projeto sintético")).toBeVisible();
   await expect(page.getByLabel("Selecionar Segundo projeto sintético")).toBeVisible();
@@ -179,7 +194,8 @@ test("desfazer devolve a coluna e deixa a tarefa perto do vizinho anterior", asy
   ).toBeVisible();
   const resultado = page.getByRole("status").filter({ hasText: "1 tarefa movida" });
   await expect(resultado).toBeVisible();
-  await resultado.getByRole("button", { name: "Desfazer" }).click();
+  await expect(resultado.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(
     fazer.getByRole("button", { name: "Tarefa sintética a mover", exact: true }),
   ).toBeVisible();
@@ -245,7 +261,7 @@ test("o resultado do lote continua visível ao trocar de tela", async ({ page, a
   await expect(progresso).toContainText("envio em andamento");
   await abrirDestino(page, ENDERECOS.notas);
   await soltar();
-  await expect(progresso).toContainText("1 de 1 processados");
+  await expect(progresso).toContainText("1 de 1 processado");
 });
 
 test("desfazer devolve as situações em andamento e pausada", async ({ page, app }) => {
@@ -319,9 +335,10 @@ test("mover notas e desfazer devolve cada uma ao caderno anterior", async ({
     .getByRole("combobox", { name: "Destino" })
     .selectOption({ label: "Caderno sintético" });
   await page.getByRole("button", { name: "Mover selecionadas" }).click();
-  const resultado = page.getByRole("status").filter({ hasText: "2 notas alteradas" });
+  const resultado = page.getByRole("status").filter({ hasText: "2 notas movidas" });
   await expect(resultado).toBeVisible();
-  await resultado.getByRole("button", { name: "Desfazer" }).click();
+  await expect(resultado.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 notas desfeitas" })).toBeVisible();
   // Os cartões também dizem o caderno: só a linha do caderno começa por esse nome.
   await page.getByRole("button", { name: /^Notas rápidas/ }).click();
@@ -403,4 +420,34 @@ test("no cartão da nota, o Espaço abre a nota em vez de marcar", async ({ page
   await cartao.focus();
   await page.keyboard.press("Space");
   await expect(page.getByRole("textbox", { name: "Texto da nota" })).toBeVisible();
+});
+
+test("a barra deixa espaço entre a contagem e os botões, inclusive em tela estreita", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Preparar o papel");
+  await page.reload();
+  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.getByLabel("Selecionar Preparar o papel").press("Space");
+  const barra = page.locator(".tarefas-lista .barra-lote");
+  await expect(barra.getByRole("status")).toHaveText("1 tarefa selecionada");
+  await expect(barra.getByRole("button")).toHaveCount(3);
+  for (const width of [390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const distancias = await barra.evaluate((elemento) => {
+      const area = elemento.getBoundingClientRect();
+      const itens = [...elemento.querySelectorAll('[role="status"],button')].map((item) =>
+        item.getBoundingClientRect(),
+      );
+      return itens.map((caixa, i) => ({
+        dentro: caixa.left >= area.left - 1 && caixa.right <= area.right + 1,
+        livre: itens
+          .slice(0, i)
+          .every((antes) => caixa.left >= antes.right + 7 || caixa.top >= antes.bottom + 7),
+      }));
+    });
+    for (const item of distancias) expect(item).toEqual({ dentro: true, livre: true });
+  }
 });

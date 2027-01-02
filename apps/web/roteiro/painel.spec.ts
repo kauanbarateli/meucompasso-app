@@ -61,7 +61,7 @@ test("uma tarefa para hoje aparece depois de salvar e depois de recarregar", asy
     await expect(linhas(page)).toHaveCount(1);
     await expect(linhas(page)).toContainText(TITULO);
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("0 de 1 concluídas");
+    await expect(bloco(page)).toContainText("0 de 1 concluída");
     await page.reload();
   }
 });
@@ -114,8 +114,8 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
     // Quadro 3-261: a concluída troca o prazo por "Feita".
     await expect(linhas(page)).toContainText("Feita");
     await expect(linhas(page)).not.toContainText("Hoje");
-    await expect(bloco(page)).toContainText("1 de 1 concluídas");
-    await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
+    await expect(bloco(page)).toContainText("1 de 1 concluída");
+    await expect(page.getByRole("progressbar", { name: "1 de 1 concluída" })).toBeVisible();
     await page.reload();
   }
 
@@ -123,7 +123,7 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
   for (const _vez of ["na tela", "recarregada"]) {
     await expect(caixa(page)).not.toBeChecked();
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("0 de 1 concluídas");
+    await expect(bloco(page)).toContainText("0 de 1 concluída");
     await page.reload();
   }
 });
@@ -353,7 +353,7 @@ test.describe("cliques enquanto a resposta não chega", () => {
     await expect(caixa(page)).toBeChecked();
     await caixa(page).click();
     await expect(caixa(page), "no segundo clique").not.toBeChecked();
-    await expect(bloco(page)).toContainText("0 de 1 concluídas");
+    await expect(bloco(page)).toContainText("0 de 1 concluída");
     if (casca === "next") expect(enviados).toHaveLength(1);
     const reaberta =
       casca === "next"

@@ -64,7 +64,7 @@ export default defineConfig<OpcoesDoRoteiro>({
     {
       name: "mac-casca-chromium",
       testDir: "./roteiro",
-      grep: /entrar de novo|lê a cópia|estado sem conta/,
+      grep: /entrar de novo|lê a cópia|estado sem conta|cores da assinatura/,
       use: { viewport: TELA },
     },
     {

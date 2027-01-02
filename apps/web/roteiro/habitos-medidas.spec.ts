@@ -93,10 +93,11 @@ test("no Painel, quatro hábitos na terceira coluna, com progresso e marcação 
 }) => {
   await abrir(page, () => app.abrir());
   await page.goto("/");
-  // O quadro semanal completo fica na área de Hábitos. A visão geral usa lista e anel.
+  // O quadro semanal completo fica na área de Hábitos. A visão geral usa cartões e o total semanal.
   const bloco = page.locator(".habitos-do-painel");
   await expect(bloco.getByRole("listitem")).toHaveCount(4);
   await expect(bloco.locator(".habitos-andamento")).toBeVisible();
+  await expect(bloco.locator(".habito-paisagem")).toHaveCount(4);
   const medida = await bloco.boundingBox();
   if (!medida) throw new Error("Sem bloco");
   const vizinho = await page.locator('[data-bloco="financas"]').boundingBox();
@@ -189,9 +190,10 @@ test("Novo hábito reserva uma linha para a escolha do ícone, com as ações no
   const salvar = await caixa(janela.getByRole("button", { name: "Salvar" }));
   const cancelar = await caixa(janela.getByRole("button", { name: "Cancelar" }));
   perto(fora.width, 484, "largura");
-  perto(fora.height, 425, "altura");
-  perto(rodape.y - fora.y, 342, "divisor");
-  perto(salvar.y - fora.y, 364, "ações");
+  // A escolha entre vezes e dias da semana (ADR 0146) soma 85 à altura do quadro, que era 425.
+  perto(fora.height, 510, "altura");
+  perto(rodape.y - fora.y, 427, "divisor");
+  perto(salvar.y - fora.y, 449, "ações");
   perto(salvar.x - fora.x, 322, "Salvar em x");
   perto(salvar.width, 138, "largura do Salvar");
   perto(cancelar.x - fora.x, 24, "Cancelar em x");

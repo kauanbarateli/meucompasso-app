@@ -76,24 +76,31 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
       expect(semTransbordo).toBe(true);
       if (tamanho.width === 1440) {
         const medidas = await page.locator(".tarefas-painel").evaluate((painel) => {
-          const largura = (seletor: string) =>
-            painel.querySelector(seletor)?.getBoundingClientRect().width;
-          const grupo = [...painel.querySelectorAll(".tarefas-grupo")].find(
-            (secao) => secao.querySelectorAll(".tarefas-linha").length > 1,
-          );
-          const [primeira, segunda] = grupo?.querySelectorAll(".tarefas-linha") ?? [];
+          // A lista deixou a grade fixa de 87 px. O prazo alinha com o menu,
+          // e o círculo e o título riscado identificam a conclusão sem a etiqueta larga.
+          const linhas = [...painel.querySelectorAll(".tarefas-linha")];
+          const medidas = linhas.map((linha) => {
+            const prazo = linha.querySelector(".tarefas-prazo")?.getBoundingClientRect();
+            const menu = linha
+              .querySelector(".menu-contexto > .botao-icone")
+              ?.getBoundingClientRect();
+            return {
+              altura: linha.getBoundingClientRect().height,
+              alinha: prazo?.right === menu?.left && !!menu,
+            };
+          });
+          const terminada = painel.querySelector('[data-situacao="done"] .tarefas-abrir');
           return {
-            prazo:
-              (painel.querySelector(".tarefas-prazo")?.getBoundingClientRect().x ?? 0) -
-              painel.getBoundingClientRect().x,
-            passo:
-              (segunda?.getBoundingClientRect().y ?? 0) -
-              (primeira?.getBoundingClientRect().y ?? 0),
-            aFazer: largura('.tarefas-etiqueta[data-situacao="open"]'),
-            concluida: largura('.tarefas-etiqueta[data-situacao="done"]'),
+            linhas: medidas,
+            riscada: terminada && getComputedStyle(terminada).textDecorationLine,
           };
         });
-        expect(medidas).toEqual({ prazo: 808, passo: 87, aFazer: 88, concluida: 116 });
+        expect(medidas.linhas.length).toBeGreaterThan(1);
+        for (const linha of medidas.linhas) expect(linha).toEqual({ altura: 54, alinha: true });
+        expect(medidas.riscada).toBe("line-through");
+        await expect(
+          page.locator('.tarefas-linha[data-situacao="open"] .tarefas-etiqueta').first(),
+        ).toHaveText("A fazer");
         await info.attach(`medidas-${tema}`, {
           body: JSON.stringify(medidas),
           contentType: "application/json",
@@ -191,7 +198,7 @@ test("mede a lista com 2 mil tarefas sintéticas", async ({ page, casca }, info)
   const corpo = await pagina.json();
   const consultaMs = Math.round(performance.now() - inicio);
   expect(corpo.data.tarefas).toHaveLength(2000);
-  await expect(page.getByRole("heading", { name: "Próximas · 2000" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Próximas 2000 tarefas" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Tarefa sintética" })).toHaveCount(100);
   const primeiraPaginaMs = Math.round(performance.now() - inicio);
   await page.getByRole("button", { name: "Mostrar mais Próximas" }).click();

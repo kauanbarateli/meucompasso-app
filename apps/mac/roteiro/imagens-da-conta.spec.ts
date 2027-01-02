@@ -52,8 +52,17 @@ async function instalarPonte(page: Page) {
           pedido.action === "capaGuardar"
         )
           return ok(null);
-        if (pedido.type === "consultar" && pedido.name === "capaDoPainel")
-          return ok({ id: "00000000-0000-4000-8000-000000000001", version: versao, cover: capa });
+        if (
+          pedido.type === "consultar" &&
+          pedido.name === "capaDoPainel" &&
+          !window.ponteSimulada.semInternet
+        )
+          return ok({
+            id: "00000000-0000-4000-8000-000000000001",
+            version: versao,
+            cover: capa,
+            photo_available: window.memoria.armazenamentoDeProva !== "desligado",
+          });
         if (pedido.type === "enviar") {
           const operacao = pedido.operation as {
             command?: string;
@@ -130,4 +139,45 @@ test("a foto usa o mesmo seletor e associa somente o envio concluído", async ({
     purpose: "foto_perfil",
   });
   expect(vistos.every((p) => !("bytes" in p))).toBe(true);
+});
+
+test("sem armazenamento ou sem internet, o envio some e a foto enviada continua removível", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await instalarPonte(page);
+  await page.getByRole("link", { name: /Minha conta/ }).click();
+  const abrir = page.getByRole("button", { name: "Editar perfil e foto" });
+  await abrir.click();
+  const janela = page.getByRole("dialog", { name: "Editar perfil" });
+  const alterar = janela.getByRole("button", { name: "Alterar foto" });
+  const remover = janela.getByRole("button", { name: "Remover foto" });
+  await alterar.click();
+  await janela.getByRole("button", { name: "Escolher imagem JPEG ou PNG" }).click();
+  await janela.getByRole("button", { name: "Aplicar recorte" }).click();
+  await expect(remover).toBeVisible();
+  await expect(alterar).toBeVisible();
+  await janela.getByRole("button", { name: "Cancelar" }).click();
+
+  // Sem internet o app não sabe se há armazenamento, e a cópia deste Mac não responde por ele.
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = true;
+  });
+  await abrir.click();
+  await expect(remover).toBeVisible();
+  await expect(alterar).toHaveCount(0);
+  await janela.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = false;
+    window.memoria.armazenamentoDeProva = "desligado";
+  });
+  await abrir.click();
+  await expect(remover).toBeVisible();
+  await expect(alterar).toHaveCount(0);
+  await remover.click();
+  await expect(janela.getByRole("heading", { name: "Remover a foto?" })).toBeVisible();
+  await remover.click();
+  await expect(remover).toHaveCount(0);
+  await expect(janela.getByLabel("Nome de exibição")).toBeFocused();
 });

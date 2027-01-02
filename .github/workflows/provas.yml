@@ -1069,6 +1069,16 @@ jobs:
         run: |
           pnpm vitest run apps/mac/tests --project unidade --reporter=json \
             --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
+      - name: montar e conferir o app local
+        if: ${{ success() && startsWith(github.ref_name, 'provas/so-mac-testes-app-local') }}
+        run: bash apps/mac/local/provar.sh "$RUNNER_TEMP/entrega"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'provas/so-mac-testes-app-local') }}
+        with:
+          name: app-local
+          path: ${{ runner.temp }}/entrega
+          if-no-files-found: error
+          retention-days: 3
       - name: relatar
         if: ${{ !cancelled() }}
         env:
@@ -1137,13 +1147,17 @@ jobs:
   # O app assinado de verdade, com tela, serviço e banco: só com provas/so-mac-ensaio-.
   ensaio-mac:
     if: ${{ startsWith(github.ref_name, 'provas/so-mac-ensaio-') }}
-    runs-on: xcode-27
+    runs-on: ${{ contains(github.ref_name, 'macos15') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      # O macOS 15 vem com um Xcode antigo na frente: usa o mais novo que a máquina tiver.
+      - name: xcode do macOS 15
+        if: ${{ contains(github.ref_name, 'macos15') }}
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

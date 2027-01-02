@@ -2,6 +2,7 @@
  * Cadernos e notas sem o serviço: a leitura sobre a cópia do titular, o que ainda vai sair por
  * cima do que o serviço respondeu e o que ficou preso na fila.
  */
+import type { LeituraDaArea } from "@app/sync/area";
 import { deCopiaRefeita, type Visao } from "@app/sync/motor";
 import type { Catalogo } from "@app/sync/protocolo";
 import {
@@ -15,6 +16,22 @@ import {
   vinculoDaNota,
 } from "./contrato.ts";
 import { type Documento, lerDocumento, primeiraLinha, textoDoDocumento } from "./dominio.ts";
+import { montarArea, notasDoIndice } from "./lib/arquivos.ts";
+import type { LinhasDeNotas, NotaNoAparelho, VersaoNoAparelho } from "./lib/linhas.ts";
+import type { PortaDeNotas } from "./lib/pasta.ts";
+
+export type {
+  CadernoNoAparelho,
+  LinhasDeNotas,
+  NotaNoAparelho,
+  VersaoNoAparelho,
+} from "./lib/linhas.ts";
+export type {
+  ArquivoDeNota,
+  InventarioDeNotas,
+  PastaDeNotas,
+  PortaDeNotas,
+} from "./lib/pasta.ts";
 
 export const catalogoLocalDeNotas: Catalogo = {
   criarNota: { type: "nota", acao: "criar", campos: ["title", "content", "notebook_id"] },
@@ -42,42 +59,9 @@ export const ehDeNota = (comando: string) => Object.hasOwn(catalogoLocalDeNotas,
 /** O serviço já respondeu que não: sozinha, a operação não sai mais. */
 const RECUSADAS = new Set(["conflito", "corrigir", "atencao", "defeito"]);
 
-export interface NotaNoAparelho {
-  id: string;
-  version: number;
-  title: string;
-  /** Nulo quando o documento não cabe na cópia: abre com internet. */
-  content: string | null;
-  first_line: string;
-  notebook_id: string | null;
-  archived: boolean;
-  created_at: string;
-  changed_at: string;
-}
-
-export interface CadernoNoAparelho {
-  id: string;
-  version: number;
-  name: string;
-  created_at: string;
-}
-
-/** Um texto que espera escolha: o da cópia, ou o que ainda vai sair daqui. */
-export interface VersaoNoAparelho {
-  id: string;
-  version: number;
-  note_id: string;
-  title: string;
-  content: string | null;
-  written_channel: string;
-  created_at: string;
-}
-
-export interface LinhasDeNotas {
-  cadernos: CadernoNoAparelho[];
-  notas: NotaNoAparelho[];
-  versoes: VersaoNoAparelho[];
-}
+/** As notas em arquivos `.md`: a mesma leitura desta porta, sobre a pasta escolhida. */
+export const montarAreaDeNotas = (porta: PortaDeNotas) =>
+  montarArea(porta, { cadernos, notas, nota, versoesDaNota });
 
 type Pendente = Visao["pendencias"][number];
 
@@ -621,6 +605,33 @@ export const notaVinculavelNoAparelho = {
   listar(visao: Visao, limite: number) {
     return notasDoMotor(visao)
       .notas.sort((a, b) => b.changed_at.localeCompare(a.changed_at) || a.id.localeCompare(b.id))
+      .slice(0, limite)
+      .map((nota) => {
+        const { titulo, situacao } = vinculoDaNota(nota);
+        return { id: nota.id, titulo, situacao };
+      });
+  },
+};
+
+/**
+ * A nota como registro que se liga a outro, no app sem conta. O nome vem do índice guardado: quem
+ * abre um projeto não faz o Mac percorrer a pasta das notas.
+ */
+export const notaVinculavelNoApp = {
+  ...TIPO_VINCULAVEL,
+  modulo: "notas",
+  ler(leitura: LeituraDaArea, alvos: readonly string[]) {
+    const pedidas = new Set(alvos);
+    return new Map(
+      notasDoIndice(leitura)
+        .filter((nota) => !nota.excluida && pedidas.has(nota.id))
+        .map((nota) => [nota.id, vinculoDaNota(nota)] as const),
+    );
+  },
+  listar(leitura: LeituraDaArea, limite: number) {
+    return notasDoIndice(leitura)
+      .filter((nota) => !nota.excluida)
+      .sort((a, b) => b.changed_at.localeCompare(a.changed_at) || a.id.localeCompare(b.id))
       .slice(0, limite)
       .map((nota) => {
         const { titulo, situacao } = vinculoDaNota(nota);

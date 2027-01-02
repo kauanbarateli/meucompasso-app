@@ -6,6 +6,7 @@ import { useAbrirDestino } from "./abrir.ts";
 import { type GrupoDeItens, type ItemLigado, useItens } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { JanelaDeVincular } from "./janela-de-vincular.tsx";
+import { useProjetosNoMac, useRetornoDoProjeto } from "./no-mac.tsx";
 import { AvisoDeFalha } from "./pecas.tsx";
 
 const MOTIVOS = {
@@ -15,6 +16,7 @@ const MOTIVOS = {
 } as const;
 
 export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivado: boolean }) {
+  const local = useProjetosNoMac();
   const [inteiro, setInteiro] = useState<string | null>(null);
   const { lido, erro, semOrigem, reler } = useItens(projeto, inteiro);
   const janela = useJanelaAberta<HTMLElement>();
@@ -45,28 +47,26 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
 
   return (
     <Bloco
-      titulo="Itens ligados"
+      titulo={local ? "Notas" : "Itens ligados"}
       icone="vinculo"
       className="projetos-itens"
       acao={
         arquivado ? undefined : (
           <Botao variante="suave" onClick={(evento) => janela.abrir(evento.currentTarget)}>
             <Icone nome="mais" tamanho={16} />
-            <span>Vincular</span>
+            <span>{local ? "Vincular nota" : "Vincular"}</span>
           </Botao>
         )
       }
     >
       {erro && <AvisoDeFalha texto="Não foi possível ler os itens ligados." tentar={reler} />}
-      {semOrigem && (
+      {!local && semOrigem && (
         <AvisoDeFalha texto="Não foi possível ler os nomes no Google Drive." tentar={reler} />
       )}
       {!lido ? (
         !erro && <Esqueleto rotulo="Carregando os itens ligados…" />
       ) : lido.grupos.length === 0 ? (
-        <p className="projetos-vazio">
-          Nada vinculado. Use Vincular para reunir aqui o que tem a ver com este projeto.
-        </p>
+        <p className="projetos-vazio">{local ? "Nenhuma nota vinculada." : "Nada vinculado."}</p>
       ) : (
         lido.grupos.map((grupo) => (
           <Grupo
@@ -78,10 +78,10 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
           />
         ))
       )}
-      <div role="status" className="projetos-desfazer">
+      <div className="projetos-desfazer">
         {desligado && (
           <>
-            <span>Vínculo removido. O original continua onde estava.</span>
+            <span role="status">Vínculo removido. O original continua onde estava.</span>
             <Botao variante="suave" disabled={enviando} onClick={() => void refazer()}>
               Desfazer
             </Botao>
@@ -116,11 +116,14 @@ function Grupo({
   desligar: (item: ItemLigado) => void;
   verTodos: () => void;
 }) {
+  const local = useProjetosNoMac();
   return (
     <section className="projetos-grupo" aria-label={grupo.titulo}>
-      <h3>
-        {grupo.titulo} <span className="projetos-contagem">{grupo.total}</span>
-      </h3>
+      {!local && (
+        <h3>
+          {grupo.titulo} <span className="projetos-contagem">{grupo.total}</span>
+        </h3>
+      )}
       <ul className="projetos-arquivados">
         {grupo.itens.map((item) => (
           <Item
@@ -155,6 +158,8 @@ function Item({
   ocupado: boolean;
   desligar: () => void;
 }) {
+  const local = useProjetosNoMac();
+  const foco = useRetornoDoProjeto<HTMLAnchorElement>(item.alvo);
   const abrir = useAbrirDestino();
   return (
     <li className="projetos-item">
@@ -165,11 +170,16 @@ function Item({
         <>
           <span className="projetos-linha-texto">
             <span className="projetos-item-ausente">
-              Item indisponível · {MOTIVOS[item.indisponivel]}
+              Item indisponível ·{" "}
+              {local && item.indisponivel === "sem_internet"
+                ? "Sem acesso"
+                : MOTIVOS[item.indisponivel]}
             </span>
-            <span className="projetos-linha-legenda">
-              {[tipo, item.situacao].filter(Boolean).join(" · ")}
-            </span>
+            {(!local || item.situacao) && (
+              <span className="projetos-linha-legenda">
+                {local ? item.situacao : [tipo, item.situacao].filter(Boolean).join(" · ")}
+              </span>
+            )}
           </span>
           <Botao variante="texto" disabled={ocupado} onClick={desligar}>
             Remover vínculo
@@ -181,13 +191,23 @@ function Item({
             <a
               className="projetos-linha-titulo"
               href={item.destino ?? undefined}
-              onClick={abrir(item.destino ?? "")}
+              ref={foco}
+              onClick={
+                local
+                  ? (event) => {
+                      event.preventDefault();
+                      local.nota(item.alvo);
+                    }
+                  : abrir(item.destino ?? "")
+              }
             >
               {item.titulo}
             </a>
-            <span className="projetos-linha-legenda">
-              {[tipo, item.situacao].filter(Boolean).join(" · ")}
-            </span>
+            {(!local || item.situacao) && (
+              <span className="projetos-linha-legenda">
+                {local ? item.situacao : [tipo, item.situacao].filter(Boolean).join(" · ")}
+              </span>
+            )}
           </span>
           <Icone nome="avancar" tamanho={18} />
           <details className="projetos-menu">

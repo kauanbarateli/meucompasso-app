@@ -97,6 +97,7 @@ enum RespostaDoContrato {
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
         "pagina_acima_do_total": "A página não pode passar do total do livro.",
         "livro_com_registros": "Este livro já tem leitura registrada.",
+        "leitura_em_andamento": "Já há uma leitura em andamento. Termine ou descarte antes de começar outra.",
         "nota_indisponivel": "Esta nota não está disponível.",
         "nota_ja_ligada": "Esta nota já está nesta obra.",
         "referencia_fora_da_obra": "A posição informada não cabe nesta obra.",
@@ -243,6 +244,21 @@ enum RespostaDoContrato {
 
     private static let identificador = Formato.como(
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    /// A conexão por chave (ADR 0145): a página sabe qual conexão nasceu, e a chave não volta.
+    static let chave: Formato = .objeto([
+        "situacao": .um(["conectada"]), "conexao": identificador, "rotulo": .texto,
+    ])
+    /// O que o serviço pode recusar numa chave colada, com a frase daqui.
+    static let frasesDaChave = [
+        "chave_invalida": "Isto não parece uma chave do serviço. Copie a chave inteira.",
+        "chave_recusada": "O serviço não aceitou esta chave. Gere outra e tente de novo.",
+        "chave_sem_acesso": "O serviço não deixou esta chave ler a sua conta.",
+        "outra_conta": "Esta chave é de outra conta. Use a chave da mesma conta.",
+        "limite_de_contas": "Você já tem três contas deste serviço. Desconecte uma para adicionar.",
+        "muitas_tentativas": "Muitas tentativas de conexão em pouco tempo. Aguarde alguns minutos e tente de novo.",
+        "servico_indisponivel": "O serviço não respondeu. Tente de novo em instantes.",
+    ]
+
     /// A ponte devolve só os campos previstos da operação privada, sem texto extra do serviço.
     private static let envelopeDeChave = Formato.como("A[Q-Za-f][A-Za-z0-9_-]{79}[AQgw]")
     private static let envelopeDeItem = Formato.como("A[Q-Za-f][A-Za-z0-9_-]{378,43728}")
@@ -357,15 +373,26 @@ enum RespostaDoContrato {
         "starts_on": dia, "ends_before": dia, "today": dia, "time_zone": fuso,
         "occurrences": Formato.lista(ocorrencia),
     ]
+    private static let periodoDaAgenda = Formato.objeto([
+        "starts_on": dia, "ends_before": dia, "time_zone": fuso,
+        "occurrences": .lista(ocorrencia), "limited": .logico,
+    ])
 
     private static let progressoDaLeitura = Formato.objeto([
         "pagina": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
         "minutos": .inteiro, "lido": .logico,
     ])
-    private static let livro = Formato.objeto([
-        "id": identificador, "version": .positivo, "title": .texto, "author": .nulavel(.texto),
-        "edition": .nulavel(.texto), "page_count": .nulavel(.positivo), "progresso": progressoDaLeitura,
-    ])
+    /// Sempre pelo nosso servidor: a página nunca recebe endereço de fora (ADR 0147).
+    private static let enderecoDaCapa = Formato.como("/api/v1/capas/[1-9][0-9]{0,9}")
+    /// A capa é opcional: o serviço de antes dela não a manda.
+    private static let livro = Formato.objeto(
+        [
+            "id": identificador, "version": .positivo, "title": .texto, "author": .nulavel(.texto),
+            "edition": .nulavel(.texto), "page_count": .nulavel(.positivo), "progresso": progressoDaLeitura,
+        ],
+        opcionais: ["cover_id": .nulavel(.positivo), "capa": .nulavel(enderecoDaCapa),
+            // A foto que a pessoa enviou: o objeto é lido pelo app, nunca por endereço.
+            "photo_id": .nulavel(identificador), "pending_photo_id": .nulavel(identificador)])
     private static let situacaoDaObra = Formato.um(["quero_ver", "em_andamento", "concluido", "abandonado"])
     private static let obraAssistida = Formato.objeto([
         "id": identificador, "version": .positivo, "kind": .um(["series", "film"]), "title": .texto,
@@ -433,7 +460,7 @@ enum RespostaDoContrato {
     private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
     private static let habito = Formato.objeto([
         "id": identificador, "version": .positivo, "nome": .texto, "icone": iconeDoHabito, "inicio": dia,
-        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo])),
+        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo], opcionais: ["escolhidos": .positivo])),
         "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
         "marcas": .lista(dia),
     ], opcionais: ["estudo": .lista(dia)])
@@ -612,7 +639,7 @@ enum RespostaDoContrato {
         "id": identificador, "version": .positivo, "tipo": tipoDeAviso, "item": identificador,
         "titulo": .nulavel(.texto), "horario": instante, "devido": instante, "adiado": .logico,
         "atrasado": .logico, "visto": .logico,
-    ], opcionais: ["dia": dia])
+    ], opcionais: ["dia": dia, "valoresAVista": .logico])
     private static let antesDoCompromisso = Formato.um([
         "5_minutos", "10_minutos", "15_minutos", "30_minutos",
     ])
@@ -812,7 +839,7 @@ enum RespostaDoContrato {
             ], opcionais: ["adiada": .logico])),
             "perdas": .inteiro, "descobrindo": .logico, "esperando": .logico, "semResposta": .logico,
             "falhou": .logico,
-        ]),
+        ], opcionais: ["tarefas": .inteiro]),
         "pessoasComentarioClickUp": .nulavel(.objeto(["conta": .texto, "responsaveis": .nulavel(.lista(.texto)), "acompanhantes": .nulavel(.lista(.texto))])),
         "pendentePublicacaoClickUp": .objeto(["operacao": .nulavel(identificador)]),
         "anotacaoClickUp": .nulavel(.objeto(["id": identificador, "version": .positivo, "text": .texto, "fuso": fuso])),
@@ -952,6 +979,13 @@ enum RespostaDoContrato {
                 "id": .como("[A-Za-z0-9_-]{43}"), "client_id": .texto, "name": .texto,
                 "created_at": instante, "last_contact_at": instante, "access_expired": .logico,
                 "capabilities": .lista(.texto),
+            ])),
+        ]),
+        "aparelhosDaConta": .objeto([
+            "devices": .lista(.objeto([
+                "id": .como("[A-Za-z0-9_-]{43}"), "client_id": .texto, "name": .texto,
+                "app_version": .texto, "created_at": instante, "last_contact_at": instante,
+                "access_expired": .logico, "current": .logico,
             ])),
         ]),
         "conexoesDeTranscricao": .objeto([
@@ -1124,14 +1158,14 @@ enum RespostaDoContrato {
             "total_bytes": .inteiro, "trash_bytes": .inteiro,
         ], opcionais: ["uploads_available": .logico]),
         "projetos": .objeto([
-            "hoje": dia, "projetos": .lista(.objeto(camposDoProjeto, opcionais: ["descricao": .texto])),
+            "hoje": dia, "projetos": .lista(.objeto(camposDoProjeto, opcionais: ["descricao": .texto, "cena": .um(CenasDeCapa.todas)])),
             "entregas": .lista(.objeto(
                 camposDaTarefaDoProjeto.merging(["projeto": identificador, "nomeDoProjeto": .texto]) { $1 },
                 opcionais: ["externa": .logico])),
         ], opcionais: ["indisponiveis": .lista(.texto)]),
         "detalheDoProjeto": .nulavel(.objeto([
             "hoje": dia,
-            "projeto": .objeto(camposDoProjeto.merging(["inicio": dia]) { $1 }, opcionais: ["descricao": .texto]),
+            "projeto": .objeto(camposDoProjeto.merging(["inicio": dia]) { $1 }, opcionais: ["descricao": .texto, "cena": .um(CenasDeCapa.todas)]),
             "tarefas": .lista(tarefaDoProjeto), "semProjeto": .lista(tarefaDoProjeto),
         ], opcionais: ["indisponiveis": .lista(.texto)])),
         "projetoDaTarefa": .nulavel(.objeto([
@@ -1175,7 +1209,7 @@ enum RespostaDoContrato {
         "detalheDoHabito": .nulavel(.objeto([
             "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
             "weekly_target": .inteiro, "paused": .logico, "archived": .logico,
-        ])),
+        ], opcionais: ["week_days": .inteiro])),
         "personagemDeHabitos": .objeto([
             "id": identificador, "version": .positivo,
             "haircut": .um(["ondas", "cachos", "curto", "longo"]),
@@ -1202,6 +1236,7 @@ enum RespostaDoContrato {
             ["id": identificador, "version": .positivo, "cover": imagemDaCapa],
             opcionais: [
                 "choice": .um(["gravura_1", "gravura_2", "sem_imagem", "foto_propria"]),
+                "scene": .um(CenasDeCapa.todas),
                 "photo": .nulavel(imagemDaCapa), "photo_available": .logico,
             ])),
         "onboarding": .nulavel(.objeto([
@@ -1226,6 +1261,8 @@ enum RespostaDoContrato {
         ])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 },
                                    opcionais: ["google": estadoGoogle, "google_series_pending": .logico, "unsupported_time_zone": .logico, "google_write_available": .logico]),
+        "mesDaAgenda": .objeto(["today": dia, "time_zone": fuso, "hoje": periodoDaAgenda],
+                               opcionais: ["mes": periodoDaAgenda, "google_series_pending": .logico, "unsupported_time_zone": .logico]),
         "agendaDoPainel": .objeto(resumoDaAgenda, opcionais: ["google": estadoGoogle]),
         "eventosDoGoogle": .lista(eventoGoogle),
         "fotoDoParticipante": .objeto(["foto": .nulavel(.objeto([
@@ -1255,8 +1292,25 @@ enum RespostaDoContrato {
             "ligacoes": .lista(notaDaObra),
             "disponiveis": .nulavel(.lista(.objeto(["id": identificador, "titulo": .texto]))),
         ]),
-        "resumoDaBiblioteca": .objeto([
-            "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
+        "resumoDaBiblioteca": .objeto(
+            ["livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura],
+            opcionais: ["busca_de_capas": .logico]),
+        "sessaoDeLeitura": .objeto([
+            "sessao": .nulavel(.objeto([
+                "id": identificador, "version": .positivo, "work_id": identificador, "title": .texto,
+                "author": .nulavel(.texto), "page_count": .nulavel(.positivo), "page": .nulavel(.inteiro),
+                "cover_id": .nulavel(.positivo), "capa": .nulavel(enderecoDaCapa),
+                "status": .um(["andando", "pausada"]), "accumulated_ms": .inteiro,
+                "started_at": .nulavel(instante),
+            ], opcionais: ["photo_id": .nulavel(identificador)])),
+            "agora": instante,
+        ]),
+        "procurarCapas": .objeto([
+            "situacao": .um(["ok", "desligada", "indisponivel"]),
+            "capas": .lista(.objeto([
+                "cover_id": .positivo, "title": .texto, "author": .nulavel(.texto),
+                "year": .nulavel(.inteiro), "preview": enderecoDaCapa,
+            ])),
         ]),
         "historicoDeLeitura": .nulavel(.objeto(["registros": .lista(registroDeLeitura), "mais": .logico])),
         "respostaProntaDeHoje": .alternativas([

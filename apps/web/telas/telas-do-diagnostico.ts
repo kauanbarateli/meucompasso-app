@@ -11,6 +11,7 @@ export const CAMINHOS_DO_DIAGNOSTICO = {
   "/drive": "drive",
   "/financas": "financas",
   "/ajustes": "ajustes",
+  "/ajustes/menu": "ajustes",
   "/ajustes/perfil": "perfil",
   "/ajustes/aparencia": "aparencia",
   "/ajustes/areas": "areas",

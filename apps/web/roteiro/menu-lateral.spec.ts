@@ -31,6 +31,7 @@ test("a escolha muda o menu na hora, sem valores privados, e sobrevive à recarg
   const product = lerProduto();
   const image = menu(page).getByRole("img", { name: product.nome, exact: true });
   await page.getByRole("link", { name: /Minha conta/i }).click();
+  await page.locator('a[href="/ajustes/menu"]').click();
   for (const [codigo, nome] of formatos) {
     await escolher(page, nome);
     await expect(menu(page)).toHaveAttribute("data-formato", codigo);
@@ -129,6 +130,7 @@ test("a busca pelo teclado preserva a área focada e o painel aberto", async ({ 
 test("atalhos, ordem, grupos e resumos voltam ao padrão", async ({ page, app }) => {
   await app.abrir();
   await page.getByRole("link", { name: /Minha conta/i }).click();
+  await page.locator('a[href="/ajustes/menu"]').click();
   const secao = preferencias(page);
   const acao = (name: string) => secao.getByRole("button", { name, exact: true }).click();
   await acao("Editar");
@@ -161,6 +163,7 @@ for (const tema of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await app.abrir();
     await page.getByRole("link", { name: /Minha conta/i }).click();
+    await page.locator('a[href="/ajustes/menu"]').click();
     const image = menu(page).getByRole("img", { name: lerProduto().nome, exact: true });
     const conferirMarca = async () => {
       await image.evaluate((img: HTMLImageElement) => img.decode());

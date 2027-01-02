@@ -1,7 +1,7 @@
 import { avisoSemServico, Botao } from "@app/ui";
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { useEffect, useRef, useState } from "react";
-import type { ProjetoLido } from "./consultar.ts";
+import type { ProjetoNaLista } from "./consultar.ts";
 import type { PortaNativaDeCapaDeProjeto } from "./imagem.tsx";
 
 /** No app a escolha e o recorte são nativos: a página só vê a miniatura e as coordenadas. */
@@ -13,7 +13,7 @@ export function CapaNoMac({
   concluir,
   cancelar,
 }: {
-  projeto: ProjetoLido["projeto"];
+  projeto: ProjetoNaLista;
   porta: PortaNativaDeCapaDeProjeto;
   /** A partir do envio, quem cuida da pendência do projeto é o app. */
   assumir(): void;

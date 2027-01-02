@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import { contaComAceite } from "@app/servidor/api";
-import type { Contexto } from "@app/servidor/modulo";
+import type { Canal, Contexto } from "@app/servidor/modulo";
 import { LIMITES, type RecusaDaChave } from "../contrato.ts";
 import { passar } from "../dominio.ts";
 import { limparPedidos } from "./autorizacao.ts";
@@ -27,6 +27,10 @@ export interface PedidoPorChave {
   permissoes: readonly string[];
   /** A conexão que tem de continuar com a mesma identidade. */
   reconectar?: Id | undefined;
+  /** Vai para o provedor, que busca o conteúdo sem pedir outra escolha. */
+  trazer?: boolean | undefined;
+  /** Por onde o pedido entrou; sai da sessão. Sem ele, a web. */
+  canal?: Canal | undefined;
   /** Uma nova leitura da sessão, depois da chamada externa. */
   sessaoAindaVale(): Promise<boolean>;
 }
@@ -39,8 +43,10 @@ const resumoDaSessao = (sessao: string) => createHash("sha256").update(sessao).d
 
 export async function conectarPorChave(
   fontes: Fontes,
-  { titular, sessao, servico, chave, permissoes, reconectar, sessaoAindaVale }: PedidoPorChave,
+  pedido: PedidoPorChave,
 ): Promise<FimPorChave> {
+  const { titular, sessao, servico, chave, permissoes, reconectar, sessaoAindaVale } = pedido;
+  const canal = pedido.canal ?? "web";
   const provedor = fontes.provedores.get(servico);
   if (!provedor?.porChave) return { situacao: "nao_encontrado" };
   const escolhidas = [...new Set(permissoes)];
@@ -137,7 +143,7 @@ export async function conectarPorChave(
       if (!conexao || conexao.situacao === "desconectada") return { situacao: "nao_encontrado" };
       antes = await permissoesDe(contexto, id);
       const autorizada = passar(conexao, { tipo: "autorizada" }, agora) as typeof conexao;
-      await gravarConexao(contexto, id, autorizada, "web", {
+      await gravarConexao(contexto, id, autorizada, canal, {
         label: identidade.rotulo,
         disconnected_at: null,
         retry_count: 0,
@@ -154,7 +160,7 @@ export async function conectarPorChave(
           label: identidade.rotulo,
           connected_at: agora,
           changed_at: agora,
-          changed_channel: "web",
+          changed_channel: canal,
         })
         .execute();
     }
@@ -191,7 +197,11 @@ export async function conectarPorChave(
     if (provedor.aoAutorizar) {
       const autorizada = await lerConexao(contexto, id);
       if (autorizada)
-        await provedor.aoAutorizar(contexto, { conexao: id, geracao: autorizada.geracao });
+        await provedor.aoAutorizar(contexto, {
+          conexao: id,
+          geracao: autorizada.geracao,
+          ...(pedido.trazer && { trazer: true }),
+        });
     }
     return { situacao: "conectada", conexao: id, rotulo: identidade.rotulo };
   });

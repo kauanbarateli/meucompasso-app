@@ -330,7 +330,7 @@ export function TrocaDoCofre({
               disabled={ocupado}
               onChange={(evento) => setSenha(evento.target.value)}
             />
-            {senha && <p>{recusaDaSenhaDoCofre(senha)}</p>}
+            {senha && <p className="erro">{recusaDaSenhaDoCofre(senha)}</p>}
             <Botao carregando={ocupado} disabled={!senhaDoCofreAceita(senha)} onClick={gerar}>
               Gerar nova chave
             </Botao>
@@ -369,7 +369,7 @@ export function TrocaDoCofre({
               Confirme a nova chave
             </h2>
             <p>Digite os dois grupos indicados da chave que guardou.</p>
-            <div className="cofre-acoes">
+            <div className="cofre-grupos">
               <Campo
                 spellCheck={false}
                 autoComplete="off"

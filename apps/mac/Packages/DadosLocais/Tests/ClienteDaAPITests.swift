@@ -380,6 +380,7 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case redirecionar(String)
         case presa(Int, String, Retida)
         case falhaPresa(URLError, Retida)
+        case bytes(Int, Data, String, Retida?)
     }
     /// Uma resposta que o teste segura, para outra passar na frente.
     final class Retida: @unchecked Sendable {
@@ -453,6 +454,10 @@ final class Servidor: URLProtocol, @unchecked Sendable {
     static func tarefaComTitulo(_ titulo: String) -> String {
         #"{"data":{"abertas":1,"concluidas":0,"fuso":"America/Sao_Paulo","hoje":"2026-12-26","tarefas":[{"atrasada":false,"completed_at":null,"description":"","due_on":null,"id":"0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14","status":"open","title":"\#(titulo)","version":1}]}}"#
     }
+    /// Resposta que não é JSON, como a da capa. Com `retida`, o teste segura a entrega.
+    static func responderBytes(_ status: Int, _ dados: Data, _ tipo: String, retida: Retida? = nil) {
+        passos.append(.bytes(status, dados, tipo, retida))
+    }
     static func falhar(_ erro: URLError.Code) { passos.append(.falha(URLError(erro))) }
     static func falhar(_ erro: NSError) { passos.append(.falha(erro)) }
     static func redirecionar(_ destino: String) { passos.append(.redirecionar(destino)) }
@@ -494,6 +499,12 @@ final class Servidor: URLProtocol, @unchecked Sendable {
             segurar(retida) { [self] in entregar(status, texto, [:]) }
         case .falhaPresa(let erro, let retida):
             segurar(retida) { [self] in client?.urlProtocol(self, didFailWithError: erro) }
+        case .bytes(let status, let dados, let tipo, let retida):
+            if let retida {
+                segurar(retida) { [self] in entregar(status, dados, ["Content-Type": tipo]) }
+            } else {
+                entregar(status, dados, ["Content-Type": tipo])
+            }
         }
     }
 
@@ -507,11 +518,14 @@ final class Servidor: URLProtocol, @unchecked Sendable {
     }
 
     private func entregar(_ status: Int, _ texto: String, _ extras: [String: String]) {
+        entregar(status, Data(texto.utf8), extras.merging(["Content-Type": "application/json"]) { $1 })
+    }
+
+    private func entregar(_ status: Int, _ dados: Data, _ cabecalhos: [String: String]) {
         let resposta = HTTPURLResponse(
-            url: request.url!, statusCode: status, httpVersion: nil,
-            headerFields: extras.merging(["Content-Type": "application/json"]) { $1 })!
+            url: request.url!, statusCode: status, httpVersion: nil, headerFields: cabecalhos)!
         client?.urlProtocol(self, didReceive: resposta, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(texto.utf8))
+        client?.urlProtocol(self, didLoad: dados)
         client?.urlProtocolDidFinishLoading(self)
     }
 }

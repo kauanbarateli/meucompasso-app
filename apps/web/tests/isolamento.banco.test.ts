@@ -393,6 +393,9 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "anotacaoClickUp",
       // O arquivo escolhido no Google se prova em conexoes/drive-seletor.banco.test.ts.
       "arquivoGoogle",
+      // Desconectar os outros aparelhos se prova em modules/conta/tests/aparelhos.banco.test.ts,
+      // com duas pessoas.
+      "encerramentoDeAparelhos",
       // Os atalhos e a revogação de agente têm os casos deles abaixo.
       "atalhos_do_teclado",
       "encerramentoDeAgente",
@@ -445,6 +448,8 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "preferencia_estudos",
       // A ligação do curso com o hábito é isolada em estudo-no-habito.banco.test.ts.
       "habito_do_curso",
+      // A leitura em andamento se prova em leitura-em-andamento.banco.test.ts, com duas pessoas.
+      "sessao_de_leitura",
       // O plano de estudos é isolado junto do curso, no caso abaixo.
       "plano_de_estudos",
       // Sessões de estudo verificam leitura e escrita entre A e B em sessoes.banco.test.ts.

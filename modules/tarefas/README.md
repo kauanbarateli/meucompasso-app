@@ -6,6 +6,7 @@ Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titu
 |---|---|
 | `dominio.ts` | o tipo `Tarefa`, o que se recusa, a ordem da lista, o bloco de hoje e as escolhas de prazo |
 | `contrato.ts` | campos aceitos por comando e consulta, e os limites |
+| `local.ts` | o catálogo e as leituras da cópia; `areaDeTarefas`, os comandos e as quatro consultas gravando só no aparelho |
 | `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`, `moverTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
 | `interface.tsx` | `JanelaDeTarefasDoPainel`, resumo com abertura para tarefas reais e criação; `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
@@ -75,6 +76,8 @@ Uma redistribuição toca no máximo 500 cartões da coluna de destino e publica
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.
+
+No aparelho, `areaDeTarefas` responde como o serviço, com a mesma validação e as mesmas regras. Nela, a excluída some da lista depois de 30 dias e não pode mais ser restaurada, mas continua no disco até alguém esvaziar as excluídas. No app local do Mac não há esse prazo (`montarAreaDeTarefas({ excluidasVencem: false })`): a excluída fica em Excluídas e pode ser restaurada até a pessoa esvaziar.
 
 As janelas de criação e edição usam a peça comum de rascunho protegido da casca web. A edição preserva os valores vistos para comparação quando a tarefa muda; uma gravação sem confirmação não é anunciada como protegida. Senhas e confirmações ficam fora.
 

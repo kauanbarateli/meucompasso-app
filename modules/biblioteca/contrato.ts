@@ -25,6 +25,7 @@ export const CODIGOS = {
   notaIndisponivel: "nota_indisponivel",
   notaJaLigada: "nota_ja_ligada",
   referencia: "referencia_fora_da_obra",
+  leituraEmAndamento: "leitura_em_andamento",
 } as const;
 
 const texto = (maximo: number) =>
@@ -45,12 +46,29 @@ const dia = z.string().refine((valor) => {
   }
 });
 
+/** Só o comando da foto aceita identificadores privados. */
+export const mudancaDaFoto = z
+  .strictObject({
+    pending_photo_id: id.nullable().optional(),
+    photo_id: id.nullable().optional(),
+    cover_id: z.null().optional(),
+  })
+  .refine(
+    (dados) =>
+      (dados.photo_id !== undefined || dados.pending_photo_id !== undefined) &&
+      (dados.photo_id === undefined ? dados.cover_id === undefined : !dados.pending_photo_id),
+  );
+
+/** O número da capa na Open Library. */
+const capaEscolhida = z.number().int().min(1).max(LIMITES.medida);
+
 export const novoLivro = z.strictObject({
   title: titulo,
   author: autor,
   edition: edicao,
   page_count: medida,
   initial_page: pagina,
+  cover_id: capaEscolhida.nullable().optional(),
 });
 
 const recusasDoLivroNovo: Record<string, string> = {
@@ -59,6 +77,7 @@ const recusasDoLivroNovo: Record<string, string> = {
   edition: `Use até ${LIMITES.edicao} caracteres na edição.`,
   page_count: "O total de páginas precisa ser de 1 em diante.",
   initial_page: "Confira a página em que você está.",
+  cover_id: "Escolha a capa outra vez.",
 };
 
 /** O que o serviço recusaria num livro novo, para a tela dizer antes de enviar. */
@@ -126,6 +145,11 @@ export const livroLido = z.object({
   author: autor,
   edition: edicao,
   page_count: medida,
+  // Opcionais para o app já instalado, que lê respostas sem eles.
+  cover_id: capaEscolhida.nullable().optional(),
+  capa: z.string().nullable().optional(),
+  photo_id: id.nullable().optional(),
+  pending_photo_id: id.nullable().optional(),
   progresso,
 });
 export const respostaBiblioteca = z.object({
@@ -142,6 +166,8 @@ export const respostaBiblioteca = z.object({
       .length(7),
     ultimaSessao: medida,
   }),
+  /** Só vem, e verdadeiro, quando a busca de capas está ligada. */
+  busca_de_capas: z.boolean().optional(),
 });
 export const respostaLeituraAtual = z.object({
   livro: livroLido.nullable(),
@@ -216,8 +242,75 @@ export const alteracaoDeObra = z
     season_episodes: temporadas.optional(),
     duration_minutes: duracao.optional(),
     status: situacao.nullable().optional(),
+    cover_id: capaEscolhida.nullable().optional(),
   })
   .refine((campos) => Object.values(campos).some((valor) => valor !== undefined));
+
+// Hífens e espaços são de quem copia o número da contracapa.
+const isbn = z
+  .string()
+  .transform((valor) => valor.replace(/[\s-]/g, ""))
+  .pipe(z.string().regex(/^(\d{9}[\dXx]|\d{13})$/));
+
+/** O que sai para a Open Library: só o que descreve o livro. */
+export const buscaDeCapas = z
+  .strictObject({
+    title: titulo.optional(),
+    author: texto(LIMITES.autor).optional(),
+    isbn: isbn.optional(),
+  })
+  .refine((pedido) => pedido.title !== undefined || pedido.isbn !== undefined);
+
+export const respostaCapas = z.object({
+  situacao: z.enum(["ok", "desligada", "indisponivel"]),
+  capas: z.array(
+    z.object({
+      cover_id: capaEscolhida,
+      title: z.string(),
+      author: z.string().nullable(),
+      year: z.number().int().nullable(),
+      preview: z.string(),
+    }),
+  ),
+});
+
+/** A hora em que a pessoa tocou, para o pedido que só sai depois. Sem ela, vale a do serviço. */
+const horario = z.iso.datetime().optional();
+
+export const novaSessaoDeLeitura = z.strictObject({ work_id: id, at: horario });
+export const pausaDeLeitura = z.strictObject({ status: z.literal("pausada"), at: horario });
+export const retomadaDeLeitura = z.strictObject({ status: z.literal("andando"), at: horario });
+export const fimDeLeitura = z.strictObject({
+  status: z.literal("concluida"),
+  page: pagina,
+  /** O total corrigido pela pessoa. Sem ele, vale o tempo do cronômetro. */
+  minutes: medida.unwrap().optional(),
+  confirmed_rewind: z.boolean(),
+  at: horario,
+});
+export const descarteDeLeitura = z.strictObject({ status: z.literal("descartada") });
+
+export const respostaSessaoDeLeitura = z.object({
+  sessao: z
+    .object({
+      id,
+      version: versao,
+      work_id: id,
+      title: titulo,
+      author: autor,
+      page_count: medida,
+      page: pagina,
+      cover_id: capaEscolhida.nullable(),
+      capa: z.string().nullable(),
+      photo_id: id.nullable().optional(),
+      status: z.enum(["andando", "pausada"]),
+      accumulated_ms: z.number().int().nonnegative(),
+      started_at: z.string().nullable(),
+    })
+    .nullable(),
+  /** O relógio do serviço, para o cronômetro não depender do relógio do aparelho. */
+  agora: z.string(),
+});
 
 export const exclusaoDeObra = z.strictObject({ deleted: z.literal(true) });
 export const restauracaoDeObra = z.strictObject({ deleted: z.literal(false) });
@@ -290,6 +383,11 @@ export type EntradaLeitura = z.infer<typeof novoRegistroDeLeitura>;
 export type LivroLido = z.infer<typeof livroLido>;
 export type RegistroLido = z.infer<typeof registroLido>;
 export type ResumoBiblioteca = z.infer<typeof respostaBiblioteca>;
+export type BuscaDeCapas = z.input<typeof buscaDeCapas>;
+export type CapasAchadas = z.infer<typeof respostaCapas>;
+export type SessaoDeLeitura = z.infer<typeof respostaSessaoDeLeitura>["sessao"];
+export type EntradaSessaoDeLeitura = z.infer<typeof novaSessaoDeLeitura>;
+export type EntradaFimDeLeitura = z.infer<typeof fimDeLeitura>;
 
 /** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
 export const TIPO_VINCULAVEL = { tipo: "livro", titulo: "Livros", icone: "biblioteca" } as const;

@@ -118,8 +118,8 @@ const detalheDoHabito: Consulta<{ id: string }, unknown> = {
   async carregar(contexto, { id }) {
     const lido = await habito.ler(contexto, id as Id);
     if (!lido) return undefined;
-    const { name, icon, weekly_target, paused, archived } = lido.campos;
-    return { id, version: lido.versao, name, icon, weekly_target, paused, archived };
+    const { name, icon, weekly_target, week_days, paused, archived } = lido.campos;
+    return { id, version: lido.versao, name, icon, weekly_target, week_days, paused, archived };
   },
   montar: (linha) => linha ?? null,
 };
@@ -211,6 +211,7 @@ export const habitosNoServidor = definirServidor({
           habit_id: { rotulo: "Identificador do hábito" },
           effective_from: { rotulo: "Vale desde", formato: "dia" },
           weekly_target: { rotulo: "Vezes por semana" },
+          week_days: { rotulo: "Dias escolhidos" },
         },
       },
       marcas: {
@@ -267,6 +268,16 @@ export const habitosNoServidor = definirServidor({
             "habit_id",
             sql<string>`effective_from::text`.as("effective_from"),
             "weekly_target",
+            // Por extenso: o número dos bits não diz nada a quem abre o arquivo.
+            sql<string | null>`nullif(concat_ws(', ',
+              CASE WHEN week_days & 1 <> 0 THEN 'seg' END,
+              CASE WHEN week_days & 2 <> 0 THEN 'ter' END,
+              CASE WHEN week_days & 4 <> 0 THEN 'qua' END,
+              CASE WHEN week_days & 8 <> 0 THEN 'qui' END,
+              CASE WHEN week_days & 16 <> 0 THEN 'sex' END,
+              CASE WHEN week_days & 32 <> 0 THEN 'sáb' END,
+              CASE WHEN week_days & 64 <> 0 THEN 'dom' END
+            ), '')`.as("week_days"),
           ])
           .where("owner_id", "=", titular)
           .orderBy("habit_id")

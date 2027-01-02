@@ -220,22 +220,30 @@ public struct PersonagemDeHabitosEmCopia: Codable, Sendable {
     }
 }
 
+enum CenasDeCapa {
+    static let todas = ["farol", "dunas", "aurora", "trem", "garca", "baloes", "casario", "baleia"]
+}
+
 /// A imagem do topo do Painel na cópia (ADR 0143). A escolha é nula em quem nunca escolheu.
 public struct CapaDoPainelEmCopia: Codable, Sendable {
     public let choice: String?
+    public let scene: String?
     public let photo_id: String?
     public let focus_x: Int
     public let focus_y: Int
     // A mesma lista fechada de `modules/conta/dominio.ts`.
     private static let escolhas: Set<String> = ["gravura_1", "gravura_2", "sem_imagem", "foto_propria"]
     var valido: Bool {
-        (choice.map(Self.escolhas.contains) ?? true) && (photo_id.map { UUID(uuidString: $0) != nil } ?? true)
+        (choice.map(Self.escolhas.contains) ?? true)
+            && (scene.map { choice == "gravura_1" && CenasDeCapa.todas.contains($0) } ?? true)
+            && (photo_id.map { UUID(uuidString: $0) != nil } ?? true)
             && (0...10000).contains(focus_x) && (0...10000).contains(focus_y)
     }
     private enum Campo: String, CodingKey { case choice, photo_id, focus_x, focus_y }
     public func encode(to encoder: any Encoder) throws {
         var campos = encoder.container(keyedBy: Campo.self)
-        try campos.encode(choice, forKey: .choice)
+        // O motor compara o código efetivo com o que a tela viu, inclusive sem internet.
+        try campos.encode(scene ?? choice, forKey: .choice)
         try campos.encode(photo_id, forKey: .photo_id)
         try campos.encode(focus_x, forKey: .focus_x)
         try campos.encode(focus_y, forKey: .focus_y)

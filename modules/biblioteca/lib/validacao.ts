@@ -194,12 +194,15 @@ export async function impedirDesfazerAssistido(contexto: Contexto, id: Id) {
 }
 
 export async function impedirAlteracaoDeObra(contexto: Contexto, id: Id, campos: Campos) {
-  const { season_episodes, duration_minutes } = campos as AlteracaoDeObra;
+  const { season_episodes, duration_minutes, cover_id } = campos as AlteracaoDeObra;
   const obra = await obrasPresentes(contexto)
     .where("id", "=", id)
     .select("kind")
     .executeTakeFirst();
   if (!obra) return inexistente;
+  if (cover_id !== undefined && obra.kind !== "book") {
+    return { code: "invalido", message: "Capa só se escolhe em livro." };
+  }
   if (
     (season_episodes !== undefined && obra.kind !== "series") ||
     (duration_minutes !== undefined && obra.kind !== "film")

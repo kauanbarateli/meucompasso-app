@@ -2,6 +2,7 @@
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Icone, Selecao } from "@app/ui";
 import type { TarefaNaTela } from "./consultar.ts";
+import { useProjetosNoMac, useRetornoDoProjeto } from "./no-mac.tsx";
 import { prazoDaTarefa } from "./textos.ts";
 
 export function LinhaDeTarefa({
@@ -20,10 +21,13 @@ export function LinhaDeTarefa({
   ocupada: boolean;
 }) {
   const { navegacao } = useCliente();
+  const local = useProjetosNoMac();
+  const foco = useRetornoDoProjeto<HTMLButtonElement>(tarefa.id);
   const prazo = prazoDaTarefa(tarefa, hoje);
   const feita = tarefa.status === "done";
   const cancelada = tarefa.status === "cancelled";
   function abrir() {
+    if (local) return local.tarefa(tarefa.id);
     navegacao.irPara("/tarefas");
     const url = new URL(location.href);
     url.searchParams.set("tarefa", tarefa.id);
@@ -41,7 +45,7 @@ export function LinhaDeTarefa({
         />
       )}
       <span className="projetos-linha-texto">
-        <button type="button" className="projetos-linha-titulo" onClick={abrir}>
+        <button type="button" ref={foco} className="projetos-linha-titulo" onClick={abrir}>
           {tarefa.title}
         </button>
         {legenda && <span className="projetos-linha-legenda">{legenda}</span>}

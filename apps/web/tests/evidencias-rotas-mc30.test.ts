@@ -229,6 +229,12 @@ const ROTAS: readonly Linha[] = [
     "Operações privadas declaradas; entradas podem ser inválidas.",
   ],
   [
+    "/api/v1/capas/[coverId]",
+    "capas.banco.test.ts",
+    "a imagem passa pelo servidor, só para quem tem sessão",
+    "Sem sessão e com cookie inventado; a capa não é registro de nenhuma conta.",
+  ],
+  [
     "/api/v1/rascunhos/chave",
     "rascunho.banco.test.ts",
     "a rota não entrega nem altera a chave de outra conta",

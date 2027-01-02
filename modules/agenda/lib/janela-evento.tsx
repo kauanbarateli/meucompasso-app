@@ -54,9 +54,15 @@ import {
 } from "./edicao.ts";
 import { avisoDoEventoIncerto, eventoPendente, prepararEvento } from "./eventos-pendentes.ts";
 import { envioIncerto } from "./falhas-de-envio.ts";
+import { useAgendaLocal, useSaidaDaAgenda } from "./local.tsx";
 import { HorariosJaReservados, useReservasDaTarefa } from "./reservas-da-tarefa.tsx";
 import { avisoDaReservaIncerta, prepararReserva, reservaPendente } from "./reservas-pendentes.ts";
-import { faltaRespostaDaAgenda, nomesDasCategorias } from "./semana.ts";
+import {
+  faltaRespostaDaAgenda,
+  type HorarioDaSemana,
+  nomesDasCategorias,
+  type Semana,
+} from "./semana.ts";
 
 const AVISO_DO_MOVIMENTO =
   "O horário mudou em outro aparelho. Veja o horário atual e reabra para mover.";
@@ -137,6 +143,63 @@ function valoresDaComparacao(dados: Rascunho): readonly [string, string][] {
   ];
 }
 
+/** O detalhe da edição fica intacto. A comparação usa só o que voltou na releitura da semana. */
+function resumoDoConflito(valor: Rascunho | HorarioDaSemana, fuso: Fuso) {
+  const horario = "schedule" in valor ? valor.schedule : horarioDoRascunho(valor, fuso);
+  return [
+    valor.title,
+    emData(horario.date),
+    horario.time === null ? "Dia inteiro" : `${horario.time} (${horario.duration_minutes} min)`,
+    horario.time_zone !== fuso && horario.time_zone,
+    nomesDasCategorias[valor.category],
+    valor.location,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function CompararAlteracoes({
+  antes,
+  atual,
+  pedido,
+  fuso,
+  aviso,
+  indisponivel,
+}: {
+  antes: Rascunho | HorarioDaSemana;
+  atual: Rascunho | HorarioDaSemana | undefined;
+  pedido: Rascunho;
+  fuso: Fuso;
+  aviso: string;
+  indisponivel: string;
+}) {
+  const painel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    painel.current?.focus();
+  }, []);
+  return (
+    <section
+      ref={painel}
+      tabIndex={-1}
+      className="agenda-conflito"
+      aria-label="Comparar alterações"
+    >
+      <p role="alert">{aviso}</p>
+      <dl>
+        <dt>Antes</dt>
+        <dd>{resumoDoConflito(antes, fuso)}</dd>
+        <dt>Agora</dt>
+        <dd aria-live="polite">{atual ? resumoDoConflito(atual, fuso) : indisponivel}</dd>
+        <dt>Sua alteração</dt>
+        <dd>{resumoDoConflito(pedido, fuso)}</dd>
+      </dl>
+      {atual && "schedule" in atual && (
+        <p>Para conferir a descrição e a repetição atuais, reabra o compromisso.</p>
+      )}
+    </section>
+  );
+}
+
 function textoDaFalha(erro: unknown, padrao: string) {
   return erro instanceof FalhaDeDados ? erro.message : padrao;
 }
@@ -215,6 +278,7 @@ function CamposDoCompromisso({
   checagem?: ReactNode;
   temErro: boolean;
 }) {
+  const local = useAgendaLocal();
   const reserva = dados.tipo === "reserva";
   const mover = modo === "mover";
   const diasMarcados = diasDoRascunho(dados);
@@ -300,7 +364,7 @@ function CamposDoCompromisso({
               {campoHorario}
             </div>
           )}
-          {compacto && (
+          {compacto && !(local && (extrasPreenchidos || temErro)) && (
             <Botao
               variante="texto"
               className="agenda-mais-opcoes"
@@ -309,7 +373,7 @@ function CamposDoCompromisso({
               aria-disabled={extrasPreenchidos || temErro}
               onClick={() => setMaisOpcoes((abertas) => !abertas)}
             >
-              Mais opções
+              {local && opcoesAbertas ? "Menos opções" : "Mais opções"}
             </Botao>
           )}
           <div id={`${id}-opcoes`} className="agenda-opcoes" hidden={!opcoesAbertas}>
@@ -351,7 +415,7 @@ function CamposDoCompromisso({
                 )}
               </div>
             )}
-            {reserva && <p>A reserva fica na sua agenda pessoal, sem convites.</p>}
+            {!local && reserva && <p>A reserva fica na sua agenda pessoal, sem convites.</p>}
             {!reserva && !mover && (
               <>
                 <div className="agenda-campos-lado">
@@ -446,9 +510,12 @@ function FormularioDoCompromisso({
   fechar,
   pedirFechar,
   bloqueio,
+  abrirTarefa,
   aoSalvar,
   aoReler,
   aoConflitoDeMovimento,
+  semana,
+  pedidoDeMovimento,
   edicaoIncerta,
   mostrarHorarioAtual,
   avisoDaSemana,
@@ -460,16 +527,23 @@ function FormularioDoCompromisso({
   detalhe: Detalhe;
   fechar: () => void;
   pedirFechar: () => void;
+  abrirTarefa: (() => void) | undefined;
   bloqueio: { atual: () => boolean; pedirDescarte: () => void };
   aoSalvar: Salvar;
   aoReler: () => void;
-  aoConflitoDeMovimento: () => void;
+  aoConflitoDeMovimento: (pedido: Rascunho) => void;
+  semana: Semana | undefined;
+  pedidoDeMovimento: Rascunho | null;
   edicaoIncerta: RefObject<boolean>;
   mostrarHorarioAtual: boolean;
   avisoDaSemana: string | null;
   noEvento: NoEvento | undefined;
 }) {
   const cliente = useCliente();
+  const local = useAgendaLocal();
+  const avisoIncerto = local
+    ? "A gravação não foi confirmada. Tente de novo."
+    : avisoDoEventoIncerto;
   const { evento, reserva } = detalhe;
   const zona =
     janela.modo === "mover" && !mostrarHorarioAtual
@@ -496,6 +570,10 @@ function FormularioDoCompromisso({
   });
   const original = useRef(dados);
   const rascunho = useRef(dados);
+  const [conflito, setConflito] = useState<{
+    anterior: Semana | undefined;
+    pedido: Rascunho;
+  } | null>(null);
   const [ocupada, setOcupada] = useState(false);
   const emEnvio = useRef(false);
   const reservaConcluida = useRef(false);
@@ -513,15 +591,38 @@ function FormularioDoCompromisso({
   const estaGuardado = useRef(false);
   const pendente = useRef<Operacao | null>(null);
   const [reservaExibida, setReservaExibida] = useState<ReturnType<typeof reservaPendente>>();
-  const [falha, setFalha] = useState<string | null>(eventoExibido ? avisoDoEventoIncerto : null);
+  const [falha, setFalha] = useState<string | null>(eventoExibido ? avisoIncerto : null);
   const [semRecibo, setSemRecibo] = useState(Boolean(eventoExibido));
   const [acaoPendente, setAcaoPendente] = useState<Acao | null>(null);
   const confirmarExclusao = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (acaoPendente === "excluir") confirmarExclusao.current?.focus();
-  }, [acaoPendente]);
+  const grupoDaSerie = useRef<HTMLFieldSetElement>(null);
   const [escopo, setEscopo] = useState<Escopo>("one");
+  useLayoutEffect(() => {
+    if (!acaoPendente) return;
+    const grupo = grupoDaSerie.current;
+    if (local && grupo) {
+      const opcao = grupo.querySelector<HTMLInputElement>("input:checked");
+      if (opcao) {
+        opcao.focus({ preventScroll: true });
+        // A escolha de toda a série acrescenta o aviso sobre as exceções.
+        grupo.scrollIntoView({ block: escopo === "all" ? "end" : "nearest" });
+        return;
+      }
+      grupo.scrollIntoView({ block: "nearest" });
+    }
+    if (acaoPendente === "excluir") confirmarExclusao.current?.focus();
+  }, [acaoPendente, local, escopo]);
   const [descartar, mostrarDescarte] = useState(false);
+  const continuar = useRef<HTMLButtonElement>(null);
+  const editando = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!local) return;
+    if (descartar) continuar.current?.focus();
+    else if (editando.current) {
+      editando.current.focus();
+      editando.current = null;
+    }
+  }, [local, descartar]);
   const [tarefaConfirmada, confirmarTarefa] = useState<string>();
   const reservaNova = janela.modo === "nova" && dados.tipo === "reserva";
   const pedidoPendenteDaReserva = reservaNova
@@ -543,8 +644,7 @@ function FormularioDoCompromisso({
   // pedido sem recibo fica na memória, e reabrir o traz de volta.
   const escritoSemGuarda = () =>
     janela.modo === "nova" &&
-    dados.tipo === "evento" &&
-    !estaGuardado.current &&
+    (dados.tipo === "reserva" || !estaGuardado.current) &&
     !semRecibo &&
     !comparar(original.current, rascunho.current);
   bloqueio.atual = () => emEnvio.current || rascunhoAlterado() || escritoSemGuarda();
@@ -613,8 +713,20 @@ function FormularioDoCompromisso({
   estaGuardado.current = protegido.guardado;
 
   bloqueio.pedirDescarte = () => {
-    if ((rascunhoAlterado() || escritoSemGuarda()) && !emEnvio.current) mostrarDescarte(true);
+    if ((rascunhoAlterado() || escritoSemGuarda()) && !emEnvio.current && !descartar) {
+      if (local && document.activeElement instanceof HTMLElement)
+        editando.current = document.activeElement;
+      mostrarDescarte(true);
+    }
   };
+
+  useSaidaDaAgenda(() => {
+    // Sem confirmação o pedido só existe em memória até a próxima tentativa.
+    if (semRecibo || pedidoPendenteDaReserva) return true;
+    if (!bloqueio.atual()) return false;
+    bloqueio.pedirDescarte();
+    return true;
+  });
 
   async function conferirNaAgenda() {
     setNaAgenda("conferindo");
@@ -730,6 +842,7 @@ function FormularioDoCompromisso({
     emEnvio.current = true;
     setOcupada(true);
     setFalha(null);
+    setConflito(null);
     try {
       const enviar =
         pedidoDoEvento?.enviar() ??
@@ -767,11 +880,15 @@ function FormularioDoCompromisso({
       if (recibo.result !== "applied") {
         if (recibo.result === "conflict") {
           aoReler();
-          if (janela.modo === "mover") aoConflitoDeMovimento();
+          if (janela.modo === "mover") aoConflitoDeMovimento(dados);
+          if (janela.modo === "editar" && acao === "salvar")
+            setConflito({ anterior: semana, pedido: dados });
         }
         setFalha(
           recibo.result === "conflict"
-            ? "Este compromisso mudou em outro aparelho. Copie as alterações que quer guardar e reabra o compromisso."
+            ? local
+              ? "O compromisso mudou. Copie suas alterações e abra de novo."
+              : "Este compromisso mudou em outro aparelho. Copie as alterações que quer guardar e reabra o compromisso."
             : (recibo.message ?? "Não foi possível salvar o compromisso."),
         );
         return;
@@ -817,7 +934,7 @@ function FormularioDoCompromisso({
       setSemRecibo(semConfirmacao);
       setFalha(
         semConfirmacao
-          ? avisoDoEventoIncerto
+          ? avisoIncerto
           : aguardandoReserva && semResposta
             ? null
             : textoDaFalha(erro, "Não foi possível salvar o compromisso."),
@@ -859,6 +976,18 @@ function FormularioDoCompromisso({
     dados.repeticao !== original.current.repeticao ||
     dados.ate !== original.current.ate ||
     !comparar(dados.dias, original.current.dias);
+  const relida = conflito && semana !== conflito.anterior ? semana : undefined;
+  const atual =
+    janela.modo === "editar" && !avisoDaSemana
+      ? relida?.occurrences.find(
+          (item) =>
+            !item.busy &&
+            !item.external &&
+            item.event_id === janela.ocorrencia.event_id &&
+            (!evento?.definition.recurrence ||
+              item.original_date === janela.ocorrencia.original_date),
+        )
+      : undefined;
   const perda = evento?.definition.exceptions.length ?? 0;
   const principal =
     janela.modo === "mover"
@@ -921,9 +1050,38 @@ function FormularioDoCompromisso({
             </Botao>
           </section>
         )}
-        {mostrarHorarioAtual && <p role="alert">{AVISO_DO_MOVIMENTO}</p>}
+        {pedidoDeMovimento && janela.modo === "mover" && (
+          <CompararAlteracoes
+            antes={janela.ocorrencia}
+            atual={dados}
+            pedido={pedidoDeMovimento}
+            fuso={zona}
+            aviso={
+              local ? "O horário mudou. Reabra o compromisso para movê-lo." : AVISO_DO_MOVIMENTO
+            }
+            indisponivel="O horário não está disponível."
+          />
+        )}
+        {conflito && falha && (
+          <CompararAlteracoes
+            antes={original.current}
+            atual={atual}
+            pedido={conflito.pedido}
+            fuso={zona}
+            aviso={falha}
+            indisponivel={
+              !semana || avisoDaSemana
+                ? "Não foi possível conferir a semana."
+                : relida
+                  ? "O compromisso não aparece mais nesta semana."
+                  : "Conferindo a semana…"
+            }
+          />
+        )}
         {avisoDaSemana && <p role="status">{avisoDaSemana}</p>}
-        {pedidoPendenteDaReserva && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
+        {pedidoPendenteDaReserva && !ocupada && (
+          <p role="status">{local ? avisoIncerto : avisoDaReservaIncerta}</p>
+        )}
         <Grupo
           className="agenda-campos"
           disabled={
@@ -955,11 +1113,20 @@ function FormularioDoCompromisso({
         {janela.modo === "nova" && dados.tipo === "evento" && protegido.porta && (
           <AvisoDeRascunho estado={protegido} Botao={Botao} />
         )}
+        {abrirTarefa && !acaoPendente && !descartar && (
+          <Botao
+            variante="texto"
+            disabled={ocupada || semRecibo || rascunhoAlterado()}
+            onClick={abrirTarefa}
+          >
+            Abrir tarefa
+          </Botao>
+        )}
         {NoEvento && janela.modo === "editar" && evento && (
           <NoEvento evento={{ id: janela.ocorrencia.event_id }} />
         )}
         {acaoPendente && !descartar && (
-          <Grupo className="agenda-escopo" disabled={ocupada || semRecibo}>
+          <Grupo ref={grupoDaSerie} className="agenda-escopo" disabled={ocupada || semRecibo}>
             <legend>
               {acaoPendente === "excluir"
                 ? "Excluir compromisso?"
@@ -968,7 +1135,7 @@ function FormularioDoCompromisso({
             {repetida && (
               <>
                 <Radio
-                  rotulo="Só este"
+                  rotulo={local ? "Só este dia" : "Só este"}
                   superficie="janela"
                   name="escopo"
                   checked={escopo === "one"}
@@ -984,9 +1151,22 @@ function FormularioDoCompromisso({
                 />
                 {escopo === "all" && (
                   <p>
-                    {acaoPendente === "excluir"
-                      ? `A série inteira será retirada, com ${perda} exceção(ões). Você pode desfazer a exclusão.`
-                      : `O ajuste vale para a série inteira. ${perda} exceção(ões) serão descartadas.`}
+                    {local ? (
+                      <>
+                        {acaoPendente === "excluir"
+                          ? "A série inteira irá para Excluídas."
+                          : "A alteração vale para toda a série."}
+                        {acaoPendente !== "excluir" &&
+                          perda > 0 &&
+                          (perda === 1
+                            ? " A alteração de um dia será perdida."
+                            : " As alterações de dias individuais serão perdidas.")}
+                      </>
+                    ) : acaoPendente === "excluir" ? (
+                      `A série inteira será retirada, com ${perda} exceção(ões). Você pode desfazer a exclusão.`
+                    ) : (
+                      `O ajuste vale para a série inteira. ${perda} exceção(ões) serão descartadas.`
+                    )}
                   </p>
                 )}
               </>
@@ -997,11 +1177,11 @@ function FormularioDoCompromisso({
           <section className="agenda-confirmacao" aria-labelledby={`${id}-descarte`}>
             <h3 id={`${id}-descarte`}>Descartar alterações?</h3>
             <div>
-              <Botao variante="horizonte" onClick={() => mostrarDescarte(false)}>
+              <Botao ref={continuar} variante="horizonte" onClick={() => mostrarDescarte(false)}>
                 Continuar editando
               </Botao>
               <Botao
-                variante="principal"
+                variante={local ? "perigo" : "principal"}
                 onClick={() => {
                   void protegido.finalizar();
                   rascunho.current = original.current;
@@ -1015,7 +1195,7 @@ function FormularioDoCompromisso({
             </div>
           </section>
         )}
-        {falha && (
+        {falha && !conflito && (
           <p className="erro" role="alert">
             {falha}
           </p>
@@ -1047,14 +1227,16 @@ function FormularioDoCompromisso({
             <Botao
               ref={confirmarExclusao}
               type="submit"
-              variante="principal"
+              variante={acaoPendente === "excluir" ? "perigo" : "principal"}
               carregando={ocupada || naAgenda === "conferindo"}
               disabled={dados.tipo === "evento" && naAgenda === "existe"}
             >
               {pedidoPendenteDaReserva
                 ? "Confirmar novamente"
                 : semRecibo
-                  ? "Enviar novamente"
+                  ? local
+                    ? "Tentar de novo"
+                    : "Enviar novamente"
                   : acaoPendente === "excluir"
                     ? "Excluir compromisso"
                     : acaoPendente
@@ -1070,6 +1252,7 @@ function FormularioDoCompromisso({
 
 export function JanelaDaAgenda({
   janela,
+  semana,
   fuso,
   avisoDaSemana,
   focoAlternativo,
@@ -1079,6 +1262,7 @@ export function JanelaDaAgenda({
   noEvento,
 }: {
   noEvento?: NoEvento | undefined;
+  semana?: Semana;
   janela: JanelaAberta;
   fuso: Fuso;
   avisoDaSemana: string | null;
@@ -1094,8 +1278,12 @@ export function JanelaDaAgenda({
   const [detalhe, setDetalhe] = useState<Detalhe | null>(janela.modo === "nova" ? {} : null);
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
-  const [mostrarHorarioAtual, setMostrarHorarioAtual] = useState(false);
+  const [pedidoDeMovimento, setPedidoDeMovimento] = useState<Rascunho | null>(null);
+  const mostrarHorarioAtual = pedidoDeMovimento !== null;
   const edicaoIncerta = useRef(false);
+  const local = useAgendaLocal();
+  const noMac = Boolean(local);
+  const irParaTarefa = useRef(false);
   const pedirDescarte = () => bloqueio.current.pedirDescarte();
   const voltarAoNovoEvento = useRef(false);
   const { fechar, finalizar } = useHistoricoDoDialogo({
@@ -1115,6 +1303,8 @@ export function JanelaDaAgenda({
         focoAlternativo.current?.focus();
       if (edicaoIncerta.current) aoReler();
       aoFechar();
+      if (irParaTarefa.current && janela.modo === "editar" && janela.ocorrencia.task_id)
+        local?.abrirTarefa(janela.ocorrencia.task_id, janela.acionador);
     },
   });
 
@@ -1148,16 +1338,18 @@ export function JanelaDaAgenda({
       .catch((erro: unknown) => {
         if (vigente) {
           setErro(
-            faltaRespostaDaAgenda(erro)
-              ? avisoSemServico("A Agenda precisa de internet para abrir o compromisso.")
-              : textoDaFalha(erro, "Não foi possível abrir o compromisso."),
+            noMac
+              ? "Não foi possível abrir o compromisso."
+              : faltaRespostaDaAgenda(erro)
+                ? avisoSemServico("A Agenda precisa de internet para abrir o compromisso.")
+                : textoDaFalha(erro, "Não foi possível abrir o compromisso."),
           );
         }
       });
     return () => {
       vigente = false;
     };
-  }, [dados, janela, tentativa]);
+  }, [dados, janela, noMac, tentativa]);
 
   const reserva = janela.modo !== "nova" && janela.ocorrencia.task_id;
   const titulo =
@@ -1211,15 +1403,25 @@ export function JanelaDaAgenda({
           fechar={fechar}
           pedirFechar={pedirFechar}
           bloqueio={bloqueio.current}
+          abrirTarefa={
+            local && reserva && janela.modo === "editar"
+              ? () => {
+                  irParaTarefa.current = true;
+                  fechar();
+                }
+              : undefined
+          }
           aoSalvar={(texto, desfazer, focarNovoEvento) => {
             voltarAoNovoEvento.current = focarNovoEvento;
             aoSalvar(texto, desfazer, focarNovoEvento);
           }}
           aoReler={aoReler}
-          aoConflitoDeMovimento={() => {
+          semana={semana}
+          pedidoDeMovimento={pedidoDeMovimento}
+          aoConflitoDeMovimento={(pedido) => {
             bloqueio.current.atual = () => false;
             bloqueio.current.pedirDescarte = () => {};
-            setMostrarHorarioAtual(true);
+            setPedidoDeMovimento(pedido);
             setDetalhe(null);
             setTentativa((vez) => vez + 1);
           }}
@@ -1230,7 +1432,18 @@ export function JanelaDaAgenda({
         />
       ) : (
         <DialogoCorpo>
-          {mostrarHorarioAtual && <p role="alert">{AVISO_DO_MOVIMENTO}</p>}
+          {pedidoDeMovimento && janela.modo === "mover" && (
+            <CompararAlteracoes
+              antes={janela.ocorrencia}
+              atual={undefined}
+              pedido={pedidoDeMovimento}
+              fuso={janela.ocorrencia.schedule.time_zone}
+              aviso={
+                local ? "O horário mudou. Reabra o compromisso para movê-lo." : AVISO_DO_MOVIMENTO
+              }
+              indisponivel={erro ? "Não foi possível conferir o horário." : "Conferindo o horário…"}
+            />
+          )}
           {erro ? (
             <>
               <p role="alert">{erro}</p>

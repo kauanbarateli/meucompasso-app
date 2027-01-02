@@ -127,6 +127,11 @@ export const PARAMETROS: Record<string, Record<string, RegExp>> = {
   curso: { id: ID },
   previaDoPlano: { pedido: /^[\s\S]{1,100000}$/ },
   perguntaLivre: { id: ID, pergunta: /^[\s\S]{1,2000}$/ },
+  procurarCapas: {
+    title: /^[\s\S]{1,200}$/,
+    author: /^[\s\S]{1,200}$/,
+    isbn: /^[0-9Xx -]{9,20}$/,
+  },
   previaDaRegra: { model: /^[a-z]+\.[a-z_]+$/, scope: /^[\s\S]{1,2000}$/ },
   planoDeEstudos: { id: ID },
   planoNaExclusaoDoCurso: { id: ID },
@@ -154,6 +159,7 @@ export const PARAMETROS: Record<string, Record<string, RegExp>> = {
   previsaoDoMes: { mes: MES },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  mesDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
   nota: { id: ID },
   versoesDaNota: { id: ID },
   notas: {
@@ -354,6 +360,29 @@ function entradaDigitada(tipo: unknown, dados: unknown) {
   );
 }
 const COM_TEXTO_DIGITADO = new Set(["entrarComSenha", "criarConta", "recuperarSenha"]);
+
+/** O que a chave colada leva ao app (ADR 0145): fora disto, nada sai da página. */
+function entradaComChave(dados: unknown) {
+  if (
+    !objeto(dados) ||
+    !exatos(dados, ["servico", "chave", "permissoes"], ["reconectar", "trazer"])
+  ) {
+    return false;
+  }
+  const { servico, chave, permissoes } = dados;
+  return (
+    texto(servico, /^[a-z]{1,32}$/) &&
+    curto(chave, 400) &&
+    !(chave as string).includes("\u0000") &&
+    Array.isArray(permissoes) &&
+    permissoes.length >= 1 &&
+    permissoes.length <= 10 &&
+    permissoes.every((permissao) => texto(permissao, /^[a-z_]{1,100}$/)) &&
+    (!Object.hasOwn(dados, "reconectar") ||
+      texto(dados.reconectar, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)) &&
+    (!Object.hasOwn(dados, "trazer") || dados.trazer === true)
+  );
+}
 const DOCUMENTOS = ["termos", "privacidade"] as const;
 export type DocumentoDoApp = (typeof DOCUMENTOS)[number];
 
@@ -457,6 +486,11 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (COM_TEXTO_DIGITADO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type", "input"]) &&
       entradaDigitada(mensagem.type, mensagem.input)
+      ? { mensagem }
+      : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "conectarPorChave") {
+    return campos(mensagem, ["contract", "type", "input"]) && entradaComChave(mensagem.input)
       ? { mensagem }
       : { recusa: "campo_invalido" };
   }
@@ -1155,6 +1189,39 @@ export function acessoDoMac(canal: CanalDaPonte) {
   };
 }
 
+/** O que a tela entrega para conectar um serviço que se conecta por chave. */
+export interface PedidoComChaveNoMac {
+  servico: string;
+  chave: string;
+  permissoes: string[];
+  reconectar?: string;
+  /** O clique escolheu trazer as tarefas de tudo o que a chave alcança. */
+  trazer?: true;
+}
+
+/**
+ * A chave colada no app do Mac. Vai nesta mensagem, o app a leva ao serviço, e nada aqui a guarda:
+ * não há fila, cópia local nem nova tentativa, e a falha do canal é descartada (ADR 0145).
+ */
+export async function conectarPorChaveNoMac(
+  canal: CanalDaPonte,
+  input: PedidoComChaveNoMac,
+): Promise<{ conexao: string }> {
+  let resposta: unknown;
+  try {
+    resposta = await canal.postMessage({ contract: CONTRATO, type: "conectarPorChave", input });
+  } catch {
+    throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+  }
+  const recusa = lerRecusa(resposta);
+  if (recusa) throw new FalhaDeDados(recusa.codigo, recusa.mensagem);
+  const dados = objeto(resposta) && resposta.ok === true ? resposta.data : null;
+  if (!objeto(dados) || typeof dados.conexao !== "string") {
+    throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+  }
+  return { conexao: dados.conexao };
+}
+
 const TIPOS_DRIVE = new Set([
   "escolherArquivos",
   "escolherImagem",
@@ -1175,15 +1242,29 @@ export interface CapaDoProjetoNoMac {
   pending_cover_id: string | null;
 }
 
-function capaDoProjeto(valor: unknown): boolean {
+/** O livro como a tela o via: o app troca a foto por comando, e conflito recusa. */
+export interface CapaDoLivroNoMac {
+  id: string;
+  version: number;
+  photo_id: string | null;
+  pending_photo_id: string | null;
+}
+
+/** Cada dono de capa no pedido de recorte: onde vai e como se chamam os dois campos dele. */
+const DONOS_DE_CAPA = {
+  capa_projeto: ["project", "cover_id", "pending_cover_id"],
+  capa_livro: ["book", "photo_id", "pending_photo_id"],
+} as const;
+
+function donoDaCapa(valor: unknown, capa: string, pendente: string): boolean {
   return (
     objeto(valor) &&
-    campos(valor, ["id", "version", "cover_id", "pending_cover_id"]) &&
+    campos(valor, ["id", "version", capa, pendente]) &&
     texto(valor.id, ID) &&
     Number.isSafeInteger(valor.version) &&
     Number(valor.version) >= 1 &&
-    (valor.cover_id === null || texto(valor.cover_id, ID)) &&
-    (valor.pending_cover_id === null || texto(valor.pending_cover_id, ID))
+    (valor[capa] === null || texto(valor[capa], ID)) &&
+    (valor[pendente] === null || texto(valor[pendente], ID))
   );
 }
 
@@ -1198,7 +1279,10 @@ function pedidoDoDrive(pedido: Objeto): boolean {
       return campos(pedido, ["contract", "type", "selection_id"]) && texto(pedido.selection_id, ID);
     case "recortarImagem": {
       const { x, y, width, height } = pedido;
-      const deProjeto = pedido.purpose === "capa_projeto";
+      const dono =
+        pedido.purpose === "capa_projeto" || pedido.purpose === "capa_livro"
+          ? DONOS_DE_CAPA[pedido.purpose]
+          : undefined;
       return (
         campos(pedido, [
           "contract",
@@ -1209,11 +1293,12 @@ function pedidoDoDrive(pedido: Objeto): boolean {
           "width",
           "height",
           "purpose",
-          ...(deProjeto ? ["project"] : []),
+          ...(dono ? [dono[0]] : []),
         ]) &&
         texto(pedido.selection_id, ID) &&
-        (deProjeto || pedido.purpose === "foto_perfil" || pedido.purpose === "capa_painel") &&
-        (!deProjeto || capaDoProjeto(pedido.project)) &&
+        (dono
+          ? donoDaCapa(pedido[dono[0]], dono[1], dono[2])
+          : pedido.purpose === "foto_perfil" || pedido.purpose === "capa_painel") &&
         typeof x === "number" &&
         typeof y === "number" &&
         typeof width === "number" &&
@@ -1291,6 +1376,26 @@ function erroDoDrive(valor: unknown): valor is { code: string; message: string }
   );
 }
 
+function checkedPreview(imagem: unknown, falha: () => never) {
+  if (imagem === null) return null;
+  if (
+    !objeto(imagem) ||
+    !campos(imagem, ["id", "width", "height", "thumbnail"]) ||
+    !texto(imagem.id, ID) ||
+    !Number.isSafeInteger(imagem.width) ||
+    !Number.isSafeInteger(imagem.height) ||
+    Number(imagem.width) < 1 ||
+    Number(imagem.width) > 4096 ||
+    Number(imagem.height) < 1 ||
+    Number(imagem.height) > 4096 ||
+    typeof imagem.thumbnail !== "string" ||
+    imagem.thumbnail.length > 170_691 ||
+    !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
+  )
+    return falha();
+  return imagem as { id: string; width: number; height: number; thumbnail: string };
+}
+
 export function driveDoMac(canal: CanalDaPonte) {
   function falha(): never {
     throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
@@ -1325,23 +1430,7 @@ export function driveDoMac(canal: CanalDaPonte) {
       thumbnail: string;
     } | null> {
       const imagem = await pedir({ type: "escolherImagem" });
-      if (imagem === null) return null;
-      if (
-        !objeto(imagem) ||
-        !campos(imagem, ["id", "width", "height", "thumbnail"]) ||
-        !texto(imagem.id, ID) ||
-        !Number.isSafeInteger(imagem.width) ||
-        !Number.isSafeInteger(imagem.height) ||
-        Number(imagem.width) < 1 ||
-        Number(imagem.width) > 4096 ||
-        Number(imagem.height) < 1 ||
-        Number(imagem.height) > 4096 ||
-        typeof imagem.thumbnail !== "string" ||
-        imagem.thumbnail.length > 170_691 ||
-        !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
-      )
-        return falha();
-      return imagem as { id: string; width: number; height: number; thumbnail: string };
+      return checkedPreview(imagem, falha);
     },
     async descartarImagem(id: string): Promise<void> {
       if ((await pedir({ type: "descartarImagem", selection_id: id })) !== null) falha();
@@ -1349,15 +1438,15 @@ export function driveDoMac(canal: CanalDaPonte) {
     async recortarImagem(
       id: string,
       recorte: { x: number; y: number; width: number; height: number },
-      purpose: "foto_perfil" | "capa_painel" | "capa_projeto",
-      projeto?: CapaDoProjetoNoMac,
+      purpose: "foto_perfil" | "capa_painel" | "capa_projeto" | "capa_livro",
+      dono?: CapaDoProjetoNoMac | CapaDoLivroNoMac,
     ): Promise<string> {
       const dado = await pedir({
         type: "recortarImagem",
         selection_id: id,
         ...recorte,
         purpose,
-        ...(projeto && { project: projeto }),
+        ...(dono && { [purpose === "capa_livro" ? "book" : "project"]: dono }),
       });
       if (!texto(dado, ID)) return falha();
       return dado as string;
@@ -1411,6 +1500,540 @@ export function driveDoMac(canal: CanalDaPonte) {
     },
     async abrir(id: string): Promise<void> {
       if ((await pedir({ type: "abrirArquivo", object_id: id })) !== null) falha();
+    },
+  };
+}
+
+/** Arquivos do app local. O app conectado não oferece este conjunto de pedidos. */
+export type PastaDeNotas = {
+  estado: "disponivel" | "ausente" | "sem_pasta";
+  nome: string | null;
+  interna: boolean;
+};
+
+export type ArquivoDeNota = { caminho: string; soma: string; bytes: number; modificado: number };
+const somaDaNota = (valor: unknown): valor is string => texto(valor, /^[a-f0-9]{64}$/);
+const bytesDaNota = (valor: unknown): valor is number =>
+  typeof valor === "number" && Number.isSafeInteger(valor) && valor >= 0;
+
+const nomeIncompativel = /[\\:\p{Cc}\p{Cs}\u2028\u2029]/u;
+
+function caminhoRelativo(valor: unknown, excluidas = false): valor is string {
+  if (typeof valor !== "string") return false;
+  const encoder = new TextEncoder();
+  return (
+    encoder.encode(valor).length <= 1023 &&
+    valor
+      .split("/")
+      .every(
+        (parte, i) =>
+          parte.length > 0 &&
+          encoder.encode(parte).length <= 255 &&
+          !nomeIncompativel.test(parte) &&
+          (!parte.startsWith(".") || (excluidas && i === 0 && parte === ".excluidas")),
+      )
+  );
+}
+
+function caminhoDeNota(valor: unknown): valor is string {
+  return caminhoRelativo(valor, true) && valor.toLowerCase().endsWith(".md");
+}
+
+function nomeDePasta(valor: unknown): valor is string {
+  return caminhoRelativo(valor) && !valor.includes("/");
+}
+
+function pastaDeNotas(valor: unknown): valor is PastaDeNotas {
+  return (
+    objeto(valor) &&
+    campos(valor, ["estado", "nome", "interna"]) &&
+    (valor.estado === "disponivel" || valor.estado === "ausente" || valor.estado === "sem_pasta") &&
+    (valor.nome === null || (typeof valor.nome === "string" && !valor.nome.includes("/"))) &&
+    typeof valor.interna === "boolean"
+  );
+}
+
+const falhasDeNotas = new Set([
+  "invalido",
+  "pasta_ausente",
+  "arquivo_mudou",
+  "nao_encontrado",
+  "somente_leitura",
+  "sem_resposta",
+]);
+
+export function notasDoMac(canal: CanalDaPonte = canalDoApp()) {
+  function falha(): never {
+    throw new FalhaDeDados("sem_resposta", "O Mac não confirmou a operação nas notas.");
+  }
+  function invalido(): never {
+    throw new FalhaDeDados("invalido", "Confira o caminho e a versão da nota.");
+  }
+  async function pedir(action: string, fields: Objeto = {}) {
+    const pedido = { contract: CONTRATO, type: "notas", action, ...fields };
+    const resposta = await canal.postMessage(pedido).catch(falha);
+    if (!objeto(resposta) || resposta.contract !== CONTRATO) return falha();
+    if (
+      resposta.ok === false &&
+      erroDoDrive(resposta.error) &&
+      falhasDeNotas.has(resposta.error.code)
+    ) {
+      throw new FalhaDeDados(resposta.error.code, resposta.error.message);
+    }
+    if (resposta.ok !== true || !campos(resposta, ["contract", "ok", "data"])) return falha();
+    return resposta.data;
+  }
+  async function confirmar(action: string, fields?: Objeto) {
+    if ((await pedir(action, fields)) !== null) falha();
+  }
+
+  async function paginas(action: "listar" | "pastas", ler: (pagina: Objeto) => number) {
+    const vistos = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const pagina: unknown = await pedir(action, { cursor });
+      if (!objeto(pagina)) return falha();
+      const total = ler(pagina);
+      if (total > 100) return falha();
+      if (pagina.proxima === null) break;
+      if (
+        typeof pagina.proxima !== "string" ||
+        !ID.test(pagina.proxima) ||
+        vistos.has(pagina.proxima) ||
+        total === 0
+      )
+        return falha();
+      vistos.add(pagina.proxima);
+      cursor = pagina.proxima;
+    } while (cursor !== null);
+  }
+
+  function arquivo(item: unknown): ArquivoDeNota | null {
+    if (!objeto(item)) return falha();
+    const { caminho, soma, bytes } = item;
+    // Só o formato anterior de três campos não conhecia o horário.
+    const antigo = campos(item, ["caminho", "soma", "bytes"]);
+    const modificado = antigo ? 0 : item.modificado;
+    if (
+      (!antigo && !campos(item, ["caminho", "soma", "bytes", "modificado"])) ||
+      typeof caminho !== "string" ||
+      !somaDaNota(soma) ||
+      !bytesDaNota(bytes) ||
+      typeof modificado !== "number" ||
+      !Number.isSafeInteger(modificado)
+    )
+      return falha();
+    if (nomeIncompativel.test(caminho)) return null;
+    if (!caminhoDeNota(caminho)) return falha();
+    return { caminho, soma, bytes, modificado };
+  }
+
+  function caminhos(itens: unknown, excluidas = false): string[] {
+    if (!Array.isArray(itens) || itens.length > 100) return falha();
+    return itens.map((item) => (caminhoRelativo(item, excluidas) ? item : falha()));
+  }
+
+  async function pastas(): Promise<string[]> {
+    const lista: string[] = [];
+    await paginas("pastas", (pagina) => {
+      if (!campos(pagina, ["pastas", "proxima"])) return falha();
+      const nomes = caminhos(pagina.pastas);
+      lista.push(...nomes);
+      return nomes.length;
+    });
+    return lista;
+  }
+
+  async function inventario(incluirPastas: boolean) {
+    const arquivos: ArquivoDeNota[] = [];
+    const cadernos: string[] = [];
+    const inacessiveis: string[] = [];
+    let completo: boolean | undefined;
+    await paginas("listar", (pagina) => {
+      const atual = campos(pagina, ["arquivos", "pastas", "inacessiveis", "proxima"]);
+      if (!atual && !campos(pagina, ["arquivos", "proxima"])) return falha();
+      if (completo !== undefined && atual !== completo) return falha();
+      completo = atual;
+      const itens = pagina.arquivos;
+      if (!Array.isArray(itens) || itens.length > 100) return falha();
+      for (const item of itens) {
+        const nota = arquivo(item);
+        if (nota) arquivos.push(nota);
+      }
+      if (!atual) return itens.length;
+      const nomes = caminhos(pagina.pastas);
+      const bloqueados = caminhos(pagina.inacessiveis, true);
+      cadernos.push(...nomes);
+      inacessiveis.push(...bloqueados);
+      return itens.length + nomes.length + bloqueados.length;
+    });
+    // A ponte anterior entregava os cadernos em um segundo pedido.
+    if (incluirPastas && !completo) cadernos.push(...(await pastas()));
+    return { arquivos, pastas: cadernos, inacessiveis };
+  }
+
+  return {
+    async situacao(): Promise<PastaDeNotas> {
+      const valor = await pedir("situacao");
+      return pastaDeNotas(valor) ? valor : falha();
+    },
+    async escolher(): Promise<PastaDeNotas | null> {
+      const valor = await pedir("escolher");
+      return valor === null || pastaDeNotas(valor) ? valor : falha();
+    },
+    mostrar: () => confirmar("mostrar"),
+    inventario: () => inventario(true),
+    async listar(): Promise<ArquivoDeNota[]> {
+      return (await inventario(false)).arquivos;
+    },
+    pastas,
+    async criarPasta(nome: string) {
+      if (!nomeDePasta(nome)) return invalido();
+      await confirmar("criarPasta", { nome });
+    },
+    async renomearPasta(nome: string, novo: string) {
+      if (!caminhoRelativo(nome) || !nomeDePasta(novo)) return invalido();
+      await confirmar("renomearPasta", { nome, novo });
+    },
+    async removerPasta(nome: string) {
+      if (!caminhoRelativo(nome)) return invalido();
+      await confirmar("removerPasta", { nome });
+    },
+    async abrirFora(caminho: string) {
+      if (!caminhoDeNota(caminho)) return invalido();
+      await confirmar("abrirFora", { caminho });
+    },
+    async ler(caminho: string): Promise<{ texto: string; soma: string; bytes: number }> {
+      if (!caminhoDeNota(caminho)) return invalido();
+      const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+      let soma: string | null = null;
+      let bytes = 0;
+      let inicio = 0;
+      let conteudo = "";
+      do {
+        const parte: unknown = await pedir("ler", { caminho, inicio, soma });
+        if (
+          !objeto(parte) ||
+          !campos(parte, ["conteudo", "soma", "bytes"]) ||
+          !somaDaNota(parte.soma) ||
+          !bytesDaNota(parte.bytes) ||
+          typeof parte.conteudo !== "string" ||
+          parte.conteudo.length > 524288
+        )
+          return falha();
+        if (soma !== null && (parte.soma !== soma || parte.bytes !== bytes)) {
+          throw new FalhaDeDados("arquivo_mudou", "A nota mudou. Leia de novo.");
+        }
+        soma = parte.soma;
+        bytes = parte.bytes;
+        let bloco: Uint8Array;
+        try {
+          bloco = Uint8Array.from(atob(parte.conteudo), (char) => char.charCodeAt(0));
+        } catch {
+          return falha();
+        }
+        inicio += bloco.length;
+        if (inicio > bytes || (!bloco.length && inicio < bytes)) return falha();
+        try {
+          conteudo += decoder.decode(bloco, { stream: inicio < bytes });
+        } catch {
+          throw new FalhaDeDados("invalido", "O texto da nota não está em UTF-8.");
+        }
+      } while (inicio < bytes);
+      if (soma === null) return falha();
+      return { texto: conteudo, soma, bytes };
+    },
+    async gravar(caminho: string, texto: string, soma: string | null) {
+      if (
+        !caminhoDeNota(caminho) ||
+        typeof texto !== "string" ||
+        (soma !== null && !somaDaNota(soma))
+      )
+        return invalido();
+      const bytes = new TextEncoder().encode(texto);
+      if (bytes.length > 524288)
+        throw new FalhaDeDados("somente_leitura", "A nota passa de 512 KiB.");
+      let binario = "";
+      for (let i = 0; i < bytes.length; i += 8192)
+        binario += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      const valor = await pedir("gravar", { caminho, conteudo: btoa(binario), soma });
+      if (!objeto(valor) || !campos(valor, ["soma"]) || !somaDaNota(valor.soma)) return falha();
+      return { soma: valor.soma };
+    },
+    async mover(caminho: string, destino: string, soma: string) {
+      if (!caminhoDeNota(caminho) || !caminhoDeNota(destino) || !somaDaNota(soma))
+        return invalido();
+      await confirmar("mover", { caminho, destino, soma });
+    },
+    async apagar(caminho: string, soma: string) {
+      if (!caminhoDeNota(caminho) || !caminho.startsWith(".excluidas/") || !somaDaNota(soma))
+        return invalido();
+      await confirmar("apagar", { caminho, soma });
+    },
+    observar(avisar: () => void) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const evento = "casca:notasAlteradas";
+      const janela = globalThis as typeof globalThis & {
+        addEventListener(nome: string, ouvinte: () => void): void;
+        removeEventListener(nome: string, ouvinte: () => void): void;
+      };
+      let ativo = true;
+      const escutar = () => {
+        if (ativo) avisar();
+      };
+      janela.addEventListener(evento, escutar);
+      void confirmar("observar", { id }).catch(escutar);
+      return () => {
+        if (!ativo) return;
+        ativo = false;
+        janela.removeEventListener(evento, escutar);
+        void confirmar("parar", { id }).catch(() => {});
+      };
+    },
+  };
+}
+
+export type DestinoDaFoto =
+  | { purpose: "foto_perfil" | "capa_painel"; owner_id: null }
+  | { purpose: "capa_projeto" | "capa_livro"; owner_id: string };
+
+export type FotoLocal = { id: string; src: string };
+type LocalCrop = { x: number; y: number; width: number; height: number };
+type PendingPhoto = { id: string; transferencia: string };
+
+/** A seleção e o recorte ficam na memória nativa até a aplicação explícita. */
+export function fotosDoMac(destino: DestinoDaFoto, canal: CanalDaPonte = canalDoApp()) {
+  function invalid(): never {
+    throw new FalhaDeDados("invalido", "Confira o destino e o recorte da foto.");
+  }
+  function failed(): never {
+    throw new FalhaDeDados("sem_resposta", "O Mac não confirmou a operação. Confira a foto atual.");
+  }
+  if (!objeto(destino) || !campos(destino, ["purpose", "owner_id"])) invalid();
+  const { purpose, owner_id } = destino;
+  if (
+    !(
+      ((purpose === "foto_perfil" || purpose === "capa_painel") && owner_id === null) ||
+      ((purpose === "capa_projeto" || purpose === "capa_livro") && texto(owner_id, ID))
+    )
+  )
+    invalid();
+  const isID = (value: unknown): value is string => texto(value, ID);
+  const photo = (id: string): FotoLocal => ({ id, src: `/api/v1/fotos/${id}` });
+  async function ask(action: string, extra: Objeto = {}): Promise<unknown> {
+    const reply = await canal
+      .postMessage({
+        contract: CONTRATO,
+        type: "fotos",
+        action,
+        purpose,
+        owner_id,
+        ...extra,
+      })
+      .catch(failed);
+    if (!objeto(reply) || reply.contract !== CONTRATO) return failed();
+    if (
+      reply.ok === false &&
+      campos(reply, ["contract", "ok", "error"]) &&
+      erroDoDrive(reply.error) &&
+      [
+        "invalido",
+        "foto_invalida",
+        "foto_pequena",
+        "foto_mudou",
+        "escolha_expirada",
+        "sem_resposta",
+      ].includes(reply.error.code)
+    ) {
+      throw new FalhaDeDados(reply.error.code, reply.error.message);
+    }
+    if (reply.ok !== true || !campos(reply, ["contract", "ok", "data"])) return failed();
+    return reply.data;
+  }
+  async function descartar(selection_id: string) {
+    if (!isID(selection_id)) invalid();
+    if ((await ask("descartar", { selection_id })) !== null) failed();
+  }
+  return {
+    async ler(): Promise<FotoLocal | null> {
+      const id = await ask("ler");
+      return id === null ? null : isID(id) ? photo(id) : failed();
+    },
+    async aplicar(result: PendingPhoto, previous_id: string | null): Promise<FotoLocal> {
+      if (
+        !isID(result.id) ||
+        !isID(result.transferencia) ||
+        (previous_id !== null && !isID(previous_id))
+      )
+        invalid();
+      const id = await ask("aplicar", {
+        selection_id: result.transferencia,
+        photo_id: result.id,
+        previous_id,
+      });
+      return id === result.id ? photo(id) : failed();
+    },
+    async remover(previous_id: string) {
+      if (!isID(previous_id)) invalid();
+      if ((await ask("remover", { previous_id })) !== null) failed();
+    },
+    // Compatível com PortaDeRecorteNativo. A "transferencia" é a seleção local.
+    recorte: {
+      semInternet: false,
+      async escolher() {
+        return checkedPreview(await ask("escolher"), failed);
+      },
+      descartar,
+      async enviar(
+        selection_id: string,
+        box: LocalCrop,
+        signal: AbortSignal,
+        report: (text: string) => void,
+      ): Promise<PendingPhoto> {
+        if (!isID(selection_id) || !objeto(box) || !campos(box, ["x", "y", "width", "height"]))
+          invalid();
+        const { x, y, width, height } = box;
+        if (
+          ![x, y, width, height].every(Number.isFinite) ||
+          x < 0 ||
+          y < 0 ||
+          width <= 0 ||
+          height <= 0 ||
+          x + width > 1 ||
+          y + height > 1
+        )
+          invalid();
+        const cancel = () => {
+          void descartar(selection_id).catch(() => {});
+        };
+        if (signal.aborted) {
+          cancel();
+          throw new DOMException("Cancelado", "AbortError");
+        }
+        signal.addEventListener("abort", cancel, { once: true });
+        try {
+          report("Recortando imagem…");
+          signal.throwIfAborted();
+          const id = await ask("recortar", { selection_id, x, y, width, height }).catch((error) => {
+            signal.throwIfAborted();
+            throw error;
+          });
+          signal.throwIfAborted();
+          if (!isID(id)) return failed();
+          return { id, transferencia: selection_id };
+        } finally {
+          signal.removeEventListener("abort", cancel);
+        }
+      },
+    },
+  };
+}
+
+/** Cópias cifradas do app local. Só o seletor do Mac recebe o caminho completo. */
+export type CopiaDeSeguranca = {
+  id: string;
+  data: number;
+  bytes: number;
+  notas: boolean;
+};
+
+export type EstadoDaCopiaLocal = {
+  pasta: string | null;
+  ultima: CopiaDeSeguranca | null;
+  chaveConfirmada: boolean;
+  emAndamento: boolean;
+  erro: string | null;
+};
+
+const falhasDaCopiaLocal = new Set([
+  "sem_pasta",
+  "disco_ausente",
+  "sem_espaco",
+  "sem_permissao",
+  "notas_indisponiveis",
+  "origem_mudou",
+  "banco_ilegivel",
+  "pasta_invalida",
+  "copia_invalida",
+  "chave_invalida",
+  "em_andamento",
+  "sem_resposta",
+]);
+
+function copiaConferida(item: unknown): item is CopiaDeSeguranca {
+  return (
+    objeto(item) &&
+    campos(item, ["id", "data", "bytes", "notas"]) &&
+    texto(item.id, ID) &&
+    Number.isSafeInteger(item.data) &&
+    typeof item.bytes === "number" &&
+    Number.isSafeInteger(item.bytes) &&
+    item.bytes > 0 &&
+    typeof item.notas === "boolean"
+  );
+}
+
+function estadoDaCopiaLocal(item: unknown): item is EstadoDaCopiaLocal {
+  return (
+    objeto(item) &&
+    campos(item, ["pasta", "ultima", "chaveConfirmada", "emAndamento", "erro"]) &&
+    (item.pasta === null || (typeof item.pasta === "string" && !item.pasta.includes("/"))) &&
+    (item.ultima === null || copiaConferida(item.ultima)) &&
+    typeof item.chaveConfirmada === "boolean" &&
+    typeof item.emAndamento === "boolean" &&
+    (item.erro === null || (typeof item.erro === "string" && falhasDaCopiaLocal.has(item.erro)))
+  );
+}
+
+export function copiaDoMac(canal: CanalDaPonte = canalDoApp()) {
+  function falha(): never {
+    throw new FalhaDeDados("sem_resposta", "O Mac não confirmou a operação de cópia.");
+  }
+
+  async function pedir(action: string, camposExtras: Objeto = {}) {
+    const pedido = { contract: CONTRATO, type: "copiaLocal", action, ...camposExtras };
+    const resposta = await canal.postMessage(pedido).catch(falha);
+    if (!objeto(resposta) || resposta.contract !== CONTRATO) return falha();
+    if (
+      resposta.ok === false &&
+      erroDoDrive(resposta.error) &&
+      falhasDaCopiaLocal.has(resposta.error.code)
+    ) {
+      throw new FalhaDeDados(resposta.error.code, resposta.error.message);
+    }
+    if (resposta.ok !== true || !campos(resposta, ["contract", "ok", "data"])) return falha();
+    return resposta.data;
+  }
+
+  return {
+    async estado(): Promise<EstadoDaCopiaLocal> {
+      const valor = await pedir("estado");
+      return estadoDaCopiaLocal(valor) ? valor : falha();
+    },
+    async escolherPasta(): Promise<EstadoDaCopiaLocal | null> {
+      const valor = await pedir("escolherPasta");
+      return valor === null || estadoDaCopiaLocal(valor) ? valor : falha();
+    },
+    async copiarAgora(): Promise<CopiaDeSeguranca> {
+      const valor = await pedir("copiarAgora");
+      return copiaConferida(valor) ? valor : falha();
+    },
+    async listar(): Promise<CopiaDeSeguranca[]> {
+      const valor = await pedir("listar");
+      return Array.isArray(valor) && valor.every(copiaConferida) ? valor : falha();
+    },
+    async mostrarChave(): Promise<string> {
+      const valor = await pedir("mostrarChave");
+      if (typeof valor !== "string" || !/^(?:[A-Z2-7]{4}-){13}[A-Z2-7]{4}$/.test(valor))
+        return falha();
+      return valor;
+    },
+    async confirmarChave(chave: string): Promise<void> {
+      if (!texto(chave, /^[A-Za-z2-7 \t\n\r-]{1,128}$/))
+        throw new FalhaDeDados("chave_invalida", "Confira a chave de recuperação.");
+      if ((await pedir("confirmarChave", { chave })) !== null) falha();
     },
   };
 }

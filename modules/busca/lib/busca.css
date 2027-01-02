@@ -1,4 +1,3 @@
-/* Medidas do quadro "Buscar" (21-6527): janela de 484×369, linhas de 450×54, botão de 183×36. */
 .busca-botao {
   display: flex;
   align-items: center;
@@ -27,11 +26,69 @@
   font: var(--mc-type-mini);
 }
 .busca-janela.dialogo {
-  width: min(var(--mc-tamanho-dialogo), calc(100vw - var(--mc-space-32)));
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--mc-superficie-janela);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
 }
+
+.busca-janela .dialogo-cabecalho {
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding: calc(var(--mc-space-32) + var(--mc-space-4)) var(--mc-space-32);
+}
+
+.busca-cabecalho {
+  flex: 1;
+  min-width: 0;
+}
+
+.busca-cabecalho h2 {
+  font: var(--mc-type-pagina);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+
+.busca-cabecalho p {
+  margin: var(--mc-space-4) 0 0;
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+  color: var(--mc-texto-apoio);
+}
+
+.busca-janela .dialogo-fechar {
+  width: var(--mc-size-44);
+  min-height: var(--mc-size-44);
+  border-radius: var(--mc-radius-pilula);
+}
+
 .busca-janela .dialogo-corpo {
-  padding-bottom: var(--mc-space-28);
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--mc-space-32);
 }
+
+@media (max-width: 719px) {
+  .busca-janela .dialogo-cabecalho {
+    padding: var(--mc-space-24);
+    gap: var(--mc-space-8);
+  }
+  .busca-janela .dialogo-corpo {
+    padding: var(--mc-space-20) var(--mc-space-24);
+  }
+}
+
+.busca-janela .dialogo-corpo {
+  max-width: 824px;
+}
+
+.busca-janela .campo input {
+  height: calc(var(--mc-size-44) + var(--mc-stroke-2));
+}
+
 .busca-aviso {
   display: flex;
   align-items: center;
@@ -39,30 +96,36 @@
   color: var(--mc-texto-apoio);
   font: var(--mc-type-corpo);
 }
-/* O campo fica parado; a lista rola. As linhas passam 11 além do corpo: x17 na janela de 484. */
+/* O campo continua acessível enquanto as setas percorrem uma lista comprida. */
 .busca-lista {
-  margin: 0 calc(-1 * var(--mc-space-11));
-  max-height: 50vh;
+  max-height: 54dvh;
   overflow-y: auto;
 }
+
 .busca-lista:empty {
   display: none;
 }
+.busca-grupo,
+.busca-quantidade {
+  margin: var(--mc-space-8) 0 0;
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
 .busca-grupo {
-  padding: var(--mc-space-8) var(--mc-space-11);
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-legenda-forte);
-  letter-spacing: var(--mc-type-legenda-forte-tracking);
+  margin-bottom: var(--mc-space-16);
 }
 .busca-linha {
   display: flex;
   align-items: center;
-  gap: var(--mc-space-13);
-  min-height: var(--mc-size-56);
-  padding: var(--mc-space-8) var(--mc-space-16) var(--mc-space-8) var(--mc-space-12);
-  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  gap: var(--mc-space-12);
+  min-height: 66px;
+  padding: var(--mc-space-12) var(--mc-space-8);
   border-radius: var(--mc-radius-8);
   cursor: pointer;
+}
+.busca-linha + .busca-linha,
+.busca-lista > div + div .busca-linha:nth-child(2) {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
 }
 /* A opção ativa se marca por fundo e por contorno: a cor não é o único sinal. */
 .busca-linha[aria-selected="true"] {
@@ -75,6 +138,7 @@
 }
 .busca-textos {
   display: grid;
+  gap: var(--mc-space-4);
   flex: 1;
   min-width: 0;
 }
@@ -86,8 +150,8 @@
 .busca-detalhe {
   overflow-wrap: anywhere;
   color: var(--mc-texto-apoio);
-  font: var(--mc-type-corpo);
-  letter-spacing: var(--mc-type-corpo-tracking);
+  font: var(--mc-type-metadado);
+  letter-spacing: var(--mc-type-metadado-tracking);
 }
 .busca-destaque {
   background: var(--mc-acao-suave);
@@ -98,6 +162,14 @@
   color: var(--mc-acao-horizonte);
   font: var(--mc-type-acao);
   letter-spacing: var(--mc-type-acao-tracking);
+}
+.busca-janela .busca-atalho {
+  color: var(--mc-texto-apoio);
+}
+.busca-vazio[role="alert"] {
+  display: grid;
+  justify-items: start;
+  gap: var(--mc-space-12);
 }
 .busca-vazio {
   color: var(--mc-texto-apoio);
@@ -160,4 +232,27 @@ kbd.busca-atalho {
   .menu-busca .busca-atalho {
     display: none;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogo.busca-janela[open] {
+    animation: none;
+  }
+}
+
+.atalhos-pasta {
+  margin: var(--mc-space-20) 0 0;
+  padding: 0;
+}
+.atalhos-pasta div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-8);
+  min-height: var(--mc-size-44);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.atalhos-pasta dd {
+  margin: 0;
+  font: var(--mc-type-linha-forte);
 }

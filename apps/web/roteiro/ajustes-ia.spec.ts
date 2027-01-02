@@ -56,6 +56,7 @@ test("Ajustes de IA muda somente a fonte acionada e funciona por teclado", async
   await prepararIa(page, casca);
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
   await expect(page.getByRole("heading", { name: "Inteligência artificial" })).toBeVisible();
   await expect(page.getByText("Fornecedor de teste", { exact: true })).toBeVisible();
   const fonte = page.getByRole("switch", { name: "Agenda de estudo" });
@@ -79,8 +80,12 @@ test("as fontes mantêm o botão ao lado da descrição em tela larga e estreita
   await prepararIa(page, casca);
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
   for (const largura of [1440, 320]) {
     await page.setViewportSize({ width: largura, height: 900 });
+    const lista = page.locator(".assistente-permissoes");
+    await expect(lista).toBeVisible();
+    expect(await lista.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
     for (const fonte of ["Agenda de estudo", "Agenda pessoal"]) {
       const botao = page.getByRole("switch", { name: fonte });
       const linha = botao.locator("../..");
@@ -99,7 +104,19 @@ test("as fontes mantêm o botão ao lado da descrição em tela larga e estreita
 test("Ajustes de IA fica indisponível na configuração de partida", async ({ app, page }) => {
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
   await expect(page.getByText("A inteligência artificial está indisponível.")).toBeVisible();
+  const cartoes = page.locator("#ajustes-inteligencia-artificial .assistente-ajustes");
+  await expect(cartoes).toHaveCount(2);
+  const distancias = await cartoes.evaluateAll((itens) =>
+    itens
+      .slice(1)
+      .map(
+        (item, indice) =>
+          item.getBoundingClientRect().top - (itens[indice]?.getBoundingClientRect().bottom ?? 0),
+      ),
+  );
+  expect(distancias).toEqual([24]);
   await expect(page.getByText("Fornecedor de teste", { exact: true })).toHaveCount(0);
 });
 
@@ -111,6 +128,7 @@ test("Ajustes avisa quando a IA atinge o teto e a lista de tarefas continua aces
   await prepararIa(page, casca, "teto_atingido");
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
   await expect(page.getByText(/O limite mensal foi atingido/)).toBeVisible();
   await expect(page.getByText("Renova em 31/12 às 21:00.")).toBeVisible();
   await expect(page.getByText("Pedidos sem confirmação contam até a renovação.")).toBeVisible();
@@ -126,6 +144,7 @@ test("Ajustes avisa quando a sessão não pode ler as permissões de IA", async 
   await prepararIa(page, casca, "sem_permissao");
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
   await expect(
     page.getByText("Você não pode alterar estas permissões nesta sessão."),
   ).toBeVisible();
@@ -141,6 +160,7 @@ test("fotografa as permissões de IA em três larguras e dois temas", async ({
   await prepararIa(page, casca);
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
   await expect(page.getByRole("switch", { name: "Tarefas" })).toBeVisible();
   const secao = page.locator("#ajustes-inteligencia-artificial");
   await secao.getByRole("switch", { name: "Tarefas" }).click();

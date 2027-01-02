@@ -21,20 +21,24 @@ import {
 } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
-import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
+import { BarraDeLote, contagemDoLote, useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import { type ComponentType, useEffect, useRef, useState } from "react";
-
 import { fraseDoProgresso } from "../dominio.ts";
 import { useAbrirDestino } from "./abrir.ts";
 import {
   type JanelaDeRetorno,
+  type ProjetoNaLista,
   type ProjetosLidos,
   useMateriaisRecentes,
   useProjetos,
 } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
+import { ProjetosExcluidos } from "./excluidas.tsx";
+import { useArmazenamentoDaCapa, usePortaDaCapa } from "./imagem.tsx";
+import { JanelaDaCapa } from "./janela-da-capa.tsx";
 import { JanelaDoNome } from "./janelas.tsx";
 import { LinhaDeTarefa } from "./linhas.tsx";
+import { useProjetosNoMac } from "./no-mac.tsx";
 import { PaginaDoProjeto } from "./pagina.tsx";
 import { AvisoDeFalha, Cartao } from "./pecas.tsx";
 import { contagemDeProjetos } from "./textos.ts";
@@ -48,18 +52,21 @@ const noEndereco = () =>
 /** O endereço guarda só o identificador do projeto aberto. */
 function useProjetoAberto() {
   const { navegacao } = useCliente();
+  const local = useProjetosNoMac();
+  const noMac = !!local;
   const [aberto, setAberto] = useState<string | null>(null);
   useEffect(() => {
+    if (noMac) return;
     const ler = () => setAberto(noEndereco());
     ler();
     window.addEventListener("popstate", ler);
     return () => window.removeEventListener("popstate", ler);
-  }, []);
+  }, [noMac]);
   function abrir(id: string | null) {
     acrescentarEndereco(navegacao, id ? `${ENDERECO}?projeto=${id}` : ENDERECO);
     setAberto(id);
   }
-  return { aberto, abrir };
+  return local ? { aberto: local.projeto, abrir: local.abrir } : { aberto, abrir };
 }
 
 interface Excluido {
@@ -83,6 +90,8 @@ export function TelaProjetos({
   Retorno?: JanelaDeRetorno;
 }) {
   const { aberto, abrir } = useProjetoAberto();
+  const [excluidas, mostrarExcluidas] = useState(false);
+  const local = useProjetosNoMac();
   const [excluido, setExcluido] = useState<Excluido | null>(null);
   const [proposta, setProposta] = useState<{ projeto: string; nome: string } | null>(null);
   const [revisao, setRevisao] = useState(0);
@@ -99,7 +108,16 @@ export function TelaProjetos({
   }
   return (
     <div className="projetos">
-      {aberto ? (
+      {local && excluidas ? (
+        <ProjetosExcluidos
+          voltar={() => {
+            mostrarExcluidas(false);
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>("#projetos [data-excluidas]")?.focus(),
+            );
+          }}
+        />
+      ) : aberto ? (
         <PaginaDoProjeto
           key={`${aberto}-${revisao}`}
           id={aberto}
@@ -113,6 +131,10 @@ export function TelaProjetos({
         />
       ) : (
         <Todos
+          verExcluidas={() => {
+            setExcluido(null);
+            mostrarExcluidas(true);
+          }}
           abrir={abrir}
           permiteEstudos={!!Proposta}
           aoCriar={(id, nome, estudos) => {
@@ -132,10 +154,10 @@ export function TelaProjetos({
           }}
         />
       )}
-      <div role="status" className="projetos-desfazer">
+      <div className="projetos-desfazer">
         {excluido && (
           <>
-            <span>Projeto “{excluido.nome}” excluído.</span>
+            <span role="status">Projeto “{excluido.nome}” excluído.</span>
             <Botao variante="suave" disabled={enviando} onClick={() => void desfazer()}>
               Desfazer
             </Botao>
@@ -147,7 +169,11 @@ export function TelaProjetos({
             >
               <Icone nome="fechar" />
             </Botao>
-            {falha && <span className="erro">{falha}</span>}
+            {falha && (
+              <span role="alert" className="erro">
+                {falha}
+              </span>
+            )}
           </>
         )}
       </div>
@@ -156,15 +182,27 @@ export function TelaProjetos({
 }
 
 function Todos({
+  verExcluidas,
   abrir,
   permiteEstudos,
   aoCriar,
 }: {
+  verExcluidas: () => void;
   abrir: (id: string) => void;
   permiteEstudos: boolean;
   aoCriar: (id: string, nome: string, estudos: boolean) => void;
 }) {
   const { dados: consultados, erro, tentarDeNovo } = useProjetos();
+  const local = useProjetosNoMac();
+  const foco = local?.foco;
+  const carregado = Boolean(consultados);
+  useEffect(() => {
+    if (!foco || !carregado) return;
+    const alvo = document.querySelector<HTMLElement>(
+      `#projetos [data-projeto="${CSS.escape(foco)}"]`,
+    );
+    (alvo ?? document.querySelector<HTMLElement>("#projetos h1"))?.focus();
+  }, [foco, carregado]);
   const janelaDoNovo = useJanelaAberta<HTMLElement>();
   const ultimo = useRef<ProjetosLidos | undefined>(undefined);
   if (consultados) ultimo.current = consultados;
@@ -175,19 +213,25 @@ function Todos({
     return (
       <TelaEstado
         titulo="Sem permissão"
-        descricao="Esta conta não pode ver os projetos aqui."
+        descricao={
+          local
+            ? "Não foi possível acessar os projetos."
+            : "Esta conta não pode ver os projetos aqui."
+        }
         icone="permissao"
       />
     );
   if (!dados) {
     return erro ? (
-      <AvisoDeFalha texto={erro.message} tentar={() => void tentarDeNovo()} />
+      <AvisoDeFalha
+        texto={local ? "Não foi possível ler os projetos." : erro.message}
+        tentar={() => void tentarDeNovo()}
+      />
     ) : (
       <>
         <header className="projetos-cabecalho">
           <div>
             <h1 tabIndex={-1}>Projetos</h1>
-            <p>Trabalho e estudos</p>
           </div>
           <AcaoDoCabecalho />
           <Botao data-comando="projetos.novo" disabled>
@@ -204,9 +248,13 @@ function Todos({
       <header className="projetos-cabecalho">
         <div>
           <h1 tabIndex={-1}>Projetos</h1>
-          <p>Trabalho e estudos</p>
         </div>
         <AcaoDoCabecalho />
+        {local && (
+          <Botao data-excluidas="" variante="texto" onClick={verExcluidas}>
+            Excluídas
+          </Botao>
+        )}
         <Botao
           data-comando="projetos.novo"
           onClick={(evento) => janelaDoNovo.abrir(evento.currentTarget)}
@@ -218,7 +266,9 @@ function Todos({
       {erro && (
         <AvisoDeFalha texto="Não foi possível atualizar." tentar={() => void tentarDeNovo()} />
       )}
-      {dados.indisponiveis?.includes("clickup") && <p role="status">ClickUp indisponível</p>}
+      {!local && dados.indisponiveis?.includes("clickup") && (
+        <p role="status">ClickUp indisponível</p>
+      )}
       <Lidos dados={dados} abrir={abrir} reler={() => void tentarDeNovo()} />
       {janelaDoNovo.montar((novo, fechar) => (
         <JanelaDoNome
@@ -243,8 +293,12 @@ function Lidos({
   reler: () => void;
 }) {
   const { navegacao, dados: porta, ids, relogio, semInternet } = useCliente();
+  const local = useProjetosNoMac();
   const revalidar = useRevalidar();
   const [loteEmCurso, setLoteEmCurso] = useState(false);
+  const haArmazenamento = useArmazenamentoDaCapa();
+  const portaDaCapa = usePortaDaCapa();
+  const capa = useJanelaAberta<{ projeto: ProjetoNaLista; acionador: HTMLElement }>();
   const exclusaoEmLote = useJanelaAberta<HTMLElement>();
   const [resultadoDoLote, setResultadoDoLote] = useState<{
     texto: string;
@@ -297,12 +351,12 @@ function Lidos({
     setLoteEmCurso(true);
     try {
       const resultado = await enviarLote(trabalhos, porta, {
-        simultaneos: semInternet ? 1 : 4,
-        acompanhamento: { conta: porta.conta, acao: "Lote de projetos" },
+        simultaneos: local || semInternet ? 1 : 4,
+        ...(local ? {} : { acompanhamento: { conta: porta.conta, acao: "Lote de projetos" } }),
       });
       const naFila = resultado.falhas.filter(({ erro }) => erro instanceof FalhaGuardadaNaFila);
       setResultadoDoLote({
-        texto: `${resultado.enviados.length} projetos arquivados.${naFila.length ? ` ${naFila.length} na fila deste Mac.` : ""}`,
+        texto: `${contagemDoLote(resultado.enviados.length, "projeto arquivado", "projetos arquivados")}.${naFila.length ? ` ${naFila.length} na fila deste Mac.` : ""}`,
         falhas: resultado.falhas
           .filter(({ erro }) => !(erro instanceof FalhaGuardadaNaFila))
           .map(({ trabalho }) => ({ id: trabalho.id, texto: trabalho.titulo })),
@@ -347,11 +401,11 @@ function Lidos({
     setLoteEmCurso(true);
     try {
       const resultado = await enviarLote(trabalhos, porta, {
-        simultaneos: semInternet ? 1 : 4,
-        acompanhamento: { conta: porta.conta, acao: "Lote de projetos" },
+        simultaneos: local || semInternet ? 1 : 4,
+        ...(local ? {} : { acompanhamento: { conta: porta.conta, acao: "Lote de projetos" } }),
       });
       setResultadoDoLote({
-        texto: `${resultado.enviados.length} projetos excluídos. As tarefas continuam onde estão.`,
+        texto: `${contagemDoLote(resultado.enviados.length, "projeto excluído", "projetos excluídos")}. As tarefas continuam onde estão.`,
         inversos: [],
         falhas: resultado.falhas.map(({ trabalho, erro }) => ({
           id: trabalho.id,
@@ -385,11 +439,11 @@ function Lidos({
     setLoteEmCurso(true);
     try {
       const resultado = await enviarLote(trabalhos, porta, {
-        simultaneos: semInternet ? 1 : 4,
-        acompanhamento: { conta: porta.conta, acao: "Lote de projetos" },
+        simultaneos: local || semInternet ? 1 : 4,
+        ...(local ? {} : { acompanhamento: { conta: porta.conta, acao: "Lote de projetos" } }),
       });
       setResultadoDoLote({
-        texto: `${resultado.enviados.length} projetos desfeitos.`,
+        texto: `${contagemDoLote(resultado.enviados.length, "projeto desfeito", "projetos desfeitos")}.`,
         inversos: [],
         falhas: resultado.falhas.map(({ trabalho, erro }) => ({
           id: trabalho.id,
@@ -407,95 +461,111 @@ function Lidos({
   }
   return (
     <div className="projetos-blocos">
-      {selecao.escolhidos.size > 0 && (
-        <div role="status">
-          {selecao.escolhidos.size} projetos selecionados.
-          {semInternet && (
-            <p>
-              {avisoSemServico(
+      <BarraDeLote
+        texto={
+          selecao.escolhidos.size
+            ? contagemDoLote(
+                selecao.escolhidos.size,
+                "projeto selecionado",
+                "projetos selecionados",
+              )
+            : undefined
+        }
+        aviso={
+          !local && semInternet
+            ? avisoSemServico(
                 "Sem internet, as alterações entram na fila deste Mac.",
                 undefined,
                 "As alterações entram na fila deste Mac.",
-              )}
-            </p>
-          )}
-          <Botao disabled={loteEmCurso} onClick={() => void arquivarSelecionados()}>
-            Arquivar selecionados
-          </Botao>
-          <Botao
-            disabled={loteEmCurso}
-            onClick={(evento) => exclusaoEmLote.abrir(evento.currentTarget)}
-          >
-            Excluir selecionados
-          </Botao>
-          <Botao
-            variante="texto"
-            onClick={() => {
-              const foco = [...selecao.escolhidos][0];
-              selecao.limpar();
-              devolverFocoDoLote(foco);
-            }}
-          >
-            Limpar seleção
-          </Botao>
-        </div>
-      )}
+              )
+            : undefined
+        }
+      >
+        <Botao
+          variante="contorno"
+          aria-label="Arquivar selecionados"
+          disabled={loteEmCurso}
+          onClick={() => void arquivarSelecionados()}
+        >
+          Arquivar
+        </Botao>
+        <Botao
+          variante="contorno"
+          aria-label="Excluir selecionados"
+          disabled={loteEmCurso}
+          onClick={(evento) => exclusaoEmLote.abrir(evento.currentTarget)}
+        >
+          Excluir
+        </Botao>
+        <Botao
+          variante="contorno"
+          onClick={() => {
+            const foco = [...selecao.escolhidos][0];
+            selecao.limpar();
+            devolverFocoDoLote(foco);
+          }}
+        >
+          Limpar seleção
+        </Botao>
+      </BarraDeLote>
+      {capa.montar(({ projeto, acionador }, fechar) => (
+        <JanelaDaCapa projeto={projeto} acionador={acionador} fechar={fechar} reler={reler} />
+      ))}
       {exclusaoEmLote.montar((acionador, fechar) => (
         <ConfirmarExclusao
           quantidade={selecao.escolhidos.size}
-          nome="projetos"
+          nome={selecao.escolhidos.size === 1 ? "projeto" : "projetos"}
           acionador={acionador}
           aoFechar={fechar}
           aoConfirmar={() => void excluirSelecionados()}
         />
       ))}
-      {resultadoDoLote && (
-        <div role="status">
-          {resultadoDoLote.texto}
-          {resultadoDoLote.inversos.length > 0 && (
-            <Botao disabled={loteEmCurso} onClick={() => void desfazerProjetos()}>
-              Desfazer
-            </Botao>
-          )}
-          {resultadoDoLote.falhas.length > 0 && (
-            <>
-              <p>Confira estes registros:</p>
-              <ul>
-                {resultadoDoLote.falhas.map((item) => (
-                  <li key={item.id}>{item.texto}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+      <BarraDeLote texto={resultadoDoLote?.texto} falhas={resultadoDoLote?.falhas}>
+        {resultadoDoLote && resultadoDoLote.inversos.length > 0 && (
+          <Botao variante="contorno" disabled={loteEmCurso} onClick={() => void desfazerProjetos()}>
+            Desfazer
+          </Botao>
+        )}
+      </BarraDeLote>
       <Bloco
         titulo="Em andamento"
         icone="pastas"
         acao={<span className="projetos-contagem">{contagemDeProjetos(ativos.length)}</span>}
       >
         {ativos.length === 0 ? (
-          <p className="projetos-vazio">
-            Nenhum projeto em andamento. Crie um para juntar as tarefas e ver quanto falta.
-          </p>
+          <p className="projetos-vazio">Nenhum projeto em andamento.</p>
         ) : (
           <ul className="projetos-cartoes">
             {ativos.map((projeto) => (
               <li key={projeto.id}>
-                <Selecao
-                  somenteCaixa
-                  rotulo={`Selecionar ${projeto.nome}`}
-                  checked={selecao.escolhidos.has(projeto.id)}
-                  onChange={() => {}}
-                  onKeyDown={(evento) => selecao.teclado(evento, projeto.id)}
-                  onClick={(evento) =>
-                    selecao.escolher(projeto.id, { intervalo: evento.shiftKey, adicionar: true })
-                  }
-                />
                 <MenuDeContexto
                   rotulo={`Menu do projeto ${projeto.nome}`}
-                  acoes={[{ id: "abrir", texto: "Abrir", executar: () => abrir(projeto.id) }]}
+                  acoes={[
+                    { id: "abrir", texto: "Abrir", executar: () => abrir(projeto.id) },
+                    ...(local || haArmazenamento
+                      ? [
+                          {
+                            id: "capa",
+                            texto: "Escolher capa",
+                            desabilitada: (!local && !portaDaCapa) || arquivo.enviando,
+                            executar: (acionador: HTMLElement) =>
+                              capa.abrir({ projeto, acionador }),
+                          },
+                        ]
+                      : []),
+                  ]}
                 >
+                  <Selecao
+                    somenteCaixa
+                    data-selecao-lote=""
+                    rotulo={`Selecionar ${projeto.nome}`}
+                    checked={selecao.escolhidos.has(projeto.id)}
+                    onChange={() => {}}
+                    onKeyDown={(evento) => selecao.teclado(evento, projeto.id)}
+                    onClick={(evento) =>
+                      selecao.escolher(projeto.id, { intervalo: evento.shiftKey, adicionar: true })
+                    }
+                  />
                   <Cartao
                     projeto={projeto}
                     aoAbrir={abrir}
@@ -528,7 +598,7 @@ function Lidos({
           }
         >
           {dados.entregas.length === 0 ? (
-            <p className="projetos-vazio">Nenhuma entrega com prazo nos projetos.</p>
+            <p className="projetos-vazio">Nenhuma entrega prevista.</p>
           ) : (
             <ul className="projetos-linhas">
               {dados.entregas.map((entrega) => (
@@ -549,17 +619,21 @@ function Lidos({
             </p>
           )}
         </Bloco>
-        <MateriaisRecentes />
+        {!local && <MateriaisRecentes />}
       </div>
       {arquivados.length > 0 && (
         <Bloco titulo="Arquivados" icone="pasta">
-          <ul className="projetos-arquivados">
+          <ul className="projetos-arquivados projetos-restauraveis">
             {arquivados.map((projeto) => (
               <li key={projeto.id}>
-                <Botao variante="texto" onClick={() => abrir(projeto.id)}>
+                <Botao
+                  data-projeto={local ? projeto.id : undefined}
+                  variante="texto"
+                  onClick={() => abrir(projeto.id)}
+                >
                   {projeto.nome}
                 </Botao>
-                <span>Arquivada · {fraseDoProgresso(projeto.progresso)}</span>
+                <span>{fraseDoProgresso(projeto.progresso)}</span>
                 <Botao
                   variante="suave"
                   disabled={arquivo.enviando}
@@ -599,22 +673,18 @@ function MateriaisRecentes() {
       <ul className="projetos-arquivados">
         {leitura.dados?.materiais.map((item) => (
           <li key={item.id} className="projetos-item">
-            <span className="projetos-placa" aria-hidden="true">
-              <Icone nome={item.icone as NomeIcone} />
-            </span>
-            <span className="projetos-linha-texto">
-              <a
-                className="projetos-linha-titulo"
-                href={item.destino}
-                onClick={abrir(item.destino)}
-              >
-                {item.titulo}
-              </a>
-              <span className="projetos-linha-legenda">
-                {item.origem} · {item.projeto}
+            <a className="projetos-material" href={item.destino} onClick={abrir(item.destino)}>
+              <span className="projetos-placa" aria-hidden="true">
+                <Icone nome={item.icone as NomeIcone} />
               </span>
-            </span>
-            <Icone nome="avancar" tamanho={18} />
+              <span className="projetos-linha-texto">
+                <span className="projetos-linha-titulo">{item.titulo}</span>
+                <span className="projetos-linha-legenda">
+                  {item.origem} · {item.projeto}
+                </span>
+              </span>
+              <Icone nome="avancar" tamanho={18} />
+            </a>
           </li>
         ))}
       </ul>

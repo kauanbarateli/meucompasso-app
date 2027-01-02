@@ -14,6 +14,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       description: "texto",
       archived: "tecnico",
       cover_id: "identificacao",
+      cover_scene: "texto",
       pending_cover_id: "identificacao",
       deleted_at: "tecnico",
       created_at: "tecnico",

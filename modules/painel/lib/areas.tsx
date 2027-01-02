@@ -50,16 +50,26 @@ export const CONSULTA_DAS_AREAS = "escolhasDeModulos";
 
 /** Sem resposta, nada some: o menu e o Painel ficam como se a pessoa não tivesse escolhido. */
 export function useAreas({ relerAoMontar = true } = {}) {
-  const { dados } = useConsulta<Areas>(CONSULTA_DAS_AREAS, { mudaComDia: false, relerAoMontar });
+  const { dados, erro } = useConsulta<Areas>(CONSULTA_DAS_AREAS, {
+    mudaComDia: false,
+    relerAoMontar,
+  });
   const modulos = dados?.modulos;
+  const semLista = !modulos && Boolean(erro);
   return useMemo(() => {
     const desativadas = new Set(modulos?.filter((a) => a.desativado).map((a) => a.modulo));
     const foraDoMenu = new Set([
       ...desativadas,
       ...(modulos?.filter((a) => a.oculto).map((a) => a.modulo) ?? []),
     ]);
-    return { desativadas, foraDoMenu };
-  }, [modulos]);
+    /**
+     * Se a área existe e está ligada nesta conta. Sem a lista, `undefined`; se ela falhou, vale
+     * como ligada, e quem pergunta por conta própria ouve a recusa do serviço.
+     */
+    const ligada = (modulo: string) =>
+      modulos ? modulos.some((a) => a.modulo === modulo && !a.desativado) : semLista || undefined;
+    return { desativadas, foraDoMenu, ligada };
+  }, [modulos, semLista]);
 }
 
 /** O que só faz sentido com a área ligada, como o botão de capturar. */
@@ -242,8 +252,8 @@ export function AjustesDeAreas() {
       ) : (
         <>
           <p className="areas-explicacao">
-            Ocultar tira do menu: o endereço, os avisos e as conexões continuam. Desativar para a
-            área: comandos, avisos, conexões e trabalhos dela.
+            Ocultar tira a área do menu. Desativar interrompe comandos, avisos, conexões e tarefas
+            em segundo plano.
           </p>
           <ul className="areas">
             {dados.modulos.map((area) => (

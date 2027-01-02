@@ -22,6 +22,8 @@ interface Tabelas {
     version: Generated<number>;
     effective_from: string;
     weekly_target: number;
+    /** Os dias escolhidos, um bit por dia. Zero é "vezes por semana". */
+    week_days: Generated<number>;
   };
   habit_marks: {
     owner_id: string;

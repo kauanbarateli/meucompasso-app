@@ -717,41 +717,49 @@ function AvisosDeLote() {
   useProtegerRascunho(avisos.some((aviso) => aviso.ativo));
   if (!avisos.length) return null;
   return (
-    <aside aria-label="Andamento dos lotes">
+    <aside className="andamento-lotes" aria-label="Andamento dos lotes">
       {avisos.map((aviso) => (
-        <div key={aviso.id} role="status">
-          <p>
-            {aviso.acao}: {aviso.concluidos} de {aviso.total} processados
-            {aviso.ativo ? "; envio em andamento" : ""}.
-          </p>
-          {aviso.falhas.length > 0 && (
-            <>
-              <p>Confira estes registros:</p>
-              <ul>
-                {aviso.falhas.map((item) => (
-                  <li key={item.id}>
-                    {item.titulo}
-                    {item.naFila
-                      ? ": guardado na fila deste Mac."
-                      : ": sem confirmação ou recusado."}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {aviso.naoEnviados.length > 0 && (
-            <>
-              <p>Não enviados:</p>
-              <ul>
-                {aviso.naoEnviados.map((item) => (
-                  <li key={item.id}>{item.titulo}</li>
-                ))}
-              </ul>
-            </>
-          )}
+        <div key={aviso.id} className="barra-lote">
+          <div className="barra-lote-resumo" role="status">
+            <p>
+              {aviso.acao}: {aviso.concluidos} de {aviso.total}{" "}
+              {aviso.total === 1 ? "processado" : "processados"}
+              {aviso.ativo ? "; envio em andamento" : ""}.
+            </p>
+            {aviso.falhas.length > 0 && (
+              <>
+                <p>Confira estes registros:</p>
+                <ul>
+                  {aviso.falhas.map((item) => (
+                    <li key={item.id}>
+                      {item.titulo}
+                      {item.naFila
+                        ? ": guardado na fila deste Mac."
+                        : ": sem confirmação ou recusado."}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {aviso.naoEnviados.length > 0 && (
+              <>
+                <p>Não enviados:</p>
+                <ul>
+                  {aviso.naoEnviados.map((item) => (
+                    <li key={item.id}>{item.titulo}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
           {!aviso.ativo && (
-            <button type="button" onClick={() => dispensarAvisoDeLote(dados.conta, aviso.id)}>
-              Dispensar aviso de lote
+            <button
+              type="button"
+              className="botao botao--contorno"
+              aria-label="Dispensar aviso de lote"
+              onClick={() => dispensarAvisoDeLote(dados.conta, aviso.id)}
+            >
+              Dispensar
             </button>
           )}
         </div>
@@ -921,6 +929,8 @@ export function useConsulta<Dados>(
     mudaComDia = true,
     relerAoMontar = true,
     segurarEntrada = false,
+    somenteServico = false,
+    ligada = true,
     validar,
   }: {
     validade?: number;
@@ -928,6 +938,10 @@ export function useConsulta<Dados>(
     relerAoMontar?: boolean;
     /** Com a entrada automática ligada, mantém na tela o texto que ainda precisa ser salvo. */
     segurarEntrada?: boolean;
+    /** Só a resposta do serviço vale, nunca a da cópia do aparelho. Fica guardada à parte. */
+    somenteServico?: boolean;
+    /** Falso: não há o que perguntar. Quem for montado depois e perguntar continua valendo. */
+    ligada?: boolean;
     validar?: (valor: unknown) => Dados;
   } = {},
 ) {
@@ -935,13 +949,18 @@ export function useConsulta<Dados>(
   // É preciso registrar durante o desenho: ele pode lançar antes de montar efeitos.
   useRegistrarConsultaDoBloco(nome);
   const consultas = useQueryClient();
+  // Começa pelo nome: quem revalida por ele alcança as duas guardas.
+  const chave = somenteServico ? [nome, "somenteServico"] : [nome];
   const consulta = useQuery({
-    queryKey: [nome],
+    queryKey: chave,
+    enabled: ligada,
     staleTime: validade,
     refetchOnMount: relerAoMontar,
     meta: { mudaComDia },
     queryFn: async () => {
-      const valor = await porta.consultar(nome);
+      const valor = await (somenteServico
+        ? porta.consultar(nome, undefined, { somenteServico })
+        : porta.consultar(nome));
       return validar ? validar(valor) : (valor as Dados);
     },
     ...(validar && { select: validar }),
@@ -975,7 +994,7 @@ export function useConsulta<Dados>(
     tentarDeNovo: () => void consulta.refetch(),
     /** O que está guardado agora, para quem age depois de uma espera. */
     ler: () => {
-      const valor = consultas.getQueryData<Dados>([nome]);
+      const valor = consultas.getQueryData<Dados>(chave);
       if (valor === undefined || !validar) return valor;
       try {
         return validar(valor);
@@ -986,8 +1005,8 @@ export function useConsulta<Dados>(
     /** Muda o que está na tela antes de o serviço responder. */
     alterar(mudanca: (atual: Dados) => Dados) {
       // Uma leitura em andamento traria o estado anterior por cima.
-      void consultas.cancelQueries({ queryKey: [nome] });
-      consultas.setQueryData<Dados>([nome], (atual) => (atual ? mudanca(atual) : atual));
+      void consultas.cancelQueries({ queryKey: chave });
+      consultas.setQueryData<Dados>(chave, (atual) => (atual ? mudanca(atual) : atual));
     },
     revalidar,
   };

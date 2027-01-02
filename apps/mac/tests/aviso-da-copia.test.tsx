@@ -2,6 +2,7 @@ import { instante } from "@app/base/tempo";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AvisoDaCopia } from "../pacote/aviso-da-copia.tsx";
+import { SalvarImpedido } from "../pacote/salvar-impedido.tsx";
 
 describe("aviso da cópia no Mac", () => {
   it("mostra o selo e a data só para uma cópia cuja leitura foi conferida", () => {
@@ -35,7 +36,7 @@ describe("aviso da cópia no Mac", () => {
 
   it("pede acesso ao Chaveiro antes de oferecer outra cópia", () => {
     const bloqueada = renderToStaticMarkup(
-      <AvisoDaCopia estado={{ situacao: "chave_bloqueada" }} />,
+      <AvisoDaCopia estado={{ situacao: "chave_bloqueada", pendencias: 0 }} />,
     );
     expect(bloqueada).toContain("Abrir a chave");
     expect(bloqueada).not.toContain("Preparar outra cópia");
@@ -44,6 +45,46 @@ describe("aviso da cópia no Mac", () => {
     );
     expect(recusada).toContain("O macOS não liberou a chave.");
     expect(recusada).toContain("Preparar outra cópia");
+  });
+
+  it.each([
+    [0, "Autorize o acesso no Chaveiro para abrir a cópia deste Mac.</p>"],
+    [1, "1 alteração está guardada neste Mac e ainda não foi enviada."],
+    [3, "3 alterações estão guardadas neste Mac e ainda não foram enviadas."],
+    [null, "Pode haver alterações guardadas neste Mac que ainda não foram enviadas."],
+  ])("com a chave trancada, avisa do que ainda não saiu (%s)", (pendencias, texto) => {
+    const aviso = renderToStaticMarkup(
+      <AvisoDaCopia estado={{ situacao: "chave_bloqueada", pendencias }} />,
+    );
+    expect(aviso).toContain(texto);
+  });
+
+  it("o salvar que não saiu abre por cima, com o motivo e o botão da chave", () => {
+    const janela = renderToStaticMarkup(
+      <SalvarImpedido
+        motivo="Não foi salvo: há alterações guardadas."
+        estado={{ situacao: "chave_bloqueada", pendencias: 1 }}
+        fechar={() => {}}
+      />,
+    );
+    expect(janela).toContain('aria-label="Não foi salvo"');
+    expect(janela).toContain("Não foi salvo: há alterações guardadas.");
+    expect(janela).toContain("Abrir a chave");
+    expect(janela).toContain("Voltar ao texto");
+  });
+
+  it("sem resposta do serviço, o nome da janela não afirma que não salvou", () => {
+    const janela = renderToStaticMarkup(
+      <SalvarImpedido
+        motivo="Não deu para confirmar se foi salvo."
+        semConfirmacao
+        estado={{ situacao: "chave_bloqueada", pendencias: 0 }}
+        fechar={() => {}}
+      />,
+    );
+    expect(janela).toContain('aria-label="Sem confirmação"');
+    expect(janela).not.toContain("Não foi salvo");
+    expect(janela).toContain("Voltar ao texto");
   });
 
   it.each([

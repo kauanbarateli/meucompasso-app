@@ -2,7 +2,9 @@ import Acesso
 @testable import Casca
 import DadosLocais
 import Foundation
+import Security
 import ShellKit
+import WebKit
 import XCTest
 
 final class CopiaNoMacTests: XCTestCase {
@@ -114,9 +116,196 @@ final class TravaDaCopiaTests: XCTestCase {
         conferirRecusa(local, "reabrir sem rede: a cópia não abre por baixo da recusa")
     }
 
-    /// Uma conta com cópia publicada e uma mudança por enviar.
+    // Depois de uma atualização, o Chaveiro nega à versão nova a chave que a anterior criou.
+
     @MainActor
-    private func montar() throws -> (CopiaPorTitular, CopiaNoMac, URL, CofreSinteticoDaCopia) {
+    func testComInternetAChaveTrancadaApareceEAbrirAChaveResolve() async throws {
+        let (copia, mac, _, cofre) = try montar()
+        cofre.trancar()
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+
+        let trancada = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        conferirRecusa(trancada, "trancada: a página precisa saber o motivo", codigo: "copia_trancada_com_fila")
+        let antes = try situacao(mac)
+        XCTAssertEqual(antes["situacao"] as? String, "chave_bloqueada", "trancada: o aviso vale com internet")
+        XCTAssertEqual(antes["pendencias"] as? Int, 1, "trancada: o que espera para sair precisa aparecer")
+        XCTAssertEqual(cofre.perguntas, 0, "trancada: o macOS só pergunta depois de um clique")
+
+        _ = await mac.responder(.recuperar, tela: 1)
+        XCTAssertEqual(cofre.perguntas, 1, "abrir: uma pergunta por clique")
+        let aberta = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        guard case .dados = aberta.resultado else { return XCTFail("abrir: veio \(aberta.resultado)") }
+        XCTAssertEqual(try situacao(mac)["situacao"] as? String, "ao_vivo")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1, "abrir: a fila fica")
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testSemNadaNaFilaATrancaDizQueNadaEspera() async throws {
+        let (_, mac, _, cofre) = try montar(comFila: false)
+        cofre.trancar()
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+
+        let trancada = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        conferirRecusa(trancada, "sem fila: a página pode salvar direto", codigo: "copia_trancada")
+        XCTAssertEqual(try situacao(mac)["pendencias"] as? Int, 0)
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testRecusarOPedidoDoMacDeixaOAvisoEPermiteTentarDeNovo() async throws {
+        let (copia, mac, _, cofre) = try montar()
+        cofre.trancar()
+        cofre.negar(true)
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        _ = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+
+        _ = await mac.responder(.recuperar, tela: 1)
+        let recusada = try situacao(mac)
+        XCTAssertEqual(recusada["situacao"] as? String, "chave_bloqueada", "recusar: o botão continua")
+        XCTAssertEqual(recusada["recusada"] as? Bool, true)
+        let trancada = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        conferirRecusa(trancada, "recusar: segue trancada", codigo: "copia_trancada_com_fila")
+
+        cofre.negar(false)
+        _ = await mac.responder(.recuperar, tela: 1)
+        XCTAssertEqual(cofre.perguntas, 2)
+        XCTAssertEqual(try situacao(mac)["situacao"] as? String, "ao_vivo")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1, "recusar: nada é apagado")
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testFalhaQueNaoEDaTrancaContinuaSendoFalha() async throws {
+        let (_, mac, _, cofre) = try montar()
+        // O Chaveiro falha por outro motivo: não há clique que resolva como tranca.
+        cofre.quebrar()
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        let resposta = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        conferirRecusa(resposta, "outra falha: não vira tranca", codigo: "falha_local")
+        XCTAssertEqual(try situacao(mac)["situacao"] as? String, "ao_vivo")
+        XCTAssertEqual(cofre.perguntas, 0)
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testNaSegundaRecusaOfereceOutraCopiaESoPreparaSeAPessoaAceitar() async throws {
+        let oferta = OfertaDeOutraCopia()
+        let (copia, mac, _, cofre) = try montar(oferecer: oferta.responder)
+        cofre.trancar()
+        cofre.negar(true)
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        _ = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        let chaves = Set(cofre.nomes())
+
+        _ = await mac.responder(.recuperar, tela: 1)
+        XCTAssertEqual(oferta.pendencias, [], "primeira recusa: só o aviso fica")
+        _ = await mac.responder(.recuperar, tela: 1)
+        XCTAssertEqual(oferta.pendencias, [1], "segunda recusa: a oferta diz quanto falta enviar")
+        XCTAssertEqual(try situacao(mac)["situacao"] as? String, "chave_bloqueada", "sem aceite, nada muda")
+        XCTAssertEqual(Set(cofre.nomes()), chaves, "sem aceite, nenhuma chave é criada ou apagada")
+
+        oferta.aceitar = true
+        _ = await mac.responder(.recuperar, tela: 1)
+        for _ in 0..<500 where Set(cofre.nomes()) == chaves { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(chaves.isSubset(of: Set(cofre.nomes())), "a chave antiga fica")
+        XCTAssertNotEqual(Set(cofre.nomes()), chaves, "aceito, a cópia nova ganha a sua chave")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1, "a fila antiga continua no disco")
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testContinuarAbreAChaveDaCopiaNaMesmaAcao() async throws {
+        let (copia, mac, _, cofre) = try montar()
+        cofre.trancar()
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        mac.contaMudou(de: nil, para: "conta-a")
+
+        await mac.destrancarAoContinuar()
+
+        XCTAssertEqual(cofre.perguntas, 1, "um clique, um pedido do macOS")
+        _ = await mac.conta(tela: 1)
+        let lida = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        guard case .dados = lida.resultado else { return XCTFail("a cópia não abriu: \(lida.resultado)") }
+        XCTAssertEqual(try situacao(mac)["situacao"] as? String, "ao_vivo")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1)
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testContinuarComAChaveRecusadaDeixaOAviso() async throws {
+        let oferta = OfertaDeOutraCopia()
+        let (_, mac, _, cofre) = try montar(oferecer: oferta.responder)
+        cofre.trancar()
+        cofre.negar(true)
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        mac.contaMudou(de: nil, para: "conta-a")
+
+        await mac.destrancarAoContinuar()
+        _ = await mac.conta(tela: 1)
+
+        let depois = try situacao(mac)
+        XCTAssertEqual(depois["situacao"] as? String, "chave_bloqueada")
+        XCTAssertEqual(depois["recusada"] as? Bool, true)
+        XCTAssertEqual(depois["pendencias"] as? Int, 1)
+        XCTAssertEqual(oferta.pendencias, [], "uma recusa só não oferece outra cópia")
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testContinuarSemTrancaNaoPerguntaNada() async throws {
+        let (_, mac, _, cofre) = try montar()
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        mac.contaMudou(de: nil, para: "conta-a")
+
+        await mac.destrancarAoContinuar()
+
+        XCTAssertEqual(cofre.perguntas, 0)
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    /// O pedido de "Continuar" da janela: a chave da cópia só é pedida quando o acesso estava
+    /// trancado e abriu.
+    @MainActor
+    func testAJanelaPedeAChaveDaCopiaSoDepoisDeDestrancarOAcesso() async throws {
+        let casos: [(antes: EstadoDoAcesso, depois: EstadoDoAcesso, pedidos: Int)] = [
+            (.trancado, .conectado, 1), (.trancado, .trancado, 0), (.entrada, .conectado, 0),
+        ]
+        for caso in casos {
+            let copia = CopiaQueContaOsCliques()
+            let casca = Casca(
+                pacote: Pacote(raiz: URL(fileURLWithPath: NSTemporaryDirectory())), servico: ServicoFalso(),
+                entrada: EntradaQueDestranca(antes: caso.antes, depois: caso.depois),
+                dados: .nonPersistent(), copia: copia, abrirExterno: { _ in })
+            _ = await casca.continuar(casca.webView)
+            XCTAssertEqual(copia.pedidos, caso.pedidos, "\(caso.antes) para \(caso.depois)")
+        }
+    }
+
+    @MainActor
+    private func situacao(_ mac: CopiaNoMac) throws -> [String: Any] {
+        guard case .dados(let dados) = mac.situacao(tela: 1).resultado else {
+            XCTFail("situação indisponível")
+            return [:]
+        }
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: dados) as? [String: Any])
+    }
+
+    /// Uma conta com cópia publicada e, salvo pedido em contrário, uma mudança por enviar.
+    @MainActor
+    private func montar(
+        comFila: Bool = true, oferecer: @escaping @MainActor (Int?) async -> Bool = { _ in false }
+    ) throws -> (CopiaPorTitular, CopiaNoMac, URL, CofreSinteticoDaCopia) {
         let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: pasta) }
         let cofre = CofreSinteticoDaCopia()
@@ -131,7 +320,7 @@ final class TravaDaCopiaTests: XCTestCase {
             chaves: ChavesDaCopia(ler: cofre.ler, abrir: cofre.lerPerguntando, guardar: cofre.guardar,
                                   apagar: cofre.apagar, nomes: cofre.nomes))
         let geracao = try copia.preparar()
-        try geracao.abrirPendencias().gravar(Data("pendência".utf8), id: "op")
+        if comFila { try geracao.abrirPendencias().gravar(Data("pendência".utf8), id: "op") }
         // Só uma cópia com a carga conferida pode ser publicada.
         let pagina = try JSONDecoder().decode(PaginaDaCopia.self, from: Data("""
             {"contract":"sync/v1","request_id":"teste","status":"ok","server_time":"2026-03-16T14:00:00.000Z",
@@ -139,7 +328,9 @@ final class TravaDaCopiaTests: XCTestCase {
             """.utf8))
         try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "conta-a", depoisDe: 0)
         XCTAssertNoThrow(try copia.publicar(geracao), "montagem: a cópia não foi publicada")
-        return (copia, CopiaNoMac(cliente: cliente, pasta: pasta, chaveiro: cofre, nomes: cofre.nomes), pasta, cofre)
+        let mac = CopiaNoMac(
+            cliente: cliente, pasta: pasta, chaveiro: cofre, nomes: cofre.nomes, oferecerOutraCopia: oferecer)
+        return (copia, mac, pasta, cofre)
     }
 
     private func conferirRecusa(
@@ -338,12 +529,74 @@ final class TravaDaCopiaTests: XCTestCase {
     }
 }
 
+@MainActor
+private final class OfertaDeOutraCopia {
+    var aceitar = false
+    private(set) var pendencias: [Int?] = []
+    func responder(_ quantas: Int?) async -> Bool {
+        pendencias.append(quantas)
+        return aceitar
+    }
+}
+
+private actor EntradaQueDestranca: PortaDeEntrada {
+    private var estado: EstadoDoAcesso
+    private let depois: EstadoDoAcesso
+    init(antes: EstadoDoAcesso, depois: EstadoDoAcesso) { (estado, self.depois) = (antes, depois) }
+    func conta() -> String? { estado == .conectado ? "conta-a" : nil }
+    func situacao() -> SituacaoDoAcesso { SituacaoDoAcesso(estado) }
+    func entrar() -> SituacaoDoAcesso {
+        estado = depois
+        return situacao()
+    }
+    func cancelar() -> SituacaoDoAcesso { situacao() }
+    func contaGuardada() -> String? { conta() }
+    func encerrarNoServico() -> Bool { false }
+    func sair() {}
+}
+
+@MainActor
+private final class CopiaQueContaOsCliques: CopiaNaCasca {
+    private(set) var pedidos = 0
+    func contaMudou(de anterior: String?, para nova: String?) {}
+    func pendencias(de titular: String) -> Int? { 0 }
+    func apagar(de titular: String) async throws {}
+    func situacao(tela: Int) -> RespostaDoServico { RespostaDoServico(.dados(Data("null".utf8))) }
+    func responder(_ pedido: PedidoDaCopiaNaPonte, tela: Int) async -> RespostaDoServico { situacao(tela: tela) }
+    func destrancarAoContinuar() async { pedidos += 1 }
+}
+
 final class CofreSinteticoDaCopia: Cofre, @unchecked Sendable {
     private let trava = NSLock()
     private var itens: [String: Data] = [:]
+    private var trancado = false
+    private var negando = false
+    private var quebrado = false
+    private var vezesPerguntado = 0
 
-    func ler(_ nome: String) throws -> Data? { trava.withLock { itens[nome] } }
-    func lerPerguntando(_ nome: String) throws -> Data? { try ler(nome) }
+    /// Como o Chaveiro diante de uma versão nova do app: o que já existe só abre perguntando.
+    func trancar() { trava.withLock { trancado = true } }
+    /// O Chaveiro indisponível, que não é recusa de acesso.
+    func quebrar() { trava.withLock { quebrado = true } }
+    /// A pessoa responde "Negar" no pedido do macOS.
+    func negar(_ valor: Bool) { trava.withLock { negando = valor } }
+    var perguntas: Int { trava.withLock { vezesPerguntado } }
+
+    func ler(_ nome: String) throws -> Data? {
+        try trava.withLock {
+            if quebrado, itens[nome] != nil { throw FalhaDoChaveiro(status: errSecNotAvailable) }
+            if trancado, itens[nome] != nil { throw FalhaDoChaveiro(status: errSecInteractionNotAllowed) }
+            return itens[nome]
+        }
+    }
+    func lerPerguntando(_ nome: String) throws -> Data? {
+        try trava.withLock {
+            guard trancado else { return itens[nome] }
+            vezesPerguntado += 1
+            if negando { throw FalhaDoChaveiro(status: errSecUserCanceled) }
+            return itens[nome]
+        }
+    }
     func guardar(_ dados: Data, em nome: String) { trava.withLock { itens[nome] = dados } }
     func apagar(_ nome: String) { _ = trava.withLock { itens.removeValue(forKey: nome) } }
     func nomes() -> [String] { trava.withLock { Array(itens.keys) } }

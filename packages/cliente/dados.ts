@@ -55,6 +55,7 @@ export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set([
   "mensagemGmail",
   "metadadosDaCopiaDoGoogle",
   "perguntaLivre",
+  "procurarCapas",
 ]);
 
 /**
@@ -73,6 +74,7 @@ export const CONSULTAS_DE_FORA: ReadonlySet<string> = new Set([
   "mensagemGmail",
   "metadadosDaCopiaDoGoogle",
   "perguntaLivre",
+  "procurarCapas",
 ]);
 
 export interface OpcoesDaConsulta {

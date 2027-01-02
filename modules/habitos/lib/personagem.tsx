@@ -112,11 +112,13 @@ const opcoes = [
 const campos: (keyof AparenciaDoPersonagem)[] = ["visible", ...opcoes.map(([campo]) => campo)];
 
 export function Vestuario({
+  semConta,
   inicial,
   consulta,
   acionador,
   fechar,
 }: {
+  semConta?: boolean;
   inicial: Visual;
   consulta: ReturnType<typeof usePersonagem>;
   acionador: HTMLElement;
@@ -158,7 +160,11 @@ export function Vestuario({
         consulta.alterar(() => novo);
         definirLido(novo);
         mudar(novo);
-        avisar("O visual mudou em outro aparelho. Confira as opções atualizadas antes de salvar.");
+        avisar(
+          semConta
+            ? "O visual mudou. Confira as opções antes de salvar."
+            : "O visual mudou em outro aparelho. Confira as opções atualizadas antes de salvar.",
+        );
         return;
       }
       if (recibo.result !== "applied") {

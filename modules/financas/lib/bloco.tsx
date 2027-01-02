@@ -99,7 +99,6 @@ export function ContasAPagarDoPainel() {
             {!mostrar.temContasBancarias && mostrar.linhas.length === 0 && mostrar.faltam === 0 ? (
               <div className="financas-painel-vazio">
                 <p>Qual é a próxima conta?</p>
-                <p>Escolha se quer receber um lembrete.</p>
                 <Botao variante="suave" onClick={(evento) => abrir(null, evento.currentTarget)}>
                   <Icone nome="mais" tamanho={16} /> Adicionar conta
                 </Botao>
@@ -157,7 +156,6 @@ export function ContasAPagarDoPainel() {
             modelo={
               <div className="financas-painel-vazio">
                 <p>Qual é a próxima conta?</p>
-                <p>Escolha se quer receber um lembrete.</p>
                 <Botao variante="suave">
                   <Icone nome="mais" tamanho={16} /> Adicionar conta
                 </Botao>

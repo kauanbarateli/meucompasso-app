@@ -53,8 +53,9 @@ type Configuracao = {
 const ANOTADA = "Anotei a chave e vou guardá-la longe deste aparelho.";
 const PRAZO_DE_INATIVIDADE_MS = 300_000;
 
-function useSituacaoDoCofre() {
+function useSituacaoDoCofre(perguntar = true) {
   return useConsulta("situacaoDoCofre", {
+    ligada: perguntar,
     mudaComDia: false,
     validade: 60_000,
     segurarEntrada: true,
@@ -79,16 +80,18 @@ function recusaDefinitiva(erro: unknown) {
 }
 
 /** Para quem decide uma vez só: falso até a situação do Cofre chegar, ou falhar. */
-export function useCofreRespondeu() {
-  const situacao = useSituacaoDoCofre();
+export function useCofreRespondeu(perguntar = true) {
+  const situacao = useSituacaoDoCofre(perguntar);
   return Boolean(situacao.dados || situacao.erro);
 }
 
-export function useCofreLiberado() {
-  const situacao = useSituacaoDoCofre();
+/** Quem já sabe que a conta está sem o Cofre passa `false`, e nada é perguntado. */
+export function useCofreLiberado(perguntar = true) {
+  const situacao = useSituacaoDoCofre(perguntar);
   // A tela aberta permanece montada para anunciar a perda antes de ocultar o acesso.
   const naTela = typeof location !== "undefined" && location.pathname === "/cofre";
-  return Boolean(situacao.dados && (naTela || !recusaDefinitiva(situacao.erro)));
+  // Sem perguntar, uma resposta antiga não mantém o Cofre no menu.
+  return Boolean(situacao.dados && (naTela || (perguntar && !recusaDefinitiva(situacao.erro))));
 }
 
 function sortearAte(limite: number) {
@@ -707,7 +710,13 @@ export function TelaDoCofre({
       <header className="cofre-cabecalho">
         <div>
           <h1 tabIndex={-1}>Cofre</h1>
-          <p>Espaço privado</p>
+          <p>
+            {passo === "aberto"
+              ? "Espaço privado"
+              : passo === "bloqueado" || passo === "acesso"
+                ? "Acesso protegido"
+                : "Proteção do Cofre"}
+          </p>
         </div>
         {passo === "aberto" && (
           <div className="cofre-acoes">
@@ -735,7 +744,7 @@ export function TelaDoCofre({
           </div>
         )}
         {situacao.dados && !situacao.erro && passo === "bloqueado" && (
-          <Botao onClick={iniciar}>
+          <Botao variante="contorno" onClick={iniciar}>
             <Icone nome="permissao" tamanho={16} />
             {rotulo}
           </Botao>
@@ -814,25 +823,22 @@ export function TelaDoCofre({
           </div>
         </>
       ) : (
-        <section
-          className={`cofre-cartao${passo === "bloqueado" ? " cofre-cartao--bloqueado" : ""}`}
-          aria-label="Acesso privado"
-        >
+        <section className="cofre-cartao" aria-label="Acesso privado">
           {passo === "bloqueado" && (
             <>
-              <span className="cofre-icone">
-                <Icone nome="permissao" />
-              </span>
+              <Icone nome="cofre" className="cofre-icone" />
               <h2>Cofre bloqueado</h2>
-              <p>O acesso ao Cofre é separado da sua conta.</p>
-              <p>
-                {confirmado
-                  ? "Use a senha própria do Cofre."
-                  : pendente
-                    ? "A configuração está pendente."
-                    : "Crie uma senha própria e guarde a chave de recuperação."}
-              </p>
-              <Botao className="cofre-acao-principal" onClick={iniciar}>
+              <div>
+                <p>O acesso ao Cofre é separado da sua conta.</p>
+                <p>
+                  {confirmado
+                    ? "Use a senha própria do Cofre."
+                    : pendente
+                      ? "A configuração está pendente."
+                      : "Crie uma senha própria e guarde a chave de recuperação."}
+                </p>
+              </div>
+              <Botao onClick={iniciar}>
                 <Icone nome="permissao-aberta" tamanho={16} />
                 {rotulo}
               </Botao>
@@ -884,13 +890,17 @@ export function TelaDoCofre({
           )}
           {passo === "acesso" && (
             <>
+              <Icone nome="cofre" className="cofre-icone" />
               <h2 ref={titulo} tabIndex={-1}>
                 Senha do Cofre
               </h2>
               <p>Digite a senha que você criou para o Cofre.</p>
-              <p>
-                Este aparelho pode não ter configurado este Cofre. Confirme que você o reconhece
-                antes de guardar itens.
+              <p className="cofre-atencao">
+                <Icone nome="aviso" tamanho={18} />
+                <span>
+                  Este aparelho pode não ter configurado este Cofre. Confirme que você o reconhece
+                  antes de guardar itens.
+                </span>
               </p>
               <Campo
                 spellCheck={false}
@@ -933,6 +943,7 @@ export function TelaDoCofre({
                   Voltar
                 </Botao>
                 <Botao carregando={ocupado} disabled={!senha} onClick={abrirCofre}>
+                  <Icone nome="permissao-aberta" tamanho={16} />
                   Desbloquear
                 </Botao>
               </div>
@@ -940,7 +951,7 @@ export function TelaDoCofre({
           )}
           {passo === "senha" && (
             <>
-              <p>Passo 1 de 3</p>
+              <p className="cofre-etapa">Passo 1 de 3</p>
               <h2 ref={titulo} tabIndex={-1}>
                 Crie a senha do Cofre
               </h2>
@@ -948,7 +959,11 @@ export function TelaDoCofre({
                 Use uma senha diferente da senha da conta com pelo menos {SENHA_MINIMA} caracteres.
                 Espaços podem ficar no meio da senha.
               </p>
-              {retomada && <p>A chave anterior será substituída ao gerar uma nova.</p>}
+              {retomada && (
+                <p className="cofre-atencao">
+                  A chave anterior será substituída ao gerar uma nova.
+                </p>
+              )}
               <Campo
                 spellCheck={false}
                 autoComplete="off"
@@ -986,7 +1001,7 @@ export function TelaDoCofre({
           )}
           {passo === "guardar" && (
             <>
-              <p>Passo 2 de 3</p>
+              <p className="cofre-etapa">Passo 2 de 3</p>
               <h2 ref={titulo} tabIndex={-1}>
                 Guarde a chave de recuperação
               </h2>
@@ -994,12 +1009,13 @@ export function TelaDoCofre({
                 Guarde-a longe deste aparelho e separada da senha. Esta é a única vez que você
                 poderá vê-la.
               </p>
-              {retomada && <p>A chave anterior não vale mais.</p>}
+              {retomada && <p className="cofre-atencao">A chave anterior não vale mais.</p>}
               <output className="cofre-chave" aria-label="Chave de recuperação">
                 <code>{revelada}</code>
               </output>
               <div className="cofre-acoes">
                 <Botao variante="contorno" onClick={() => void copiar()}>
+                  <Icone nome="copiar" tamanho={16} />
                   Copiar
                 </Botao>
                 <Botao variante="contorno" onClick={imprimir}>
@@ -1028,12 +1044,12 @@ export function TelaDoCofre({
           )}
           {passo === "confirmar" && (
             <>
-              <p>Passo 3 de 3</p>
+              <p className="cofre-etapa">Passo 3 de 3</p>
               <h2 ref={titulo} tabIndex={-1}>
                 Confirme a chave que guardou
               </h2>
               <p>Digite os dois grupos indicados.</p>
-              <div className="cofre-acoes">
+              <div className="cofre-grupos">
                 <Campo
                   spellCheck={false}
                   autoComplete="off"

@@ -47,6 +47,25 @@ describe("pacote do app de Mac", () => {
     expect(await readFile(join(pasta, path))).toEqual(original);
   });
 
+  it("monta as duas paletas com os traços originais e sem estilo interno", async () => {
+    const html = await readFile(join(pasta, "index.html"), "utf8");
+    expect(html).toContain('href="/assinatura-mac.css"');
+    const css = await readFile(join(pasta, "assinatura-mac.css"), "utf8");
+    const original = lerProduto().marca.assinatura;
+    if (!original) throw new Error("Assinatura ausente.");
+    const ler = (arquivo: string) => readFile(join(pasta, arquivo), "utf8");
+    const tracos = (svg: string) =>
+      svg.replace(/<style>[\s\S]*?<\/style>/, "").replace(/fill="[^"]+"/g, "");
+    const desenho = tracos(await ler(original));
+    for (const tema of ["claro", "grafite"]) {
+      const arquivo = `assinatura-${tema}.svg`;
+      expect(css).toContain(arquivo);
+      const svg = await ler(arquivo);
+      expect(svg).not.toContain("<style");
+      expect(tracos(svg)).toEqual(desenho);
+    }
+  });
+
   it("copia o aviso de cada biblioteca de terceiro que leva", async () => {
     const avisos = await readFile(join(pasta, "licencas.txt"), "utf8");
     const pacotes = new Set(

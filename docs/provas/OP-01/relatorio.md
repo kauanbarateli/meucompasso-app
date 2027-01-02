@@ -36,6 +36,8 @@ Não documentado pela Vercel, e por isso só a conta confirma: se `lastAliasRequ
 
 O inventário que veio com a privacidade compara o catálogo, coluna por coluna, com o que o código declara. Rodado pela versão anterior contra uma coluna nova, reprovou 4 testes: toda publicação que acrescentasse coluna pararia. Ele sai da compatibilidade (`tests/oficina.test.ts`, vermelho antes); a `isolamento.banco` continua e passou com a coluna nova. Não se mediu tabela nova: a lista exata de políticas da `isolamento.banco` pode reprovar uma que o executor da fila precise atravessar.
 
+**Tabela nova, medida em 30/12/2026.** A versão no ar, contra um esquema com duas tabelas novas (`menu_preferences` e `habit_characters`), reprovou três testes além do inventário: `inventario-exclusao.banco`, `eliminacao-com-dados.banco` e o caso "não mostra a B nem deixa B mexer em linha de A" da `isolamento.banco`. Os três pedem que o código conheça cada tabela. Com um exemplar de cada tabela nova, a mesma versão passou nos dois últimos, na exclusão da conta e no resto da `isolamento.banco`, três vezes seguidas: ela isola e apaga as linhas novas. Por isso os três saem da compatibilidade. Neste Mac, com carga de 24 a 41, outros testes da mesma rodada estouraram 20 e 25 s, e passaram no GitHub: a compatibilidade ganhou a folga do `verificar`.
+
 ## Lista de exceções das migrações
 
 | Item | Prova | Resultado |

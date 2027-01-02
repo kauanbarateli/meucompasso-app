@@ -1,4 +1,4 @@
-/** Esqueci a senha e "Confira seu e-mail" (quadros 102-26813 e 139-5255). */
+/** Esqueci a senha e "Confira seu e-mail". */
 import { Botao, Campo, Icone, useHidratado } from "@app/ui";
 import { type FormEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { MolduraDaEntrada } from "./moldura.tsx";
@@ -74,7 +74,7 @@ export function RecuperarSenha({
       topo={{
         voltar: voltarPara("entrar", irPara),
         rotulo: recebido ? "Recuperar acesso" : "Sua conta",
-        acao: (
+        acao: irPara && (
           <Caminho para="entrar" irPara={irPara}>
             <Icone nome="seta" tamanho={16} />
             Já tenho conta
@@ -121,7 +121,7 @@ export function RecuperarSenha({
             </span>
           </p>
           <div className="moldura-acoes">
-            <Botao variante="contorno" onClick={() => receber(false)}>
+            <Botao variante={irPara ? "contorno" : "horizonte"} onClick={() => receber(false)}>
               Conferir o endereço
             </Botao>
             <Caminho para="entrar" irPara={irPara}>

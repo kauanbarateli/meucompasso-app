@@ -30,8 +30,10 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       version: "tecnico",
       effective_from: "tecnico",
       weekly_target: "texto",
+      week_days: "texto",
     },
-    guarda: "Quantas vezes por semana é a meta de cada hábito, e desde quando.",
+    guarda:
+      "Quantas vezes por semana e, se você escolher, em que dias é a meta de cada hábito, e desde quando.",
     para: "Dizer se cada semana foi cumprida, com a meta que valia nela.",
     prazo: "Enquanto a conta existir. Mudar a meta de novo na mesma semana troca o valor dela.",
     recebe,

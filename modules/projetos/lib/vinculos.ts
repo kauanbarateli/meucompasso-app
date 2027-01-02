@@ -24,6 +24,7 @@ import {
   semEntrada,
   VINCULOS,
 } from "../contrato.ts";
+import { aceitaVinculo, RECUSAS_DE_VINCULO } from "../dominio.ts";
 import { projetoGuardado, projetosVivos } from "./leitura.ts";
 import { montarEscolha, montarGrupos, montarProjetosDoRegistro } from "./montagem.ts";
 import { tabelas } from "./tabelas.ts";
@@ -33,12 +34,7 @@ const momento = (quando: Date | string) => instante(new Date(quando).toISOString
 /** Reservado ao aplicativo: as leituras trazem títulos de outros módulos. */
 const RESERVADO = { soNoAplicativo: true } as const;
 
-const recusas = {
-  projeto: { code: "projeto_indisponivel", message: "Este projeto não está disponível." },
-  // De outra conta, inexistente ou excluído: a mesma resposta.
-  registro: { code: "registro_indisponivel", message: "Este registro não está disponível." },
-  repetido: { code: "ja_vinculado", message: "Este registro já está no projeto." },
-} satisfies Record<string, Impedimento>;
+const recusas = RECUSAS_DE_VINCULO satisfies Record<string, Impedimento>;
 
 const linhas = (contexto: Contexto) =>
   tabelas(contexto)
@@ -68,8 +64,7 @@ const ocupado = (contexto: Contexto, projeto: string, tipo: string, alvo: string
     .executeTakeFirst();
 
 async function projetoAberto(contexto: Contexto, id: string) {
-  const lido = await projetoGuardado(contexto, id as Id);
-  return Boolean(lido && !lido.deleted_at && !lido.archived);
+  return aceitaVinculo(await projetoGuardado(contexto, id as Id));
 }
 
 const vinculo: Entidade = {

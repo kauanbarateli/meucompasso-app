@@ -6,6 +6,7 @@ import { Botao, Icone } from "@app/ui";
 import { useState } from "react";
 import {
   diasDaSemana,
+  diasEm,
   type HabitoNaRotina,
   type LinhasDaRotina,
   montarSemana,
@@ -14,17 +15,23 @@ import {
   sequencia,
 } from "../dominio.ts";
 import { Setas } from "./calendario.tsx";
-import { CaixaDoDia, IconeDoHabito, LegendaDoEstudo, type Marcar } from "./pecas.tsx";
+import {
+  CaixaDoDia,
+  IconeDoHabito,
+  LegendaDoEstudo,
+  LegendaDosDias,
+  type Marcar,
+} from "./pecas.tsx";
 import { JanelaDaRotina } from "./personagem.tsx";
 import {
   comecaEm,
   diaAbreviado,
   intervaloDaSemana,
+  metaDita,
   nomeDoDia,
   numeroDoDia,
   registros,
   textoDaSequencia,
-  vezesPorSemana,
 } from "./textos.ts";
 
 function historico(rotina: Rotina, linhas: LinhasDaRotina, segunda: DiaCivil): HabitoNaRotina[] {
@@ -45,17 +52,15 @@ function historico(rotina: Rotina, linhas: LinhasDaRotina, segunda: DiaCivil): H
         ...h,
         ...semana,
         dias,
+        escolhidos: diasEm(linha, segunda),
         pausado: semana.resultado === "pausada",
         sequencia: sequencia(conjunto, domingo),
       },
     ];
   });
 }
-function extras(h: HabitoNaRotina) {
-  return Math.max(0, h.feitas - h.meta);
-}
 function quantidade(h: HabitoNaRotina) {
-  const aMais = extras(h);
+  const aMais = h.extras;
   return (
     <span className="habito-contagem">
       {h.resultado === "pausada" ? (
@@ -109,8 +114,8 @@ export function Semana({
   const avaliados = lista.filter((h) => h.resultado !== "pausada" && h.resultado !== "por_comecar");
   const cumpridas = avaliados.filter((h) => h.resultado === "cumprida").length;
   const metas = `${cumpridas} de ${avaliados.length} ${avaliados.length === 1 ? "meta cumprida" : "metas cumpridas"}`;
-  const extrasDaSemana = lista.reduce((n, h) => n + extras(h), 0);
-  const quantidadeDaSemana = lista.reduce((n, h) => n + h.feitas, 0);
+  const extrasDaSemana = lista.reduce((n, h) => n + h.extras, 0);
+  const quantidadeDaSemana = lista.reduce((n, h) => n + Math.min(h.feitas, h.meta) + h.extras, 0);
   const periodo = intervaloDaSemana(dias);
   return (
     <section className="habitos-rotina">
@@ -179,7 +184,7 @@ export function Semana({
                           >
                             {h.nome}
                           </button>
-                          <span className="leitor">{vezesPorSemana(h.meta)}</span>
+                          <span className="leitor">{metaDita(h)}</span>
                           <span className="habito-sequencia">
                             <span className="habito-sequencia-conteudo">
                               {h.pausado
@@ -237,6 +242,7 @@ export function Semana({
         </div>
       </div>
       <LegendaDoEstudo habitos={lista} />
+      <LegendaDosDias habitos={lista} />
       {rever && (
         <JanelaDaRotina titulo="Rever a semana" acionador={rever} fechar={() => abrir(null)}>
           <h3>{periodo}</h3>

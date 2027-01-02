@@ -40,7 +40,7 @@ function pendencia(
   };
 }
 
-function visao(campos: Record<string, boolean>, pendencias: Pendencia[] = []): Visao {
+function visao(campos: Record<string, boolean | number>, pendencias: Pendencia[] = []): Visao {
   return {
     registros: [
       {
@@ -95,6 +95,25 @@ describe("hábitos na cópia", () => {
     expect(
       await detalheDoHabito(leitura, { id: identificador(ID) }, { agora, fuso: zona }),
     ).toMatchObject({ weekly_target: 3, paused: false, archived: false });
+  });
+
+  test("os dias escolhidos vêm com a meta da mesma data", async () => {
+    const leitura = leituraDosHabitosDoMotor(
+      visao({ goal_2026_03_16: 2, weekdays_2026_03_16: 10 }),
+    );
+    expect(await rotinaDeHabitos(leitura, { agora, fuso: zona })).toMatchObject({
+      habitos: [
+        {
+          metas: [
+            { desde: "2026-03-02", vezes: 3 },
+            { desde: "2026-03-16", vezes: 2, escolhidos: 10 },
+          ],
+        },
+      ],
+    });
+    expect(
+      await detalheDoHabito(leitura, { id: identificador(ID) }, { agora, fuso: zona }),
+    ).toMatchObject({ weekly_target: 2, week_days: 10 });
   });
 
   test("a marca parada não aparece no dia, e a que espera envio aparece", async () => {

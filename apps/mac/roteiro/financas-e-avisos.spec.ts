@@ -174,3 +174,67 @@ test("a janela de Finanças conserva a edição ao cancelar o descarte no Mac", 
   await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toHaveCount(0);
 });
+
+test("o nome com número da conta a pagar só aparece com os valores à mostra", async ({ page }) => {
+  await page.goto("/tarefas");
+  await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
+  // A Central do serviço simulado é vazia: aqui ela ganha uma conta, à mostra ou não.
+  await page.evaluate(() => {
+    const controle = window as typeof window & { contaAVista?: boolean };
+    controle.contaAVista = true;
+    type Pedido = { type: string; name?: string; queries?: { name: string }[] };
+    type Lida = { proximos?: unknown[]; data?: Lida };
+    const ponte = (
+      window as unknown as {
+        webkit: {
+          messageHandlers: {
+            ponte: { postMessage: (pedido: Pedido) => Promise<{ data?: unknown }> };
+          };
+        };
+      }
+    ).webkit.messageHandlers.ponte;
+    const enviar = ponte.postMessage.bind(ponte);
+    const comConta = (lida: Lida) => {
+      const central = lida.data ?? lida;
+      central.proximos = [
+        {
+          id: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+          version: 1,
+          tipo: "contaapagar",
+          item: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+          titulo: "Parcela 2 de 12",
+          horario: "2026-03-17T12:00:00.000Z",
+          devido: "2026-03-17T12:00:00.000Z",
+          adiado: false,
+          atrasado: false,
+          visto: false,
+          ...(controle.contaAVista && { valoresAVista: true }),
+        },
+      ];
+    };
+    ponte.postMessage = async (pedido) => {
+      const resposta = await enviar(pedido);
+      if (pedido.type === "consultar" && pedido.name === "centralDeAvisos")
+        comConta(resposta.data as Lida);
+      if (pedido.type === "consultarLote")
+        pedido.queries?.forEach(({ name }, indice) => {
+          const parte = (resposta.data as { data?: Lida }[])[indice];
+          if (name === "centralDeAvisos" && parte?.data) comConta(parte.data);
+        });
+      return resposta;
+    };
+  });
+  const sino = page.getByRole("button", { name: "Avisos", exact: true });
+  const central = page.getByRole("dialog", { name: "Central de avisos" });
+  await sino.click();
+  await expect(central.getByRole("button", { name: /Parcela 2 de 12/ })).toBeVisible();
+  await central.getByRole("button", { name: "Fechar" }).click();
+  await expect(central).toBeHidden();
+
+  await page.evaluate(() => {
+    (window as typeof window & { contaAVista?: boolean }).contaAVista = false;
+  });
+  await sino.click();
+  await expect(central.getByRole("button", { name: /Conta a pagar/ })).toBeVisible();
+  await expect(central.getByText("Parcela 2 de 12")).toHaveCount(0);
+});

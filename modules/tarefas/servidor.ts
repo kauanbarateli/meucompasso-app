@@ -31,17 +31,21 @@ import {
 } from "./contrato.ts";
 import {
   type AcaoDaTarefa,
+  DIAS_DAS_EXCLUIDAS,
   type LinhasDeHoje,
+  limiteDasExcluidas,
   montarListaDeTarefas,
   montarTarefasDeHoje,
   montarTarefasDoSeuDia,
+  recusaDaRestauracaoEditada,
+  recusaDaSituacao,
   recusaDaTarefa,
   SITUACOES,
+  SITUACOES_ABERTAS,
   type Situacao,
   type Tarefa,
   type TarefaDeOrigem,
   type TarefaDoDia,
-  transicaoDaTarefa,
 } from "./dominio.ts";
 import { criarTarefaProposta } from "./lib/acoes-propostas.ts";
 import { tarefa, tarefaParaRestaurar } from "./lib/entidade.ts";
@@ -193,13 +197,7 @@ function mudancaDeSituacao(
     campos,
     async impedimento(contexto, id) {
       const atual = await tarefa.ler(contexto, id);
-      const situacao = atual?.campos.status as Situacao | undefined;
-      if (!situacao || situacao === destino || transicaoDaTarefa(situacao, acao) === destino)
-        return null;
-      return {
-        code: "situacao_invalida",
-        message: "Essa mudança de situação não está disponível.",
-      };
+      return recusaDaSituacao(atual?.campos.status as Situacao | undefined, acao, destino);
     },
   };
 }
@@ -231,9 +229,7 @@ const restaurarTarefaEditada: ComandoComImpedimento = {
   campos: restauracaoComEdicao,
   async impedimento(contexto, id) {
     const atual = await tarefaParaRestaurar.ler(contexto, id);
-    return atual?.campos.deleted === true
-      ? null
-      : { code: "versao_antiga", message: "A tarefa mudou. Confira novamente." };
+    return recusaDaRestauracaoEditada(atual?.campos.deleted === true);
   },
 };
 
@@ -330,8 +326,6 @@ const detalheDaTarefa: Consulta<{ id: string }, Tarefa | undefined> = {
   montar: (linha) => linha ?? null,
 };
 
-const PRAZO_DAS_EXCLUIDAS = 30;
-
 const projetarTarefasNaCopia = (contexto: Contexto) =>
   tarefasDoTitular(contexto, "todas").select([
     "completed_at",
@@ -344,9 +338,7 @@ const projetarTarefasNaCopia = (contexto: Contexto) =>
 const tarefasNaCopia = parteDaContaPorId(
   "tarefas",
   (contexto) => {
-    const corte = new Date(
-      Date.parse(contexto.agora) - PRAZO_DAS_EXCLUIDAS * 24 * 60 * 60 * 1000,
-    ).toISOString();
+    const corte = limiteDasExcluidas(contexto.agora);
     return projetarTarefasNaCopia(contexto).where((e) =>
       e.or([e("deleted_at", "is", null), e("deleted_at", ">", corte)]),
     );
@@ -485,7 +477,7 @@ export async function lerTarefasAbertas(
       .clearSelect()
       .select("id")
       .where("id", "in", [...lote])
-      .where("status", "in", ["open", "in_progress", "paused"])
+      .where("status", "in", [...SITUACOES_ABERTAS])
       .execute();
     for (const linha of linhas) abertas.add(linha.id as Id);
   }
@@ -591,7 +583,7 @@ const tarefasBase = definirServidor({
     },
   ],
   excluidos: {
-    prazoEmDias: PRAZO_DAS_EXCLUIDAS,
+    prazoEmDias: DIAS_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {
       const banco = tabelas(contexto);
       const antigas = banco
@@ -792,13 +784,16 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
 export const tarefasNoServidor = tarefasBase;
 
 /** A composição usa a mesma ordenação das tarefas próprias ao posicionar outra origem. */
-export { planejarOrdemNoQuadro } from "./dominio.ts";
+export {
+  LIMITE_DA_REDISTRIBUICAO,
+  planejarMovimentoDoQuadro,
+  planejarOrdemNoQuadro,
+} from "./dominio.ts";
 export {
   criarTarefaDeRegra,
   retirarTarefaDeRegra,
   type SeguidoresDeTarefas,
 } from "./lib/de-regra.ts";
-export { LIMITE_DA_REDISTRIBUICAO, planejarMovimentoDoQuadro } from "./lib/quadro-servidor.ts";
 export async function lerQuadroPessoal(contexto: Contexto) {
   const linhas = await tarefasComPosicao(contexto)
     .clearSelect()

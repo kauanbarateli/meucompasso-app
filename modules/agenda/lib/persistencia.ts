@@ -9,22 +9,19 @@ import type {
   Impedimento,
 } from "@app/servidor/modulo";
 import { type ColumnType, type Kysely, type RawBuilder, sql } from "kysely";
-import { diaDaChaveDaExcecao, LIMITE_DE_RESERVAS_DA_TAREFA, quandoDoComando } from "../contrato.ts";
+import { LIMITE_DE_RESERVAS_DA_TAREFA } from "../contrato.ts";
+import type { HorarioComHora, ReservaDeTempo } from "../dominio.ts";
 import {
-  type DefinicaoDeEvento,
-  type Excecao,
-  type HorarioComHora,
-  LIMITE_DE_EXCECOES,
-  ocorreEm,
-  type Quando,
-  quandoDoEvento,
-  type ReservaDeTempo,
-} from "../dominio.ts";
+  camposDoEvento,
+  type DefinicaoGravada,
+  definicaoEditada,
+  definicaoNormalizada,
+  definicaoNova,
+  periodoDoCompromisso,
+  recusaDaOcorrencia,
+} from "./gravado.ts";
 
 export const DIAS_PARA_DESFAZER = 30;
-
-// A versão das exceções acompanha a última mudança delas, dentro do mesmo JSON já migrado.
-type DefinicaoGravada = DefinicaoDeEvento & { exceptions_version?: number };
 
 type CompromissoGravado = DefinicaoGravada | ReservaDeTempo;
 export const eReserva = (definicao: CompromissoGravado): definicao is ReservaDeTempo =>
@@ -57,24 +54,7 @@ const alterar = (contexto: Contexto, id: Id) =>
     .where("id", "=", id);
 
 function gravavel(definicao: CompromissoGravado) {
-  if (eReserva(definicao)) {
-    return {
-      definition: JSON.stringify(definicao),
-      first_on: definicao.schedule.date,
-      last_on: definicao.schedule.date,
-    };
-  }
-  const inicio = definicao.schedule.date;
-  const fim = definicao.recurrence ? definicao.recurrence.until : inicio;
-  let first_on = inicio;
-  let last_on = fim;
-  for (const excecao of definicao.exceptions) {
-    const data = excecao.replacement?.schedule.date;
-    if (!data) continue;
-    if (data < first_on) first_on = data;
-    if (last_on && data > last_on) last_on = data;
-  }
-  return { definition: JSON.stringify(definicao), first_on, last_on };
+  return { definition: JSON.stringify(definicao), ...periodoDoCompromisso(definicao) };
 }
 
 const filtroDeReserva = sql<boolean>`definition ? 'task_id'`;
@@ -114,16 +94,6 @@ async function inserirCompromisso(
     .execute();
 }
 
-export function definicaoNormalizada(gravada: DefinicaoGravada) {
-  const { exceptions_version: _versao, ...definicao } = gravada;
-  return {
-    ...definicao,
-    ...quandoDoEvento(definicao),
-    location: definicao.location ?? "",
-    description: definicao.description ?? "",
-  };
-}
-
 export async function detalheDoTitular(contexto: Contexto, id: Id) {
   const linha = await eventoAtivo(contexto, id)
     .select(["id", "version", "definition"])
@@ -157,11 +127,26 @@ export const reservasAtivasDaTarefa = (contexto: Contexto, tarefa: Id) =>
     .execute();
 
 export const compromissosNaJanela = (contexto: Contexto, desde: DiaCivil, ate: DiaCivil) =>
+  compromissosNasJanelas(contexto, [{ desde, ate }]);
+
+/** Os que podem cair em qualquer das janelas, numa leitura só. */
+export const compromissosNasJanelas = (
+  contexto: Contexto,
+  janelas: readonly { desde: DiaCivil; ate: DiaCivil }[],
+) =>
   linhas(contexto)
     .select(["id", "definition"])
     .where("deleted_at", "is", null)
-    .where("first_on", "<=", ate)
-    .where((e) => e.or([e("last_on", "is", null), e("last_on", ">=", desde)]))
+    .where((e) =>
+      e.or(
+        janelas.map(({ desde, ate }) =>
+          e.and([
+            e("first_on", "<=", ate),
+            e.or([e("last_on", "is", null), e("last_on", ">=", desde)]),
+          ]),
+        ),
+      ),
+    )
     .orderBy("id")
     .execute();
 
@@ -178,42 +163,6 @@ export const temCompromissoAdiante = async (contexto: Contexto, dia: DiaCivil) =
 export const eventoProprioExiste = async (contexto: Contexto, id: Id) =>
   (await eventoAtivo(contexto, id).select("id").executeTakeFirst()) !== undefined;
 
-function camposDoEvento(gravada: DefinicaoGravada, versao: number): Campos {
-  const { title, category, location, description, exceptions } = definicaoNormalizada(gravada);
-  const porDia = exceptions.map(({ original_date, replacement }) => [
-    `exception_${original_date.replaceAll("-", "_")}`,
-    { replacement },
-  ]);
-  return {
-    title,
-    category,
-    location,
-    description,
-    quando: quandoDoEvento(gravada),
-    exceptions_version: gravada.exceptions_version ?? 0,
-    delete_version: versao,
-    excluido: false,
-    ...Object.fromEntries(porDia),
-  };
-}
-
-function mudancaDeExcecao(campos: Campos) {
-  for (const [chave, valor] of Object.entries(campos)) {
-    const data = diaDaChaveDaExcecao(chave);
-    if (data) return { data, valor: valor as Pick<Excecao, "replacement"> | null };
-  }
-  return null;
-}
-
-function atualizarExcecoes(definicao: DefinicaoDeEvento, campos: Campos) {
-  if (campos.exceptions_version === null) return [];
-  const mudanca = mudancaDeExcecao(campos);
-  if (!mudanca) return definicao.exceptions;
-  const exceptions = definicao.exceptions.filter((e) => e.original_date !== mudanca.data);
-  if (mudanca.valor) exceptions.push({ original_date: mudanca.data, ...mudanca.valor });
-  return exceptions.sort((a, b) => a.original_date.localeCompare(b.original_date));
-}
-
 export const evento: Entidade = {
   tipo: "evento",
   async ler(contexto, id) {
@@ -229,16 +178,7 @@ export const evento: Entidade = {
     };
   },
   async inserir(contexto, id, alteracao) {
-    const { campos } = alteracao;
-    const definition = {
-      title: campos.title as string,
-      category: campos.category as DefinicaoDeEvento["category"],
-      location: campos.location as string,
-      description: campos.description as string,
-      ...(campos.quando as Quando),
-      exceptions: [],
-    };
-    await inserirCompromisso(contexto, id, definition, alteracao);
+    await inserirCompromisso(contexto, id, definicaoNova(alteracao.campos), alteracao);
   },
   async atualizar(contexto, id, { versao, campos, agora, canal }) {
     const mudanca = { version: versao, changed_at: agora, changed_channel: canal };
@@ -251,21 +191,7 @@ export const evento: Entidade = {
     // O caminho comum trava a conta. A edição aplica só os campos enviados à linha atual.
     const atual = await detalheDoTitular(contexto, id);
     if (!atual) throw new Error("Evento ausente durante a alteração.");
-    const anterior = atual.definition;
-    const exceptions = atualizarExcecoes(anterior, campos);
-    const mudouExcecoes =
-      exceptions !== anterior.exceptions &&
-      (exceptions.length > 0 || anterior.exceptions.length > 0);
-    const definition: DefinicaoGravada = {
-      ...anterior,
-      ...(campos.quando as Quando | undefined),
-      title: (campos.title as string | undefined) ?? anterior.title,
-      location: (campos.location as string | undefined) ?? anterior.location,
-      description: (campos.description as string | undefined) ?? anterior.description,
-      category: (campos.category as DefinicaoDeEvento["category"] | undefined) ?? anterior.category,
-      exceptions,
-      exceptions_version: mudouExcecoes ? versao : atual.exceptions_version,
-    };
+    const definition = definicaoEditada(atual, campos, versao);
     await alterar(contexto, id)
       .set({ ...gravavel(definition), ...mudanca })
       .execute();
@@ -362,27 +288,7 @@ export async function impedimentoDaOcorrencia(
   id: Id,
   campos: Campos,
 ): Promise<Impedimento | null> {
-  const atual = await detalheDoTitular(contexto, id);
-  const mudanca = mudancaDeExcecao(campos);
-  if (!atual || !mudanca)
-    return { code: "invalido", message: "Confira a ocorrência e tente de novo." };
-  const { definition } = atual;
-  const quando = quandoDoComando.parse(quandoDoEvento(definition));
-  if (
-    !definition.recurrence ||
-    !ocorreEm(definition, mudanca.data) ||
-    JSON.stringify(quando) !== JSON.stringify(campos.quando)
-  ) {
-    return { code: "invalido", message: "Confira a ocorrência e tente de novo." };
-  }
-  const existe = definition.exceptions.some((e) => e.original_date === mudanca.data);
-  if (mudanca.valor && !existe && definition.exceptions.length >= LIMITE_DE_EXCECOES) {
-    return {
-      code: "invalido",
-      message: `A série já tem ${LIMITE_DE_EXCECOES} exceções. Desfaça uma exceção existente para alterar outro dia.`,
-    };
-  }
-  return null;
+  return recusaDaOcorrencia((await detalheDoTitular(contexto, id))?.definition, campos);
 }
 
 export async function exportarAgenda(contexto: Contexto) {

@@ -1,4 +1,4 @@
-/** Criar conta em dois passos (quadros 102-26815, 102-26817 e 102-26823). */
+/** Criar conta em dois passos sem desmontar os campos já preenchidos. */
 import { type Fuso, instante, opcoesDeFuso, fuso as regiaoValida } from "@app/base/tempo";
 import {
   Botao,
@@ -46,7 +46,6 @@ export function CriarConta({
   documentos,
   textos,
   criar,
-  nota,
   apagarAoEnviar = false,
   cancelar,
 }: LadoDaEntrada & {
@@ -62,8 +61,6 @@ export function CriarConta({
    */
   // biome-ignore lint/suspicious/noConfusingVoidType: quem não tem como desistir responde sem nada.
   criar(dados: DadosDoCadastro): Promise<void | "desistiu">;
-  /** O que só o app diz sobre guardar o acesso. */
-  nota?: ReactNode;
   /** No app a senha sai da tela assim que é enviada. */
   apagarAoEnviar?: boolean;
   /** Desiste do pedido a caminho, quando há como. */
@@ -216,6 +213,12 @@ export function CriarConta({
     </p>
   );
 
+  const jaTenhoConta = (
+    <Caminho para="entrar" irPara={irPara}>
+      Já tenho conta <Icone nome="seta" tamanho={16} />
+    </Caminho>
+  );
+
   return (
     <MolduraDaEntrada
       marca={marca}
@@ -223,12 +226,7 @@ export function CriarConta({
       topo={{
         voltar: passo === 1 ? voltarPara("entrar", irPara) : () => mudarDePasso(1),
         rotulo: "Sua conta",
-        acao: (
-          <Caminho para="entrar" irPara={irPara}>
-            <Icone nome="seta" tamanho={16} />
-            Já tenho conta
-          </Caminho>
-        ),
+        acao: irPara && jaTenhoConta,
       }}
       chave={String(passo)}
       titulo={
@@ -398,13 +396,7 @@ export function CriarConta({
           </div>
         )}
       </form>
-      {passo === 1 && (
-        <p className="moldura-aviso">
-          <Icone nome="mail" tamanho={16} />
-          <span>Você conecta o Google e o ClickUp depois, se quiser.</span>
-        </p>
-      )}
-      {nota && <p className="moldura-nota">{nota}</p>}
+      {!irPara && <div className="moldura-acao">{jaTenhoConta}</div>}
     </MolduraDaEntrada>
   );
 }

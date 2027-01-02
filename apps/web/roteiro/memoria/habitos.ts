@@ -3,9 +3,12 @@
 import type { DiaCivil } from "@app/base/tempo";
 import type { Operacao } from "@app/cliente/dados";
 import {
+  diasEm,
   type HabitoGuardado,
   type IconeDoHabito,
+  metaEm,
   type Parada,
+  quantosDias,
   segundaDaSemana,
 } from "@app/habitos/dominio";
 
@@ -17,9 +20,18 @@ const DIA = /^day_(\d{4})_(\d{2})_(\d{2})$/;
 const aberta = (habito: HabitoEmMemoria, motivo: Parada["motivo"]) =>
   habito.paradas.some((parada) => parada.motivo === motivo && parada.ate === null);
 
-function comMeta(habito: HabitoEmMemoria, vezes: number, hoje: DiaCivil) {
+/** Como o serviço: só a quantidade, sem os dias, tira os dias. */
+function comMeta(habito: HabitoEmMemoria, changes: Operacao["changes"], hoje: DiaCivil) {
   const desde = segundaDaSemana(hoje);
-  return [...habito.metas.filter((meta) => meta.desde !== desde), { desde, vezes }];
+  const pedida = changes.weekly_target?.next as number | undefined;
+  const escolhidos =
+    (changes.week_days?.next as number | undefined) ??
+    (pedida === undefined ? diasEm(habito, hoje) : 0);
+  const vezes = escolhidos ? quantosDias(escolhidos) : (pedida ?? metaEm(habito, hoje));
+  return [
+    ...habito.metas.filter((meta) => meta.desde !== desde),
+    { desde, vezes, ...(escolhidos > 0 && { escolhidos }) },
+  ];
 }
 
 function parar(habito: HabitoEmMemoria, motivo: Parada["motivo"], parado: boolean, hoje: DiaCivil) {
@@ -45,13 +57,20 @@ export function aplicarAoHabito(
       nome: changes.name?.next as string,
       icone: changes.icon?.next as IconeDoHabito,
       inicio: hoje,
-      metas: [{ desde: segundaDaSemana(hoje), vezes: changes.weekly_target?.next as number }],
+      metas: [
+        {
+          desde: segundaDaSemana(hoje),
+          vezes: changes.weekly_target?.next as number,
+          ...(changes.week_days && { escolhidos: changes.week_days.next as number }),
+        },
+      ],
       paradas: [],
       marcas: [],
     });
     return 1;
   }
   if (!habito || observed_version === null) return null;
+  if (changes.weekly_target || changes.week_days) habito.metas = comMeta(habito, changes, hoje);
   for (const [campo, { next }] of Object.entries(changes)) {
     const dia = DIA.exec(campo);
     if (dia) {
@@ -59,8 +78,7 @@ export function aplicarAoHabito(
       habito.marcas = [...habito.marcas.filter((outro) => outro !== qual), ...(next ? [qual] : [])];
     } else if (campo === "name") habito.nome = next as string;
     else if (campo === "icon") habito.icone = next as IconeDoHabito;
-    else if (campo === "weekly_target") habito.metas = comMeta(habito, next as number, hoje);
-    else {
+    else if (campo === "paused" || campo === "archived") {
       const motivo = campo === "paused" ? "pausa" : "arquivo";
       if (aberta(habito, motivo) !== next) {
         habito.paradas = parar(habito, motivo, next === true, hoje);

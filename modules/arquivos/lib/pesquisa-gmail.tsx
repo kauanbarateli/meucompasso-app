@@ -1,7 +1,7 @@
 "use client";
 
 import { useCliente } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Campo, Lista, Selecao } from "@app/ui";
+import { avisoSemServico, Botao, Campo, Icone, Lista, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { prepararResposta } from "../dominio.ts";
 import { ComporGmail } from "./compor-gmail.tsx";
@@ -258,18 +258,23 @@ export function PesquisaGmail({
   if (!visivel)
     return temRascunhos ? (
       <Botao variante="contorno" onClick={() => mudarComposicao("nova")}>
+        <Icone nome="mail" tamanho={16} />
         Rascunhos do Gmail
       </Botao>
     ) : null;
   if (!aberta)
     return (
       <Botao variante="contorno" className="drive-gmail" onClick={() => void abrirPesquisa()}>
+        <Icone nome="mail" tamanho={16} />
         Pesquisar no Gmail
       </Botao>
     );
   return (
     <section className="drive-gmail-painel" aria-labelledby={`${id}-titulo`}>
-      <h2 id={`${id}-titulo`}>Pesquisar no Gmail</h2>
+      <div className="gmail-titulo">
+        <Icone nome="mail" />
+        <h2 id={`${id}-titulo`}>Pesquisar no Gmail</h2>
+      </div>
       <p>
         O acesso ao Gmail é restrito. Autorize cada conta em Ajustes, Contas e conexões. Nada é
         indexado nem guardado aqui.
@@ -364,7 +369,7 @@ export function PesquisaGmail({
       )}
       {resultado?.resultados.map((conta) => (
         <section className="gmail-conta" key={conta.conta}>
-          <h3>{conta.nome}</h3>
+          <h3>Gmail · {conta.nome}</h3>
           {conta.falha && (
             <p role="status">
               {conta.falha === "sem_permissao"
@@ -380,17 +385,24 @@ export function PesquisaGmail({
           {conta.cortada && (
             <p>Aparecem as mensagens mais recentes. Refine a pesquisa para ver outras.</p>
           )}
-          <Lista className="gmail-linhas" compacta>
+          <Lista className="gmail-linhas gmail-mensagens" compacta>
             {conta.mensagens.map((item) => (
               <li key={item.id}>
-                <Botao
-                  variante="texto"
-                  disabled={ocupado}
-                  onClick={() => void ler(conta.conta, item.id)}
-                >
-                  {item.assunto || "Sem assunto"}
-                </Botao>{" "}
-                · {item.remetente} · {item.data} {item.anexos.length > 0 && "· Com anexo"}
+                <Icone nome="mail" tamanho={18} />
+                <div>
+                  <Botao
+                    variante="texto"
+                    disabled={ocupado}
+                    onClick={() => void ler(conta.conta, item.id)}
+                  >
+                    {item.assunto || "Sem assunto"}
+                  </Botao>
+                  <span>
+                    {item.remetente} · {item.data}
+                    {item.anexos.length > 0 && " · Com anexo"}
+                  </span>
+                </div>
+                <Icone nome="avancar" tamanho={16} />
               </li>
             ))}
           </Lista>
@@ -398,49 +410,54 @@ export function PesquisaGmail({
       ))}
       {mensagem && (
         <section className="gmail-mensagem" aria-label="Mensagem">
-          <h3>{mensagem.assunto || "Sem assunto"}</h3>
-          <p>
-            {mensagem.remetente} · {mensagem.data}
-          </p>
-          {mensagem.resposta && (
-            <div className="gmail-acoes">
-              <Botao variante="contorno" onClick={() => mudarComposicao("responder")}>
-                Responder
-              </Botao>
-              <Botao variante="contorno" onClick={() => mudarComposicao("todos")}>
-                Responder a todos
-              </Botao>
+          <div className="gmail-mensagem-cabecalho">
+            <div>
+              <h3>{mensagem.assunto || "Sem assunto"}</h3>
+              <p>Gmail · {mensagem.data}</p>
             </div>
-          )}
-          <h4>Conteúdo da mensagem</h4>
-          <pre className="gmail-corpo">{mensagem.documento}</pre>
-          {mensagem.links.length > 0 && (
-            <>
-              <h4>Destinos da mensagem</h4>
-              <Lista className="gmail-linhas" compacta>
-                {mensagem.links.map((link) => (
-                  <li key={link}>
-                    <a href={link} target="_blank" rel="noopener noreferrer">
-                      {link}
-                    </a>
-                  </li>
-                ))}
-              </Lista>
-            </>
-          )}
-          {mensagem.anexos.length > 0 && (
-            <>
-              <h4>Anexos</h4>
-              <p>Guardar anexo ainda não está disponível.</p>
-              <Lista className="gmail-linhas" compacta>
-                {mensagem.anexos.map((anexo) => (
-                  <li key={anexo.id}>
-                    {anexo.nome} · {anexo.tipo}
-                  </li>
-                ))}
-              </Lista>
-            </>
-          )}
+            {mensagem.resposta && (
+              <div className="gmail-acoes">
+                <Botao variante="contorno" onClick={() => mudarComposicao("responder")}>
+                  Responder
+                </Botao>
+                <Botao variante="contorno" onClick={() => mudarComposicao("todos")}>
+                  Responder a todos
+                </Botao>
+              </div>
+            )}
+          </div>
+          <div className="gmail-carta">
+            <p className="gmail-remetente">{mensagem.remetente}</p>
+            <h4>Conteúdo da mensagem</h4>
+            <pre className="gmail-corpo">{mensagem.documento}</pre>
+            {mensagem.links.length > 0 && (
+              <>
+                <h4>Destinos da mensagem</h4>
+                <Lista className="gmail-linhas" compacta>
+                  {mensagem.links.map((link) => (
+                    <li key={link}>
+                      <a href={link} target="_blank" rel="noopener noreferrer">
+                        {link}
+                      </a>
+                    </li>
+                  ))}
+                </Lista>
+              </>
+            )}
+            {mensagem.anexos.length > 0 && (
+              <>
+                <h4>Anexos</h4>
+                <p>Guardar anexo ainda não está disponível.</p>
+                <Lista className="gmail-linhas" compacta>
+                  {mensagem.anexos.map((anexo) => (
+                    <li key={anexo.id}>
+                      {anexo.nome} · {anexo.tipo}
+                    </li>
+                  ))}
+                </Lista>
+              </>
+            )}
+          </div>
         </section>
       )}
     </section>

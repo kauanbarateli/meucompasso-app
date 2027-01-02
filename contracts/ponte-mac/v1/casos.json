@@ -1638,6 +1638,18 @@
     }
   },
   {
+    "caso": "Agenda do mês com data de outro formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "mesDaAgenda",
+      "params": {
+        "date": "28/12/2026"
+      }
+    }
+  },
+  {
     "caso": "Agenda com data de outro formato",
     "recusa": "campo_invalido",
     "pedido": {
@@ -2340,6 +2352,127 @@
         "version": 0,
         "cover_id": null,
         "pending_cover_id": "33333333-3333-4333-8333-333333333333"
+      }
+    }
+  },
+  {
+    "caso": "recorte da capa de livro leva o livro como a tela o via",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_livro",
+      "book": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "version": 3,
+        "photo_id": null,
+        "pending_photo_id": "33333333-3333-4333-8333-333333333333"
+      }
+    }
+  },
+  {
+    "caso": "capa de livro sem o livro é recusada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_livro"
+    }
+  },
+  {
+    "caso": "capa de livro não aceita o projeto no lugar do livro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_livro",
+      "project": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "version": 3,
+        "cover_id": null,
+        "pending_cover_id": null
+      }
+    }
+  },
+  {
+    "caso": "livro da capa recusa campo a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_livro",
+      "book": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "version": 3,
+        "photo_id": null,
+        "pending_photo_id": "33333333-3333-4333-8333-333333333333",
+        "title": "sintetico"
+      }
+    }
+  },
+  {
+    "caso": "capa de projeto não aceita livro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_projeto",
+      "project": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "version": 3,
+        "cover_id": null,
+        "pending_cover_id": null
+      },
+      "book": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "version": 3,
+        "photo_id": null,
+        "pending_photo_id": "33333333-3333-4333-8333-333333333333"
+      }
+    }
+  },
+  {
+    "caso": "capa do painel não aceita livro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_painel",
+      "book": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "version": 3,
+        "photo_id": null,
+        "pending_photo_id": "33333333-3333-4333-8333-333333333333"
       }
     }
   },
@@ -3539,6 +3672,151 @@
       "type": "abrirDocumento",
       "document": "termos",
       "url": "https://exemplo.invalid"
+    }
+  },
+  {
+    "caso": "conecta colando a chave",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas"]
+      }
+    }
+  },
+  {
+    "caso": "troca a chave de uma conexão",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas", "alterar_tarefas"],
+        "reconectar": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21"
+      }
+    }
+  },
+  {
+    "caso": "a página escolhe o endereço da chave pelo serviço",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup/../../sair",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas"]
+      }
+    }
+  },
+  {
+    "caso": "chave vazia",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": { "servico": "clickup", "chave": "", "permissoes": ["consultar_tarefas"] }
+    }
+  },
+  {
+    "caso": "chave que não é texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": { "servico": "clickup", "chave": 12345678, "permissoes": ["consultar_tarefas"] }
+    }
+  },
+  {
+    "caso": "chave com nulo",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVE\u0000",
+        "permissoes": ["consultar_tarefas"]
+      }
+    }
+  },
+  {
+    "caso": "conexão por chave sem permissão",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": { "servico": "clickup", "chave": "pk_1_CHAVESINTETICA000", "permissoes": [] }
+    }
+  },
+  {
+    "caso": "permissão que não é nome",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": { "servico": "clickup", "chave": "pk_1_CHAVESINTETICA000", "permissoes": [1] }
+    }
+  },
+  {
+    "caso": "trazer só se pede, não se nega",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas"],
+        "trazer": false
+      }
+    }
+  },
+  {
+    "caso": "trazer como número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas"],
+        "trazer": 1
+      }
+    }
+  },
+  {
+    "caso": "reconexão que não é identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas"],
+        "reconectar": "outra"
+      }
+    }
+  },
+  {
+    "caso": "a página escolhe o endereço da chave",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conectarPorChave",
+      "input": {
+        "servico": "clickup",
+        "chave": "pk_1_CHAVESINTETICA000",
+        "permissoes": ["consultar_tarefas"],
+        "url": "https://exemplo.invalid"
+      }
     }
   }
 ]

@@ -239,17 +239,21 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
   await page.close();
 });
 
-test("a página pública leva ao cadastro, e no celular segue sem botão", async ({ page }) => {
+test("a página pública mantém o acesso pelo navegador também no celular", async ({ page }) => {
   await page.goto(ENDERECOS.painel);
   const cabecalho = page.getByRole("banner");
-  await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
+  const entrar = cabecalho.getByRole("link", { name: "Entrar" });
+  const criar = cabecalho.getByRole("link", { name: "Criar conta" });
+  await expect(entrar).toHaveAttribute("href", "/entrar");
+  await expect(criar).toHaveAttribute("href", "/criar-conta");
   const principal = page.getByRole("main").getByRole("link", { name: "Criar conta" });
   await expect(principal).toHaveCount(2);
   await expect(page.getByRole("main").getByRole("link", { name: "Entrar" })).toHaveCount(2);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
-  await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
+  await expect(principal.first()).toBeVisible();
+  await expect(entrar).toBeInViewport();
+  await expect(criar).toBeInViewport();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await principal.first().click();
@@ -722,7 +726,7 @@ async function medir(page: Page, bloco: string, pecas: Record<string, string>) {
   );
 }
 
-test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page }) => {
+test("primeiro registro e prévia usam o título do Painel e ações de 44 px", async ({ page }) => {
   await cadastrar(page);
   await titulo(page).fill(TITULO);
   await page.evaluate(() => document.fonts.ready);
@@ -739,13 +743,13 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
   });
   expect(posicao(esquerda)).toMatchObject({
     titulo: [32, 28],
-    apoio: [33, 70],
+    apoio: [33, 71],
   });
   // Os seletores acrescentam uma linha antes do formulário.
   expect(esquerda.rotulo?.[1] ?? 0).toBeGreaterThan(126);
   expect(esquerda.campo).toEqual([32, expect.any(Number), 588, 44]);
-  expect(esquerda.salvar).toEqual([32, expect.any(Number), 167, 43]);
-  expect(esquerda.depois).toEqual([221, expect.any(Number), 136, 40]);
+  expect(esquerda.salvar).toEqual([32, expect.any(Number), 167, 44]);
+  expect(esquerda.depois).toEqual([221, expect.any(Number), 136, 44]);
   expect(esquerda.campo?.[1] ?? 0).toBeGreaterThan(esquerda.rotulo?.[1] ?? 0);
   expect(esquerda.salvar?.[1] ?? 0).toBeGreaterThan(esquerda.campo?.[1] ?? 0);
   expect(Math.abs((esquerda.depois?.[1] ?? 0) - (esquerda.salvar?.[1] ?? 0))).toBeLessThan(4);
@@ -763,14 +767,14 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
     nota: ".primeira-previa-nota",
   });
   expect(direita.icone).toEqual([23, 22, 20, 20]);
-  // As duas seções passam de 27 a 28 px por linha. A chamada da tarefa ganha mais 2 px.
+  // Na nova prévia há 24 px entre o título da área e a tarefa.
   expect(posicao(direita)).toMatchObject({
     seuPainel: [53, 18],
     iconeDeHoje: [27, 215],
     tarefasDeHoje: [58, 210],
-    caixa: [26, 311],
-    titulo: [60, 309],
-    nota: [60, 341],
+    caixa: [26, 264],
+    titulo: [60, 262],
+    nota: [60, 294],
   });
   // Os divisores têm 440; o de cima é a base do cabeçalho, e o de baixo, o topo do título.
   expect(direita.primeiroDivisor).toEqual([23, 18, 440, 46]);
@@ -795,6 +799,7 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
         const estilo = getComputedStyle(el);
         return `${estilo.fontWeight} ${estilo.fontSize}/${estilo.lineHeight}`;
       });
+  expect(await letra(".primeiro-registro h2")).toBe("700 30px/36px");
   expect(await letra(".primeira-semana-dia")).toBe("600 17px/38px");
   expect(await letra(".primeira-previa h3")).toBe("700 20px/28px");
   expect(await letra(".primeira-previa-tarefa p")).toBe("600 16px/24px");
@@ -977,6 +982,15 @@ for (const tema of ["light", "dark"] as const) {
         "Termos",
       ]);
       await page.evaluate(() => document.fonts.ready);
+      // A moldura de uma coluna mantém a gravura acima da marca nos dois temas.
+      const principal = page.getByRole("main");
+      const arte = principal.locator(".moldura-gravura img:visible");
+      await expect(arte).toHaveCount(1);
+      await expect(arte).toHaveClass(tema === "dark" ? "moldura-noite" : "moldura-dia");
+      await expect(arte).toHaveJSProperty("naturalWidth", 860);
+      await expect(principal.locator(".moldura-marca img:visible")).toHaveCSS("filter", "none");
+      await expect(principal).toHaveCSS("width", largura === 320 ? "288px" : "468px");
+      await expect(arte).toHaveCSS("height", "144px");
       const nome = `entrada-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
       await capturarParaAprovacao(
         page,
@@ -1155,8 +1169,8 @@ test("seletores estreitos ficam em uma linha e acompanham o teclado", async ({ p
     const primeiroDaLinha = dimensoes.botoes[0];
     if (!caixa || !primeiroDaLinha) throw new Error("Seletor sem dimensões.");
     expect(caixa.y).toBe(primeiroDaLinha.y);
-    expect(caixa.height).toBeGreaterThanOrEqual(40);
-    expect(caixa.width).toBeGreaterThanOrEqual(40);
+    expect(caixa.height).toBeGreaterThanOrEqual(44);
+    expect(caixa.width).toBeGreaterThanOrEqual(44);
     expect(caixa.x).toBeGreaterThanOrEqual(dimensoes.esquerda);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(dimensoes.direita);
   }

@@ -16,6 +16,11 @@ let package = Package(
         .target(
             name: "Casca", dependencies: ["ShellKit", "Acesso", "DadosLocais", "Atualizacao", "Alertas", "ResumoWidget"],
             path: "App/Sources/Casca"),
+        .target(name: "NoteFiles", dependencies: ["ShellKit"], path: "local/NoteFiles"),
+        .testTarget(name: "NoteFilesTests", dependencies: ["NoteFiles", "ShellKit"], path: "local/NoteTests"),
+        .target(name: "LocalBackup", dependencies: ["DadosLocais", "ShellKit", "NoteFiles"], path: "local/Backup"),
+        .testTarget(name: "BackupTests", dependencies: ["LocalBackup", "DadosLocais", "ShellKit"], path: "local/BackupTests"),
+        .executableTarget(name: "AppLocal", dependencies: ["DadosLocais", "ShellKit", "NoteFiles", "LocalBackup"], path: "local/Sources"),
         .executableTarget(name: "Principal", dependencies: ["Casca"], path: "App/Sources/Principal"),
         .executableTarget(name: "ExtensaoWidget", dependencies: ["ResumoWidget", "ShellKit"], path: "Widget/Sources"),
         .testTarget(name: "ResumoWidgetTests", dependencies: ["ResumoWidget"], path: "Packages/ResumoWidget/Tests"),

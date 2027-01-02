@@ -9,6 +9,7 @@ test("apresenta as áreas, a confirmação e a falta de permissão", async ({ pa
   await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
   await app.abrir();
   await page.getByRole("link", { name: /Minha conta/ }).click();
+  await page.locator('a[href="/ajustes/areas"]').click();
   const areas = page.locator("section", {
     has: page.getByRole("heading", { name: "Áreas", exact: true }),
   });
@@ -27,6 +28,7 @@ test("apresenta as áreas, a confirmação e a falta de permissão", async ({ pa
   await expect(page.getByText(/Você desativou/)).toBeVisible();
   await capturarVariantes(page, { ...dados, estado: "tela-desativada" }, [1440, 768, 320]);
   await page.getByRole("link", { name: /Minha conta/ }).click();
+  await page.locator('a[href="/ajustes/areas"]').click();
   await page.route("**/api/v1/consultas/escolhasDeModulos**", (rota) =>
     rota.fulfill({
       status: 403,
@@ -54,6 +56,7 @@ test("apresenta carregamento, erro e ausência de conexão", async ({ page, app,
     });
   });
   await page.getByRole("link", { name: /Minha conta/ }).click();
+  await page.locator('a[href="/ajustes/areas"]').click();
   await expect(page.getByRole("status").filter({ hasText: "Carregando áreas" })).toBeVisible();
   await capturarVariantes(page, { ...dados, estado: "carregando" }, [1440, 768, 320]);
   liberar();

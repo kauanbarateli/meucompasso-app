@@ -1,18 +1,59 @@
-/** Hábitos sobre a cópia do titular, com a mesma montagem do servidor, e a fila das marcas. */
+/**
+ * Hábitos sobre a cópia do titular, com a mesma montagem do servidor, e a fila das marcas. No app
+ * sem conta, a área que grava no aparelho, com os nomes, os formatos e as regras do serviço.
+ */
 import { type Id, identificador } from "@app/base/identificadores";
-import { type DiaCivil, diaCivil, diaCivilDe, type Fuso, type Instante } from "@app/base/tempo";
+import {
+  type DiaCivil,
+  diaCivil,
+  diaCivilDe,
+  type Fuso,
+  type Instante,
+  instante,
+} from "@app/base/tempo";
+import type {
+  AlteracaoDaArea,
+  AreaLocal,
+  CamposDaArea,
+  ComandoLocal,
+  ConsultaLocal,
+  EntidadeLocal,
+  EscritaDaArea,
+  Impedimento,
+  LeituraDaArea,
+  Momento,
+  Validador,
+} from "@app/sync/area";
 import type { RegistroLocal, Visao } from "@app/sync/motor";
 import type { Campos, Catalogo } from "@app/sync/protocolo";
-import { diaDoCampo } from "./contrato.ts";
+import {
+  aparenciaDoPersonagem,
+  arquivamentoDeHabito,
+  camposDosDias,
+  desarquivamentoDeHabito,
+  desmarcaDoDia,
+  diaDoCampo,
+  edicaoDeHabito,
+  habitoPedido,
+  marcaDoDia,
+  novoHabito,
+  pausaDeHabito,
+  retomadaDeHabito,
+  semEntrada,
+} from "./contrato.ts";
 import {
   APARENCIA_INICIAL_DO_PERSONAGEM,
+  estadoDoHabito,
   type HabitoGuardado,
   ICONES,
   type IconeDoHabito,
   type LinhasDaRotina,
   type Meta,
-  metaEm,
+  metaPedida,
+  mudancaDeParada,
   type Parada,
+  recusaDaMarca,
+  recusaDoHabito,
 } from "./dominio.ts";
 
 /**
@@ -119,12 +160,15 @@ function habitoDaCopia(id: string, versao: number, campos: Campos): HabitoGuarda
   const marcas: DiaCivil[] = [];
   const estudo: DiaCivil[] = [];
   const metas: Meta[] = [];
+  const escolhidos = new Map<DiaCivil, number>();
   const paradas: Parada[] = [];
   for (const [campo, valor] of Object.entries(campos)) {
     if (campo.startsWith("day_")) {
       if (valor === true) marcas.push(diaDoFim(campo));
     } else if (campo.startsWith("study_")) {
       if (valor === true) estudo.push(diaDoFim(campo));
+    } else if (campo.startsWith("weekdays_")) {
+      if (typeof valor === "number") escolhidos.set(diaDoFim(campo), valor);
     } else if (campo.startsWith("goal_")) {
       if (typeof valor === "number") metas.push({ desde: diaDoFim(campo), vezes: valor });
     } else if (campo.startsWith("pause_") || campo.startsWith("archive_")) {
@@ -141,7 +185,12 @@ function habitoDaCopia(id: string, versao: number, campos: Campos): HabitoGuarda
     nome: name,
     icone: ICONES.includes(icon as IconeDoHabito) ? (icon as IconeDoHabito) : "target",
     inicio: diaCivil(started_on),
-    metas: metas.sort((a, b) => a.desde.localeCompare(b.desde)),
+    metas: metas
+      .map((meta) => {
+        const dias = escolhidos.get(meta.desde);
+        return dias ? { ...meta, escolhidos: dias } : meta;
+      })
+      .sort((a, b) => a.desde.localeCompare(b.desde)),
     paradas: paradas.sort((a, b) => a.de.localeCompare(b.de)),
     marcas: marcas.sort(),
     ...(estudo.length > 0 && { estudo: estudo.sort() }),
@@ -166,6 +215,11 @@ export function leituraDosHabitosDoMotor(visao: Visao): LeituraLocalDeHabitos {
     }
     return habitoDaCopia(entity_id, version, campos) ?? [];
   });
+  return leituraDe(habitos);
+}
+
+/** Na ordem em que o serviço os entrega. */
+function leituraDe(habitos: HabitoGuardado[]): LeituraLocalDeHabitos {
   habitos.sort((a, b) => a.id.localeCompare(b.id));
   return { listar: async () => habitos };
 }
@@ -201,15 +255,223 @@ export async function detalheDoHabito(
 ) {
   const lido = (await leitura.listar()).find((habito) => habito.id === id);
   if (!lido) return null;
-  const aberta = (motivo: Parada["motivo"]) =>
-    lido.paradas.some((parada) => parada.motivo === motivo && parada.ate === null);
+  return { id, version: lido.version, ...estadoDoHabito(lido, diaCivilDe(agora, fuso)) };
+}
+
+/*
+ * A área do app sem conta. Cada hábito é um registro com os campos da cópia: um por dia marcado,
+ * por semana em que a meta mudou e por período parado.
+ */
+
+const HABITO = "habito";
+const PERSONAGEM = "personagem_de_habitos";
+const MOTIVO_NO_CAMPO = { pausa: "pause", arquivo: "archive" } as const;
+
+const campoNoDia = (prefixo: string, dia: DiaCivil) => `${prefixo}_${dia.replaceAll("-", "_")}`;
+
+function habitoGravado(leitura: LeituraDaArea, id: string) {
+  const registro = leitura.registro(HABITO, id);
+  const habito = registro && habitoDaCopia(id, registro.version, registro.fields);
+  return registro && habito ? { registro, habito } : null;
+}
+
+/** O que um comando pode pedir sobre a meta, já conferido pelo formato. */
+type PedidoDeMeta = { weekly_target?: number; week_days?: number };
+
+function gravarHabito(
+  escrita: EscritaDaArea,
+  id: string,
+  antes: Campos,
+  habito: Pick<HabitoGuardado, "inicio" | "metas" | "paradas">,
+  { versao, campos, agora, fuso, canal }: AlteracaoDaArea,
+) {
+  const hoje = diaCivilDe(agora, fuso);
+  const { name, icon, weekly_target, week_days, paused, archived, ...dias } = campos;
+  const depois: Campos = { ...antes, changed_at: agora, changed_channel: canal };
+  if (name !== undefined) depois.name = name as string;
+  if (icon !== undefined) depois.icon = icon as string;
+  if (weekly_target !== undefined || week_days !== undefined) {
+    const meta = metaPedida(campos as PedidoDeMeta, habito, hoje);
+    depois[campoNoDia("goal", meta.desde)] = meta.vezes;
+    if (meta.escolhidos) depois[campoNoDia("weekdays", meta.desde)] = meta.escolhidos;
+    else delete depois[campoNoDia("weekdays", meta.desde)];
+  }
+  const pedidos = [
+    ["pausa", paused],
+    ["arquivo", archived],
+  ] as const;
+  for (const [motivo, parar] of pedidos) {
+    if (parar === undefined) continue;
+    const campoDe = (de: DiaCivil) => campoNoDia(MOTIVO_NO_CAMPO[motivo], de);
+    const { abre, apaga, encerra } = mudancaDeParada(habito.paradas, motivo, parar === true, hoje);
+    if (abre) depois[campoDe(hoje)] = null;
+    for (const de of apaga) delete depois[campoDe(de)];
+    for (const de of encerra) depois[campoDe(de)] = hoje;
+  }
+  for (const [campo, marcado] of Object.entries(dias)) {
+    if (marcado === true) depois[campo] = true;
+    else delete depois[campo];
+  }
+  escrita.gravar({ type: HABITO, entity_id: id, version: versao, fields: depois });
+}
+
+const entidadeDoHabito: EntidadeLocal = {
+  tipo: HABITO,
+  ler(leitura, id, { agora, fuso }) {
+    const gravado = habitoGravado(leitura, id);
+    if (!gravado) return null;
+    const { registro, habito } = gravado;
+    const hoje = diaCivilDe(agora, fuso);
+    return {
+      versao: registro.version,
+      // O dia sem marca vale `false`: é o que a tela diz que viu.
+      campos: { ...estadoDoHabito(habito, hoje), ...camposDosDias(habito, hoje) },
+      alteradoEm: instante(String(registro.fields.changed_at)),
+      canal: String(registro.fields.changed_channel),
+    };
+  },
+  inserir(escrita, id, alteracao) {
+    const hoje = diaCivilDe(alteracao.agora, alteracao.fuso);
+    const novo = { inicio: hoje, metas: [], paradas: [] };
+    gravarHabito(escrita, id, { started_on: hoje }, novo, alteracao);
+  },
+  atualizar(escrita, id, alteracao) {
+    const gravado = habitoGravado(escrita, id);
+    if (gravado) gravarHabito(escrita, id, gravado.registro.fields, gravado.habito, alteracao);
+  },
+  remover() {
+    throw new Error("Não há comando que exclua um hábito: ele se arquiva.");
+  },
+};
+
+function impedimentoDaMarca(
+  leitura: LeituraDaArea,
+  id: string,
+  campos: CamposDaArea,
+  { agora, fuso }: Momento,
+): Impedimento | null {
+  const gravado = habitoGravado(leitura, id);
+  if (!gravado) return null;
+  const dias: DiaCivil[] = [];
+  for (const [campo, marcado] of Object.entries(campos)) {
+    if (marcado !== true) continue;
+    try {
+      dias.push(diaCivil(diaDoCampo(campo)));
+    } catch {
+      // No serviço é o banco que recusa. Aqui o campo gravado impediria a área inteira de ler.
+      return { code: "invalido", message: "Este dia não existe no calendário." };
+    }
+  }
+  return recusaDaMarca(gravado.habito, dias, diaCivilDe(agora, fuso));
+}
+
+/** O que está gravado ou, para quem nunca escolheu, o padrão na versão 1. */
+function personagemGravado(leitura: LeituraDaArea, conta: string) {
+  const registro = leitura.registro(PERSONAGEM, conta);
+  if (!registro) {
+    const aparencia: Campos = { ...APARENCIA_INICIAL_DO_PERSONAGEM };
+    return { version: 1, aparencia, alteradoEm: null };
+  }
+  const { changed_at, ...aparencia } = registro.fields;
+  return { version: registro.version, aparencia, alteradoEm: instante(String(changed_at)) };
+}
+
+/** Um personagem só, o deste aparelho: não se cria nem se exclui. */
+function entidadeDoPersonagem(conta: string): EntidadeLocal {
+  const semCiclo = () => {
+    throw new Error("O personagem não se cria nem se exclui.");
+  };
   return {
-    id,
-    version: lido.version,
-    name: lido.nome,
-    icon: lido.icone,
-    weekly_target: metaEm(lido, diaCivilDe(agora, fuso)),
-    paused: aberta("pausa"),
-    archived: aberta("arquivo"),
+    tipo: PERSONAGEM,
+    ler(leitura, id, { agora }) {
+      if (id !== conta) return null;
+      const { version, aparencia, alteradoEm } = personagemGravado(leitura, conta);
+      return { versao: version, campos: aparencia, alteradoEm: alteradoEm ?? agora, canal: "mac" };
+    },
+    inserir: semCiclo,
+    atualizar(escrita, id, { versao, campos, agora }) {
+      const { aparencia } = personagemGravado(escrita, id);
+      const fields: Campos = { ...aparencia, ...(campos as Campos), changed_at: agora };
+      escrita.gravar({ type: PERSONAGEM, entity_id: id, version: versao, fields });
+    },
+    remover: semCiclo,
+  };
+}
+
+const daCopia = (registros: RegistroLocal[]) =>
+  leituraDe(
+    registros.flatMap(
+      ({ entity_id, version, fields }) => habitoDaCopia(entity_id, version, fields) ?? [],
+    ),
+  );
+
+const consultaDaRotina: ConsultaLocal<object, RegistroLocal[]> = {
+  entrada: semEntrada,
+  carregar: (leitura) => leitura.registros(HABITO),
+  montar: (registros, _entrada, momento) => rotinaDeHabitos(daCopia(registros), momento),
+};
+
+const consultaDaLista: ConsultaLocal<object, RegistroLocal[]> = {
+  entrada: semEntrada,
+  carregar: (leitura) => leitura.registros(HABITO),
+  montar: (registros) => listaDeHabitos(daCopia(registros)),
+};
+
+const consultaDoDetalhe: ConsultaLocal<{ id: string }, RegistroLocal[]> = {
+  entrada: habitoPedido,
+  carregar: (leitura, { id }) => {
+    const registro = leitura.registro(HABITO, id);
+    return registro ? [registro] : [];
+  },
+  montar: (registros, { id }, momento) =>
+    detalheDoHabito(daCopia(registros), { id: identificador(id) }, momento),
+};
+
+function consultaDoPersonagem(
+  conta: string,
+): ConsultaLocal<object, ReturnType<typeof personagemGravado>> {
+  return {
+    entrada: semEntrada,
+    carregar: (leitura) => personagemGravado(leitura, conta),
+    montar: ({ version, aparencia }) => ({ id: conta, version, ...aparencia }),
+  };
+}
+
+/**
+ * As consultas e os comandos que a tela de Hábitos usa. `conta` é o identificador que a porta de
+ * dados anuncia: é o do personagem. Nada se apaga sozinho, e não há comando que exclua um hábito.
+ */
+export function areaDeHabitos(conta: string): AreaLocal {
+  const editar = (
+    campos: Validador<CamposDaArea>,
+    mais: Partial<ComandoLocal> = {},
+  ): ComandoLocal => ({ operacao: "editar", entidade: entidadeDoHabito, campos, ...mais });
+  return {
+    consultas: {
+      rotinaDeHabitos: consultaDaRotina,
+      listaDeHabitos: consultaDaLista,
+      detalheDoHabito: consultaDoDetalhe,
+      personagemDeHabitos: consultaDoPersonagem(conta),
+    },
+    comandos: {
+      criarHabito: {
+        operacao: "criar",
+        entidade: entidadeDoHabito,
+        campos: novoHabito,
+        regra: recusaDoHabito,
+      },
+      editarHabito: editar(edicaoDeHabito, { regra: recusaDoHabito }),
+      pausarHabito: editar(pausaDeHabito),
+      retomarHabito: editar(retomadaDeHabito),
+      arquivarHabito: editar(arquivamentoDeHabito),
+      desarquivarHabito: editar(desarquivamentoDeHabito),
+      marcarDia: editar(marcaDoDia, { impedimento: impedimentoDaMarca }),
+      desmarcarDia: editar(desmarcaDoDia),
+      mudarPersonagemDeHabitos: {
+        operacao: "editar",
+        entidade: entidadeDoPersonagem(conta),
+        campos: aparenciaDoPersonagem.partial(),
+      },
+    },
   };
 }

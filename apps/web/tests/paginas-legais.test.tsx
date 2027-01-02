@@ -7,6 +7,7 @@ import PrivacidadeAntiga from "../app/privacidade/[versao]/page.tsx";
 import Privacidade from "../app/privacidade/page.tsx";
 import TermosAntigos from "../app/termos/[versao]/page.tsx";
 import Termos from "../app/termos/page.tsx";
+import { versaoAtual } from "../legal/textos.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -58,16 +59,24 @@ it("descreve as cópias de segurança sem expor as pendências de publicação",
   expect(tela).not.toContain("será informado antes da publicação");
 });
 
-// A política está na versão 2 e os termos, na 1: as duas aprovadas, cada uma com o seu dia.
+it("a versão 2 permanece acessível, sem o texto novo nem o aviso de rascunho", async () => {
+  const tela = await html(PrivacidadeAntiga({ params: Promise.resolve({ versao: "2" }) }));
+  expect(tela).toContain("Versão 2, de 29 de dezembro de 2026");
+  expect(tela).toContain("não recebe arquivos");
+  expect(tela).not.toContain("Rascunho à espera de revisão jurídica");
+  expect(tela).not.toContain("Virgínia do Norte");
+});
 it.each([
-  ["privacidade", Privacidade, PrivacidadeAntiga, 2, 29],
+  ["privacidade", Privacidade, PrivacidadeAntiga, 3, 31],
   ["termos", Termos, TermosAntigos, 1, 28],
 ])(
-  "%s: mostra número e data, não se diz rascunho e cada versão tem endereço próprio",
+  "%s: mostra número, data e situação e cada versão tem endereço próprio",
   async (nome, Atual, Antiga, numero, dia) => {
     semConfiguracao();
     const tela = await html(Atual());
-    expect(tela).not.toContain("Rascunho à espera de revisão jurídica");
+    expect(tela.includes("Rascunho à espera de revisão jurídica")).toBe(
+      nome === "privacidade" && versaoAtual("privacidade").rascunho,
+    );
     expect(tela).toContain(`Versão ${numero}, de ${dia} de dezembro de 2026`);
     expect(tela).toContain(`href="/${nome}/${numero}"`);
     expect(tela).toContain(lerProduto().nome);

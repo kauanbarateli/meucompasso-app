@@ -22,6 +22,7 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
   const atalhos = useAtalhosValendo(comandos, escolhas);
   const apple = useAparelhoApple() === true;
   /** O comando cuja combinação nova se espera. */
+  const [todos, setTodos] = useState(false);
   const [trocando, setTrocando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -120,61 +121,68 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
   return (
     <Bloco titulo="Atalhos do teclado" icone="lista">
       <p className="atalhos-explicacao">
-        {apple ? "⌘K" : "Ctrl+K"} abre a busca, que também executa estes comandos. Os atalhos não
-        disparam enquanto você digita.
+        {apple ? "⌘K" : "Ctrl+K"} abre a busca. Atalhos ficam inativos ao digitar.
       </p>
       <ul className="atalhos">
-        {comandos.map((comando) => {
-          const combinacao = atalhos.get(comando.id) ?? null;
-          return (
-            <li key={comando.id} className="atalhos-linha">
-              <span className="atalhos-nome">{comando.nome}</span>
-              {combinacao ? (
-                <kbd>{nomeDaCombinacao(combinacao, apple)}</kbd>
-              ) : (
-                <span className="atalhos-sem">Sem atalho</span>
-              )}
-              {trocando === comando.id ? (
+        {comandos
+          .filter((comando) => todos || atalhos.get(comando.id))
+          .map((comando) => {
+            const combinacao = atalhos.get(comando.id) ?? null;
+            return (
+              <li key={comando.id} className="atalhos-linha">
+                <span className="atalhos-nome">{comando.nome}</span>
+                {combinacao ? (
+                  <kbd>{nomeDaCombinacao(combinacao, apple)}</kbd>
+                ) : (
+                  <span className="atalhos-sem">Sem atalho</span>
+                )}
+                {trocando === comando.id ? (
+                  <Botao
+                    variante="contorno"
+                    autoFocus
+                    onKeyDown={(evento) => ouvir(evento, comando)}
+                    onBlur={() => setTrocando(null)}
+                  >
+                    Aperte a combinação (Esc desiste)
+                  </Botao>
+                ) : (
+                  <Botao
+                    variante="contorno"
+                    aria-disabled={enviando}
+                    aria-label={`Trocar o atalho: ${comando.nome}`}
+                    onClick={(evento) => {
+                      // O Safari não foca o botão clicado, e é ele que ouve a combinação.
+                      evento.currentTarget.focus();
+                      setAviso(null);
+                      setTrocando(comando.id);
+                    }}
+                  >
+                    Trocar
+                  </Botao>
+                )}
                 <Botao
-                  variante="contorno"
-                  autoFocus
-                  onKeyDown={(evento) => ouvir(evento, comando)}
-                  onBlur={() => setTrocando(null)}
-                >
-                  Aperte a combinação (Esc desiste)
-                </Botao>
-              ) : (
-                <Botao
-                  variante="contorno"
+                  variante="texto"
+                  disabled={!combinacao}
                   aria-disabled={enviando}
-                  aria-label={`Trocar o atalho: ${comando.nome}`}
+                  aria-label={`Tirar o atalho: ${comando.nome}`}
                   onClick={(evento) => {
-                    // O Safari não foca o botão clicado, e é ele que ouve a combinação.
-                    evento.currentTarget.focus();
-                    setAviso(null);
-                    setTrocando(comando.id);
+                    // Sem atalho não há o que tirar: o foco vai ao Trocar da linha.
+                    evento.currentTarget.closest("li")?.querySelector("button")?.focus();
+                    setTodos(true);
+                    escolher(comando, null);
                   }}
                 >
-                  Trocar
+                  Tirar
                 </Botao>
-              )}
-              <Botao
-                variante="texto"
-                disabled={!combinacao}
-                aria-disabled={enviando}
-                aria-label={`Tirar o atalho: ${comando.nome}`}
-                onClick={(evento) => {
-                  // Sem atalho não há o que tirar: o foco vai ao Trocar da linha.
-                  evento.currentTarget.closest("li")?.querySelector("button")?.focus();
-                  escolher(comando, null);
-                }}
-              >
-                Tirar
-              </Botao>
-            </li>
-          );
-        })}
+              </li>
+            );
+          })}
       </ul>
+      {comandos.some((comando) => !atalhos.get(comando.id)) && (
+        <Botao variante="texto" aria-expanded={todos} onClick={() => setTodos(!todos)}>
+          {todos ? "Mostrar só atalhos ativos" : "Configurar comandos sem atalho"}
+        </Botao>
+      )}
       {aviso && (
         <p role="alert" className="atalhos-aviso">
           <Icone nome="aviso" tamanho={20} />
@@ -196,6 +204,25 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
       >
         Restaurar os atalhos de fábrica
       </Botao>
+      {comandos.some((comando) => comando.id === "projetos.novo") && (
+        <>
+          <h3>Ações da pasta</h3>
+          <dl className="atalhos-pasta">
+            <div>
+              <dt>Passar para a próxima ação</dt>
+              <dd>Tab</dd>
+            </div>
+            <div>
+              <dt>Acionar o botão em foco</dt>
+              <dd>Enter ou Espaço</dd>
+            </div>
+            <div>
+              <dt>Fechar o menu</dt>
+              <dd>Esc</dd>
+            </div>
+          </dl>
+        </>
+      )}
     </Bloco>
   );
 }

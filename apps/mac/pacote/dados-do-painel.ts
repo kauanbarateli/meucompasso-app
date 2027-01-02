@@ -265,7 +265,7 @@ export type SituacaoDaCopia =
   | { situacao: "ao_vivo" }
   | { situacao: "carregando"; aviso?: "copia_perdida" | "nova_copia" }
   | { situacao: "dados_de"; hora: Instante; fuso?: string }
-  | { situacao: "chave_bloqueada" }
+  | { situacao: "chave_bloqueada"; pendencias: number | null; recusada?: boolean }
   | { situacao: "sem_espaco" }
   | { situacao: "precisa_decisao"; pendencias: number | null; recusada?: boolean };
 
@@ -273,7 +273,6 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
   if (!objeto(valor)) return { situacao: "ao_vivo" };
   switch (valor.situacao) {
     case "sem_espaco":
-    case "chave_bloqueada":
       return { situacao: valor.situacao };
     case "carregando":
       return {
@@ -290,20 +289,21 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
           ...(typeof valor.fuso === "string" && { fuso: fuso(valor.fuso) }),
         };
       break;
-    case "precisa_decisao":
-      if (
-        valor.pendencias === null ||
-        (typeof valor.pendencias === "number" &&
-          Number.isSafeInteger(valor.pendencias) &&
-          valor.pendencias >= 0)
-      ) {
-        return {
-          situacao: "precisa_decisao",
-          pendencias: valor.pendencias,
-          ...(valor.recusada === true && { recusada: true }),
-        };
-      }
-      break;
+    case "chave_bloqueada":
+    case "precisa_decisao": {
+      // Sem uma contagem que valha, não se diz que nada ficou.
+      const pendencias =
+        typeof valor.pendencias === "number" &&
+        Number.isSafeInteger(valor.pendencias) &&
+        valor.pendencias >= 0
+          ? valor.pendencias
+          : null;
+      return {
+        situacao: valor.situacao,
+        pendencias,
+        ...(valor.recusada === true && { recusada: true }),
+      };
+    }
   }
   return { situacao: "ao_vivo" };
 }

@@ -2,17 +2,24 @@ import { avisoSemConcluir, Botao, Campo, Dialogo, DialogoCabecalho, DialogoCorpo
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { CapaNoMac } from "./capa-no-mac.tsx";
-import type { ProjetoLido } from "./consultar.ts";
+import type { ProjetoNaLista } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
+import { LocalPhotoDialog } from "./foto-local.tsx";
 import { usePortaDaCapa } from "./imagem.tsx";
+import { useProjetosNoMac } from "./no-mac.tsx";
 
-export function JanelaDaCapa({
+export function JanelaDaCapa(props: Parameters<typeof CapaDoServico>[0]) {
+  const local = useProjetosNoMac();
+  return local ? <LocalPhotoDialog {...props} local={local} /> : <CapaDoServico {...props} />;
+}
+
+function CapaDoServico({
   projeto,
   acionador,
   fechar,
   reler,
 }: {
-  projeto: ProjetoLido["projeto"];
+  projeto: ProjetoNaLista;
   acionador: HTMLElement;
   fechar(): void;
   reler(): void;

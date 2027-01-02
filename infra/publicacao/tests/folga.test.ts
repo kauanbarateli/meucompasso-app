@@ -71,7 +71,7 @@ it("o que passa na segunda vez passa e é listado; o que falha sempre derruba", 
   expect(rodar("sempre", "1").status).not.toBe(0);
 }, 120_000);
 
-it("só o passo de verificar do publicador liga a folga", async () => {
+it("verificar liga a folga, e compilar não", async () => {
   // A nova tentativa começa do zero.
   rmSync(join(pasta, "visto"), { force: true });
   const fila = join(pasta, "fila.sh");

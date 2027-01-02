@@ -374,7 +374,7 @@ test("comando aplicado depois da pintura antiga aparece na releitura da recarga"
 test("informa o risco de e-mail pendente e permite dispensar o aviso", async ({ page, app }) => {
   await app.abrir();
   const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
-  await expect(aviso).toContainText("esquecer a senha");
+  await expect(aviso).toContainText(/esquecer a senha|Guarde sua senha/);
   await aviso.getByRole("button", { name: "Dispensar aviso" }).click();
   await expect(aviso).toBeHidden();
   await page.getByRole("link", { name: "Minha conta" }).click();

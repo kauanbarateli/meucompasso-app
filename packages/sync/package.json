@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./area": "./area.ts",
     "./armazem": "./armazem.ts",
     "./ciclo": "./ciclo.ts",
     "./memoria": "./memoria.ts",

@@ -171,7 +171,7 @@ test("aceita o primeiro acesso e acha a tarefa no Painel e em Tarefas", async ({
     await botao(page, "Salvar no painel").press("Enter");
     await expect(page).toHaveURL(ENDERECOS.painel);
     await expect(noPainel()).toContainText([TITULO]);
-    await expect(bloco(page, "Tarefas de hoje")).toContainText("0 de 1 concluídas");
+    await expect(bloco(page, "Tarefas de hoje")).toContainText("0 de 1 concluída");
   });
   await passo("recarregar o Painel", async () => {
     await page.reload();
@@ -197,7 +197,7 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
     await vazio("Nenhum hábito ainda.");
     await vazio("Qual é a próxima conta?");
     await vazio("Nenhum projeto em andamento.");
-    await vazio("Você pode registrar só o tempo.");
+    await vazio("Qual livro você está lendo?");
     await expect(
       bloco(page, "Agenda").getByRole("button", { name: "Adicionar compromisso" }),
     ).toBeVisible();
@@ -215,7 +215,7 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
   });
   await passo("Projetos vazia", async () => {
     await irPara(page, "Projetos", ENDERECOS.projetos);
-    await vazio(/Nenhum projeto em andamento\. Crie um/);
+    await vazio("Nenhum projeto em andamento.");
     await expect(botao(page, "Novo projeto")).toBeEnabled();
   });
   await passo("Hábitos vazia", async () => {
@@ -236,7 +236,7 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
   });
   await passo("Biblioteca vazia", async () => {
     await irPara(page, "Biblioteca", ENDERECOS.biblioteca);
-    await vazio("Adicione um livro para acompanhar sua leitura.");
+    await vazio("Nenhum livro na estante.");
     await expect(botao(page, "Adicionar filme ou série")).toBeEnabled();
   });
   await passo("Drive vazio", async () => {
@@ -256,11 +256,18 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
   });
   await passo("Ajustes: o que é de fora aparece como não ligado", async () => {
     await irAosAjustes(page);
+    await page.locator("#abrir-ajustes-conexoes").click();
     // No ambiente de uso há simuladores para conectar; nenhum vem conectado.
     await vazio(EM_USO ? "Nenhum serviço conectado." : "Ainda não há serviço para conectar.");
     await expect(page.getByText("o Google daqui é simulado")).toHaveCount(EM_USO ? 1 : 0);
+    await page.locator(".ajustes-voltar").click();
+    await page.locator("#abrir-ajustes-inteligencia-artificial").click();
     await vazio("A inteligência artificial está indisponível.");
+    await page.locator(".ajustes-voltar").click();
+    await page.locator("#abrir-ajustes-dispositivos").click();
     await vazio("Nenhum dispositivo de transcrição conectado.");
+    await page.locator(".ajustes-voltar").click();
+    await page.locator("#abrir-ajustes-avisos").click();
     await vazio(/Desligar cancela os próximos avisos/);
     await expect(
       page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" }),
@@ -350,7 +357,9 @@ test("cria tarefas e projetos, recarrega e confere o Painel", async ({ page }) =
     const contador = await page.locator(".menu-contador").getAttribute("aria-label");
     expect(contador).toMatch(/\d+ tarefas em aberto/);
     const abertas = Number(contador?.match(/\d+/)?.[0]);
-    await expect(bloco(page, "Tarefas de hoje")).toContainText(`0 de ${abertas} concluídas`);
+    await expect(bloco(page, "Tarefas de hoje")).toContainText(
+      `0 de ${abertas} ${abertas === 1 ? "concluída" : "concluídas"}`,
+    );
     await expect(bloco(page, "Tarefas de hoje")).toContainText("Entregar o relatório");
     await expect(bloco(page, "Projetos")).toContainText("Jardim de inverno");
     await expect(bloco(page, "Projetos")).toContainText("Mudança de casa");
@@ -390,9 +399,10 @@ test("cria compromissos, com ponteiro e com teclado, e recarrega", async ({ page
 
   await passo("compromissos, com ponteiro e com teclado", async () => {
     await irPara(page, "Agenda", ENDERECOS.agenda);
+    // O segundo vai até a meia-noite: o Painel esconde o que já terminou, a qualquer hora do teste.
     for (const [titulo, hora, com] of [
       ["Revisão do contrato", "22:00", "ponteiro"],
-      ["Consulta de rotina", "23:00", "teclado"],
+      ["Consulta de rotina", "23:30", "teclado"],
     ] as const) {
       await acionar(botao(page, "Novo evento"), com);
       const novo = janela(page, "Novo evento");

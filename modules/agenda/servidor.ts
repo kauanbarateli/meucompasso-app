@@ -1,6 +1,6 @@
 /** Consultas e comandos da Agenda pelo mesmo caminho das demais escritas da conta. */
 import type { Id } from "@app/base/identificadores";
-import { type DiaCivil, diaCivil, diaCivilDe, intervaloDoDia, somarDias } from "@app/base/tempo";
+import { type DiaCivil, diaCivilDe, intervaloDoDia, somarDias } from "@app/base/tempo";
 import {
   contasGoogleParaAgenda,
   eventosGoogleParaAgenda,
@@ -20,7 +20,7 @@ import {
   eventoPedido,
   eventoRestaurado,
   exclusaoDeEvento,
-  LIMITE_DE_RESERVAS_DA_TAREFA,
+  mesPedido,
   novaReserva,
   novoEvento,
   ocorrenciaAlterada,
@@ -30,14 +30,15 @@ import {
   semanaPedida,
 } from "./contrato.ts";
 import {
+  conflitoDoHorario,
   expandirSerie,
   horarioDaOcorrencia,
+  IDENTIFICADOR_OCUPADO,
   inicioDaSemana,
-  intervaloDoHorario,
-  mesmoHorario,
   type Ocorrencia,
   type Quando,
-  temOcorrencia,
+  recusaDaSerie,
+  TAREFA_AUSENTE,
 } from "./dominio.ts";
 import {
   comandoDeCriacaoDaAgenda,
@@ -49,13 +50,18 @@ import {
   type PortasDaAgendaExterna,
 } from "./lib/alteracao-externa-servidor.ts";
 import {
+  compromissosQueAparecem,
+  gradeDoMes,
+  janelaDaLeitura,
   montarAgendaDoPainel,
   montarAgendaDoSeuDia,
+  montarMes,
+  montarReservasDaTarefa,
   montarSemana,
-  temFusoIncompativel,
 } from "./lib/montagem.ts";
 import {
   compromissosNaJanela,
+  compromissosNasJanelas,
   DIAS_PARA_DESFAZER,
   detalheDoTitular,
   eReserva,
@@ -96,16 +102,10 @@ export { eventoProprioExiste, temCompromissoAdiante } from "./lib/persistencia.t
 const ESCREVER = "agenda.escrever";
 const LER = "agenda.ler";
 
-function recusaDaSerie({ quando }: Campos) {
-  return quando && !temOcorrencia(quando as Quando)
-    ? "A repetição precisa ter uma ocorrência até a data de término."
-    : null;
-}
+const regraDaSerie = ({ quando }: Campos) => recusaDaSerie(quando as Quando | undefined);
 
 async function impedirIdentificadorOcupado(contexto: Contexto, id: Id) {
-  return (await identificadorOcupado(contexto, id))
-    ? { code: "invalido", message: "Já existe um compromisso com esse identificador." }
-    : null;
+  return (await identificadorOcupado(contexto, id)) ? IDENTIFICADOR_OCUPADO : null;
 }
 
 const criarEvento: ComandoComImpedimento = {
@@ -114,7 +114,7 @@ const criarEvento: ComandoComImpedimento = {
   entidade: evento,
   capacidade: ESCREVER,
   campos: novoEvento,
-  regra: recusaDaSerie,
+  regra: regraDaSerie,
   impedimento: impedirIdentificadorOcupado,
 };
 
@@ -125,7 +125,7 @@ async function conflitoDoHorarioVisto(contexto: Contexto, id: Id, campos: Campos
   if (!visto) return null;
   const evento = await detalheDoTitular(contexto, id);
   const atual = evento && horarioDaOcorrencia(evento.definition, visto.original_date);
-  return atual && mesmoHorario(atual, visto.schedule) ? null : { conflito: "quando" };
+  return conflitoDoHorario(atual, visto.schedule);
 }
 
 const editarEvento: ComandoComImpedimento = {
@@ -134,7 +134,7 @@ const editarEvento: ComandoComImpedimento = {
   entidade: evento,
   capacidade: ESCREVER,
   campos: eventoAlterado,
-  regra: recusaDaSerie,
+  regra: regraDaSerie,
   impedimento: conflitoDoHorarioVisto,
 };
 
@@ -195,8 +195,6 @@ const alterarPreferenciaGoogle: ComandoComImpedimento = {
   },
 };
 
-const tarefaAusente = { code: "nao_encontrado", message: "Tarefa não encontrada." } as const;
-
 const criarReserva: ComandoComImpedimento = {
   acaoUtil: true,
   operacao: "criar",
@@ -213,7 +211,7 @@ const criarReserva: ComandoComImpedimento = {
     const ocupado = await impedirIdentificadorOcupado(contexto, id);
     if (ocupado) return ocupado;
     const tarefa = campos.task_id as Id;
-    return (await lerTitulosDeTarefas(contexto, [tarefa])).has(tarefa) ? null : tarefaAusente;
+    return (await lerTitulosDeTarefas(contexto, [tarefa])).has(tarefa) ? null : TAREFA_AUSENTE;
   },
 };
 
@@ -227,11 +225,11 @@ const moverReserva: ComandoComImpedimento = {
     const visto = campos.ocorrencia_vista as Pick<Ocorrencia, "schedule"> | undefined;
     if (visto) {
       const atual = await reservaDoTitular(contexto, id);
-      if (!atual || !mesmoHorario(atual.definition.schedule, visto.schedule))
-        return { conflito: "quando" };
+      const conflito = conflitoDoHorario(atual?.definition.schedule, visto.schedule);
+      if (conflito) return conflito;
     }
     if (!podeLerTitulos(contexto)) return null;
-    return (await detalheDaReserva(contexto, id)) ? null : tarefaAusente;
+    return (await detalheDaReserva(contexto, id)) ? null : TAREFA_AUSENTE;
   },
 };
 
@@ -240,18 +238,10 @@ const restaurarReserva: Comando = { ...restaurarEvento, entidade: reservaExcluid
 
 interface DiagnosticoDaSemana {
   evento: "projecao";
-  nome: "semanaDaAgenda" | "agendaDoPainel" | "agendaDoSeuDia";
+  nome: "semanaDaAgenda" | "mesDaAgenda" | "agendaDoPainel" | "agendaDoSeuDia";
   codigo: "ok" | "indisponivel";
   duracao_ms: number;
   contagem: number;
-}
-
-function estenderJanela(data: DiaCivil, dias: -4 | 4) {
-  try {
-    return somarDias(data, dias);
-  } catch {
-    return diaCivil(dias < 0 ? "0001-01-01" : "9999-12-31");
-  }
 }
 
 /** Para quem precisa saber se uma tarefa já ganhou lugar na semana. */
@@ -288,9 +278,7 @@ export function criarAgendaNoServidor(
       const hoje = diaCivilDe(contexto.agora, fusoDaConta);
       const data = date ?? hoje;
       const comeco = nome !== "semanaDaAgenda" ? hoje : inicioDaSemana(data);
-      // Cobre a diferença entre fusos e o evento de até 24h iniciado antes da janela.
-      const desde = estenderJanela(comeco, -4);
-      const ate = estenderJanela(somarDias(comeco, 7), 4);
+      const { desde, ate } = janelaDaLeitura(comeco, somarDias(comeco, 7));
       const linhas = await compromissosNaJanela(contexto, desde, ate);
       const compromissos = await preencherTitulos(contexto, linhas);
       const idsDasReservas = compromissos.flatMap((evento) =>
@@ -298,12 +286,10 @@ export function criarAgendaNoServidor(
       );
       const abertas =
         nome === "agendaDoSeuDia" ? await lerTarefasAbertas(contexto, idsDasReservas) : null;
-      const eventos = compromissos.filter(
-        (evento) =>
-          (!abertas ||
-            !evento.task_id ||
-            (podeLerTitulos(contexto) && abertas.has(evento.task_id))) &&
-          !temFusoIncompativel(evento),
+      // Sem ler Tarefas não se sabe o que está aberto: no Seu dia, nenhuma reserva entra.
+      const eventos = compromissosQueAparecem(
+        compromissos,
+        abertas && (podeLerTitulos(contexto) ? abertas : new Set<Id>()),
       );
       const preferencias = await preferenciasGoogle(contexto);
       const contasGoogle = await contasGoogleParaAgenda(contexto);
@@ -330,6 +316,54 @@ export function criarAgendaNoServidor(
       };
     } catch (erro) {
       registrarProjecao(nome, inicio, "indisponivel", 0);
+      throw erro;
+    }
+  }
+
+  /** O mês em semanas inteiras e o dia de hoje, numa leitura de cada fonte. */
+  async function carregarMes(contexto: Contexto, { date }: { date?: DiaCivil | undefined }) {
+    const inicio = performance.now();
+    try {
+      const fusoDaConta = contexto.fuso;
+      const hoje = diaCivilDe(contexto.agora, fusoDaConta);
+      const grade = gradeDoMes(date ?? hoje);
+      const doDia = { starts_on: hoje, ends_before: somarDias(hoje, 1) };
+      // A mesma folga de fuso da semana, em volta da grade e de hoje.
+      const linhas = await compromissosNasJanelas(
+        contexto,
+        [grade, doDia].map(({ starts_on, ends_before }) => janelaDaLeitura(starts_on, ends_before)),
+      );
+      const compromissos = await preencherTitulos(contexto, linhas);
+      const eventos = compromissosQueAparecem(compromissos, null);
+      const preferencias = await preferenciasGoogle(contexto);
+      const lerGoogle = ({ starts_on, ends_before }: typeof grade) =>
+        eventosGoogleParaAgenda(contexto, {
+          hidden_connections: preferencias.filter.hidden_connections,
+          desde: intervaloDoDia(starts_on, fusoDaConta).inicio,
+          ate: intervaloDoDia(ends_before, fusoDaConta).inicio,
+          expandir: expandirSerie,
+        });
+      const externos = await lerGoogle(grade);
+      // Sem os detalhes, o Google devolve só os ocupados do intervalo: hoje fora da grade pede outro.
+      const hojeForaDaGrade = hoje < grade.starts_on || hoje >= grade.ends_before;
+      const externosDeHoje =
+        hojeForaDaGrade && contexto.temCapacidade?.("agenda.detalhes") !== true
+          ? await lerGoogle(doDia)
+          : undefined;
+      return {
+        grade,
+        externos,
+        externosDeHoje,
+        preferencias,
+        fusoIncompativel: eventos.length !== compromissos.length,
+        hoje,
+        fusoDaConta,
+        eventos,
+        inicio,
+        mostrarTitulos: podeLerTitulos(contexto),
+      };
+    } catch (erro) {
+      registrarProjecao("mesDaAgenda", inicio, "indisponivel", 0);
       throw erro;
     }
   }
@@ -386,6 +420,25 @@ export function criarAgendaNoServidor(
           }
         },
       },
+      mesDaAgenda: {
+        capacidade: LER,
+        entrada: mesPedido,
+        carregar: carregarMes,
+        montar(lida: Awaited<ReturnType<typeof carregarMes>>) {
+          try {
+            const mes = montarMes(
+              lida,
+              { intervalo: lida.grade, externosDeHoje: lida.externosDeHoje },
+              lida.fusoIncompativel,
+            );
+            registrarProjecao("mesDaAgenda", lida.inicio, "ok", mes.mes?.occurrences.length ?? 0);
+            return mes;
+          } catch (erro) {
+            registrarProjecao("mesDaAgenda", lida.inicio, "indisponivel", 0);
+            throw erro;
+          }
+        },
+      },
       agendaDoPainel: {
         capacidade: LER,
         entrada: painelPedido,
@@ -424,17 +477,12 @@ export function criarAgendaNoServidor(
           const tarefa = id as Id;
           if (!(await lerTitulosDeTarefas(contexto, [tarefa])).has(tarefa)) return null;
           const linhas = await reservasAtivasDaTarefa(contexto, tarefa);
-          return {
-            time_zone: contexto.fuso,
-            limited: linhas.length > LIMITE_DE_RESERVAS_DA_TAREFA,
-            occurrences: linhas
-              .slice(0, LIMITE_DE_RESERVAS_DA_TAREFA)
-              .flatMap(({ id: event_id, definition }) =>
-                eReserva(definition)
-                  ? [{ event_id, ...intervaloDoHorario(definition.schedule, contexto.fuso) }]
-                  : [],
-              ),
-          };
+          return montarReservasDaTarefa(
+            linhas.flatMap(({ id, definition }) =>
+              eReserva(definition) ? [{ id, definition }] : [],
+            ),
+            contexto.fuso,
+          );
         },
         montar: (resultado) => resultado,
       },

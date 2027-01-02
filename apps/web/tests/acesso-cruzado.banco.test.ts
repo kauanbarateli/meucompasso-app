@@ -251,6 +251,66 @@ type ExclusaoEsperada = ExclusaoDoControle & {
 };
 const EXCLUSOES_ESPERADAS: ExclusaoEsperada[] = [
   {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "iniciarSessaoDeLeitura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "modules/biblioteca/tests/leitura-em-andamento.banco.test.ts",
+      caso: "outra conta não vê nem encerra a leitura",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "pausarSessaoDeLeitura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "modules/biblioteca/tests/leitura-em-andamento.banco.test.ts",
+      caso: "outra conta não vê nem encerra a leitura",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "retomarSessaoDeLeitura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "modules/biblioteca/tests/leitura-em-andamento.banco.test.ts",
+      caso: "outra conta não vê nem encerra a leitura",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "encerrarSessaoDeLeitura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "modules/biblioteca/tests/leitura-em-andamento.banco.test.ts",
+      caso: "outra conta não vê nem encerra a leitura",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "descartarSessaoDeLeitura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "modules/biblioteca/tests/leitura-em-andamento.banco.test.ts",
+      caso: "outra conta não vê nem encerra a leitura",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "biblioteca",
+    nome: "procurarCapas",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/capas.banco.test.ts",
+      caso: "capa achada: a busca sai do servidor só com título e autor",
+    },
+  },
+  {
     tipo: "consulta",
     modulo: "clickup",
     nome: "pendentePublicacaoClickUp",
@@ -608,6 +668,16 @@ const EXCLUSOES_ESPERADAS: ExclusaoEsperada[] = [
     prova: {
       arquivo: "apps/web/tests/conexoes/drive-autorizacao.banco.test.ts",
       caso: "pede Drive só para a conexão escolhida, conserva a Agenda e não aceita conexão de outra pessoa",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conta",
+    nome: "desconectarOutrosAparelhos",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "modules/conta/tests/aparelhos.banco.test.ts",
+      caso: "lista os aparelhos ligados à conta, marca o atual e desconecta só os outros",
     },
   },
   {
@@ -1752,6 +1822,7 @@ it("as consultas apontadas na matriz aceitam a massa sintética", () => {
   const nomes = [
     "previaDoPlano",
     "semanaDaAgenda",
+    "mesDaAgenda",
     "previaDosAvisos",
     "candidatosDeVinculoDeTranscricao",
     "detalheDaTranscricao",
@@ -2872,7 +2943,6 @@ it(
           regiao: "local",
           bucket: "privado",
           enviar: simulador.atender,
-          cabecalhosSeguros: true,
         }),
       });
       vi.resetModules();

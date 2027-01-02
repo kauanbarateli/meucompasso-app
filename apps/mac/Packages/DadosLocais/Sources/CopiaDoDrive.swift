@@ -18,7 +18,7 @@ enum CopiaDoDrive {
         let mudancaSegundos: Int
         let mudancaNanossegundos: Int
 
-        fileprivate init(_ dados: stat) {
+        init(_ dados: stat) {
             dispositivo = dados.st_dev
             inode = dados.st_ino
             tamanho = Int(dados.st_size)

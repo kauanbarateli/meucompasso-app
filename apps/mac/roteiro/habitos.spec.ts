@@ -52,3 +52,64 @@ test("sem internet, Hábitos diz isso e carrega quando ela volta", async ({ page
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.getByText("Nenhum hábito ainda")).toBeVisible();
 });
+
+test("o cartão do Painel marca e desfaz pela fila do Mac sem rede", async ({ page }) => {
+  const endereco = "/?consumo=sim&acesso=conectado&armazem=persistente";
+  const fila = () => page.evaluate(() => window.ponteSimulada.tamanhoDaFila());
+  await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+  // A ponte de prova só replica tarefas. Entregue um hábito na carga inicial,
+  // deixando a leitura local, a gravação na fila e a reabertura com o pacote.
+  await page.addInitScript(() => {
+    type Ponte = {
+      messageHandlers: {
+        ponte: {
+          postMessage(m: {
+            action?: string;
+          }): Promise<{ ok: boolean; data?: { changes?: unknown[] } }>;
+        };
+      };
+    };
+    Object.defineProperty(window, "webkit", {
+      configurable: true,
+      set(webkit: Ponte) {
+        const ponte = webkit.messageHandlers.ponte;
+        const original = ponte.postMessage;
+        ponte.postMessage = async (m) => {
+          const resposta = await original(m);
+          if (m.action === "motorReceber" && resposta.ok)
+            resposta.data?.changes?.push({
+              type: "habito",
+              entity_id: "01990000-0000-7000-8000-000000000069",
+              version: 1,
+              operation: "upsert",
+              fields: { name: "Ler", icon: "book", started_on: "2026-03-16", goal_2026_03_16: 1 },
+            });
+          return resposta;
+        };
+        Object.defineProperty(window, "webkit", { value: webkit, configurable: true });
+      },
+    });
+  });
+  await page.goto(endereco);
+  await expect(
+    page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first(),
+  ).toBeEnabled();
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("armazem-do-motor")?.includes("goal_2026_03_16")),
+    )
+    .toBe(true);
+  await page.goto(`${endereco}&semInternet=sim`);
+  const alvo = page.locator(".habitos-do-painel").getByRole("button", { name: /^Ler,/ });
+  await expect(alvo).toHaveAttribute("aria-pressed", "false");
+  await alvo.click();
+  await expect(alvo).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(fila).toBe(1);
+  await page.reload();
+  await expect(alvo).toHaveAttribute("aria-pressed", "true");
+  await alvo.press("Space");
+  await expect(alvo).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(alvo).toHaveAttribute("aria-pressed", "false");
+  await expect(alvo.locator(".habito-placar")).toHaveText("0 de 1");
+});

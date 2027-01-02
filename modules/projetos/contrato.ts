@@ -18,9 +18,25 @@ const id = z.uuid().transform(identificador);
 const descricao = z
   .string()
   .refine((valor) => !valor.includes("\u0000") && [...valor].length <= LIMITES.descricao);
-export const novoProjeto = z.object({ name: nome, description: descricao.optional() });
+export const cenasDaPasta = [
+  "farol",
+  "dunas",
+  "aurora",
+  "trem",
+  "garca",
+  "baloes",
+  "casario",
+  "baleia",
+] as const;
+export type CenaDaPasta = (typeof cenasDaPasta)[number];
+const cena = z.enum(cenasDaPasta).nullable().optional();
+export const novoProjeto = z.object({
+  name: nome,
+  description: descricao.optional(),
+  cover_scene: cena,
+});
 export const edicaoDeProjeto = z
-  .object({ name: nome.optional(), description: descricao.optional() })
+  .object({ name: nome.optional(), description: descricao.optional(), cover_scene: cena })
   .refine((campos) => Object.keys(campos).length > 0);
 export const arquivamentoDeProjeto = z.object({ archived: z.literal(true) });
 export const desarquivamentoDeProjeto = z.object({ archived: z.literal(false) });
@@ -56,6 +72,7 @@ const projetoNaLista = z.object({
   descricao: z.string().default(""),
   arquivado: z.boolean(),
   capa_id: z.uuid().nullable(),
+  cena,
   capa_pendente_id: z.uuid().nullable(),
   folhas: z.array(z.object({ id, title: z.string() })).max(LIMITE_DE_FOLHAS),
   progresso: progressoLido,
@@ -92,6 +109,11 @@ export const respostaDoProjeto = z
     semProjeto: z.array(tarefaDoProjeto),
   })
   .nullable();
+
+/** Só no app sem conta: o que está excluído e ainda pode voltar, sem prazo. */
+export const respostaDosExcluidos = z.object({
+  projetos: z.array(z.object({ id, nome: z.string(), version: versao })),
+});
 
 export const respostaDoVinculo = z
   .object({

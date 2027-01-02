@@ -34,6 +34,7 @@ import {
   criarClickupNoServidor,
   origemDeTarefasClickUp,
   retomarAvisosDaConexao,
+  trazerTarefasAoConectar,
 } from "@app/clickup/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
@@ -129,6 +130,7 @@ import { avisandoNaDesconexao, ligarAlteracaoDoClickUp } from "./alteracao-click
 import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { criarRotaDeAvisosClickUp, rodarAteOAviso } from "./avisos-clickup.ts";
+import { openLibraryDoAmbiente } from "./capas.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
@@ -448,6 +450,12 @@ export function montar(
     nomes: NOMES_DOS_ALVOS,
   });
   const segredos = criarSegredos(chaves);
+  // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima; e quem
+  // conectou pedindo as tarefas não precisa escolher nada (ADR 0145).
+  const aoAutorizarOClickUp: NonNullable<Provedor["aoAutorizar"]> = async (c, alvo) => {
+    await retomarAvisosDaConexao(c, ids, alvo);
+    if (alvo.trazer) await trazerTarefasAoConectar(c, ids, alvo);
+  };
   const conexoes = criarConexoes({
     banco,
     exigirConector: (servico) => interruptores.exigirConector(servico),
@@ -457,12 +465,9 @@ export function montar(
     provedores: [
       ...simulados
         .filter((p) => !reais.some((real) => real.servico === p.servico))
-        // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima.
         .map(
           (p): Provedor =>
-            p.avisosClickUp
-              ? { ...p, aoAutorizar: (c, alvo) => retomarAvisosDaConexao(c, ids, alvo) }
-              : p,
+            p.servico === "clickup" ? { ...p, aoAutorizar: aoAutorizarOClickUp } : p,
         )
         .map((p) =>
           p.servico === "clickup" || p.servico === "google"
@@ -475,12 +480,9 @@ export function montar(
             : p,
         ),
       ...reais
-        // Autorizado de novo, o ClickUp volta a ter a conferência sem esperar a próxima.
         .map(
           (p): Provedor =>
-            p.servico === "clickup"
-              ? { ...p, aoAutorizar: (c, alvo) => retomarAvisosDaConexao(c, ids, alvo) }
-              : p,
+            p.servico === "clickup" ? { ...p, aoAutorizar: aoAutorizarOClickUp } : p,
         )
         .map((p) =>
           p.servico === "clickup" || p.servico === "google"
@@ -704,8 +706,11 @@ export function montar(
           outrosBytes: bytesDeTranscricao,
         }
       : null;
+  // Sem o interruptor e o contato, a Biblioteca registrada continua sem a busca de capas.
+  const capas = openLibraryDoAmbiente();
   const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
+    ...(capas ? [criarBibliotecaNoServidor({ notas: notasAoAlcance, capas })] : []),
     criarAgendaNoServidor(registrar, {
       operacoes,
       escritaDisponivel: Boolean(conectorDaAgenda),

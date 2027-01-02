@@ -3,7 +3,12 @@ import type { ElementHandle, Page } from "@playwright/test";
 import { expect, test } from "./casca.ts";
 
 const rolarAteOFim = (page: Page) =>
-  page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    // Em janelas pequenas, Ajustes rola dentro do conteúdo, acima da Cápsula.
+    const conteudo = document.querySelector("main");
+    conteudo?.scrollTo(0, conteudo.scrollHeight);
+  });
 
 /** A ação mais baixa da tela, e a mais à direita entre as da mesma altura: a que o botão alcança. */
 async function ultimaAcao(page: Page) {

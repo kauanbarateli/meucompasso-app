@@ -4,7 +4,12 @@ import { instante } from "@app/base/tempo";
 import type { Campos, Contexto, Entidade, Impedimento } from "@app/servidor/modulo";
 import { lerResumosDeTarefas, type ResumoDaTarefa } from "@app/tarefas/servidor";
 import { sql } from "kysely";
-import { DIAS_PARA_DESFAZER_EXCLUSAO } from "../dominio.ts";
+import {
+  aceitaVinculo,
+  DIAS_PARA_DESFAZER_EXCLUSAO,
+  projetoNovo,
+  RECUSAS_DE_VINCULO,
+} from "../dominio.ts";
 import { cancelarCapaPendente } from "./capa-servidor.ts";
 import { projetoGuardado, vinculoGuardado } from "./leitura.ts";
 import { tabelas } from "./tabelas.ts";
@@ -18,7 +23,12 @@ export const projeto: Entidade = {
     if (!lido || lido.deleted_at) return null;
     return {
       versao: lido.version,
-      campos: { name: lido.name, description: lido.description, archived: lido.archived },
+      campos: {
+        name: lido.name,
+        description: lido.description,
+        archived: lido.archived,
+        cover_scene: lido.cover_scene,
+      },
       alteradoEm: momento(lido.changed_at),
       canal: lido.changed_channel,
     };
@@ -30,11 +40,7 @@ export const projeto: Entidade = {
         owner_id: contexto.titular,
         id,
         version: versao,
-        name: campos.name as string,
-        description: (campos.description as string | undefined) ?? "",
-        archived: false,
-        cover_id: null,
-        pending_cover_id: null,
+        ...projetoNovo(campos as Parameters<typeof projetoNovo>[0]),
         deleted_at: null,
         created_at: agora,
         changed_at: agora,
@@ -150,6 +156,5 @@ export async function impedimentoDoVinculo(
 ): Promise<Impedimento | null> {
   if (campos.project === null) return null;
   const alvo = await projetoVivo(contexto, campos.project as string);
-  if (alvo && !alvo.archived) return null;
-  return { code: "projeto_indisponivel", message: "Este projeto não está disponível." };
+  return aceitaVinculo(alvo ?? undefined) ? null : RECUSAS_DE_VINCULO.projeto;
 }

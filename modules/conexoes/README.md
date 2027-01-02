@@ -10,6 +10,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 | `contrato.ts` | Consultas `contasConectadas`, `calendariosDoGoogle` e `eventosDoGoogle`, comandos `desconectarServico`, `desligarAgendaDoGoogle` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
 | `interface.tsx` | Seção de Ajustes com concessões, situação, reconexão, desconexão e escolha imediata dos calendários do Google. |
 | `servidor.ts` | `criarConexoes`, autorização, trabalhos, exportação, exclusão e conferência da geração da cópia. |
+| `lib/estado-da-conexao.tsx` | O mesmo desenho, nome e frase para o estado de qualquer conexão. O estado sai do que a consulta já traz: não há hora de nova tentativa, limite do serviço nem registro de conta já desconectada. |
 
 - Cada titular pode conectar até três contas Google; pedidos novos reservam vagas por dez minutos e reconexões não usam vaga extra.
 - A autorização usa PKCE e um pedido de dez minutos vinculado ao titular, serviço e sessão. Cada pedido vale para um retorno. A mesma identidade tem uma conexão por titular e serviço.
@@ -25,7 +26,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 
 A configuração de servidor `CONEXOES_CHAVES` é uma lista `número:base64` de chaves de 32 bytes. A primeira cifra o que for gravado. O procedimento de troca e os limites estão no [ADR 0034](../../docs/adr/0034-conexoes-de-servico.md).
 
-O ClickUp não pede configuração: cada pessoa conecta com a chave pessoal dela, que é apagada na hora ao desconectar ([ADR 0140](../../docs/adr/0140-clickup-pela-chave-da-pessoa.md)).
+O ClickUp não pede configuração: cada pessoa conecta com a chave pessoal dela, que é apagada na hora ao desconectar ([ADR 0140](../../docs/adr/0140-clickup-pela-chave-da-pessoa.md)). No app de Mac ela é colada ali mesmo, por canal privado da ponte ([ADR 0145](../../docs/adr/0145-chave-do-clickup-dentro-do-aplicativo.md)).
 
 Para habilitar Google, configure também `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. A identidade é validada na resposta da troca de código. A revogação do Google vale para a autorização da identidade no projeto OAuth, como descreve o [ADR 0043](../../docs/adr/0043-conexao-e-calendarios-do-google.md).
 

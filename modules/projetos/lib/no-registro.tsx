@@ -6,6 +6,7 @@ import { useAbrirDestino } from "./abrir.ts";
 import { useProjetosDoRegistro } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { Moldura } from "./janelas.tsx";
+import { useProjetosNoMac } from "./no-mac.tsx";
 import { AvisoDeFalha } from "./pecas.tsx";
 
 export function ProjetosDoRegistro({ tipo, id }: { tipo: string; id: string }) {
@@ -15,6 +16,7 @@ export function ProjetosDoRegistro({ tipo, id }: { tipo: string; id: string }) {
   const [escolhido, setEscolhido] = useState("");
   const [desligado, setDesligado] = useState<{ id: string; version: number } | null>(null);
   const { enviar, enviando, falha } = useEnvio();
+  const local = useProjetosNoMac();
   const abrir = useAbrirDestino();
 
   // O que o serviço não conhece, como a nota que ainda não saiu deste aparelho, não se vincula.
@@ -67,7 +69,14 @@ export function ProjetosDoRegistro({ tipo, id }: { tipo: string; id: string }) {
             <li key={projeto.id}>
               <a
                 href={`/projetos?projeto=${projeto.id}`}
-                onClick={abrir(`/projetos?projeto=${projeto.id}`)}
+                onClick={
+                  local
+                    ? (event) => {
+                        event.preventDefault();
+                        local.abrir(projeto.id, { nota: id });
+                      }
+                    : abrir(`/projetos?projeto=${projeto.id}`)
+                }
               >
                 {projeto.nome}
               </a>
@@ -104,14 +113,12 @@ export function ProjetosDoRegistro({ tipo, id }: { tipo: string; id: string }) {
           </Botao>
         </div>
       ) : (
-        ligados.length === 0 && (
-          <p className="projetos-vazio">Crie um projeto em Projetos para vincular.</p>
-        )
+        ligados.length === 0 && <p className="projetos-vazio">Nenhum projeto disponível.</p>
       )}
-      <div role="status" className="projetos-desfazer">
+      <div className="projetos-desfazer">
         {desligado && (
           <>
-            <span>Vínculo removido. O original continua.</span>
+            <span role="status">Vínculo removido. O original continua.</span>
             <Botao variante="suave" disabled={enviando} onClick={() => void refazer()}>
               Desfazer
             </Botao>

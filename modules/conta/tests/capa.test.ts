@@ -18,7 +18,20 @@ const AFOTO = { image_id: FOTO, focus_x: 2500, focus_y: 7500 };
 describe("imagem do topo do Painel", () => {
   // Os códigos ficam gravados na conta: mudar a lista pede migração e a tela junto.
   it("guarda os códigos de sempre", () => {
-    expect(escolhasDoTopo).toEqual(["gravura_1", "gravura_2", "sem_imagem", "foto_propria"]);
+    expect(escolhasDoTopo).toEqual([
+      "gravura_1",
+      "gravura_2",
+      "sem_imagem",
+      "foto_propria",
+      "farol",
+      "dunas",
+      "aurora",
+      "trem",
+      "garca",
+      "baloes",
+      "casario",
+      "baleia",
+    ]);
     expect(alteracaoDaEscolhaDaCapa.safeParse({ choice: "gravura_3" }).success).toBe(false);
     expect(alteracaoDaEscolhaDaCapa.safeParse({ choice: null }).success).toBe(false);
     expect(apagamentoDaFotoDaCapa.safeParse({ photo_id: FOTO }).success).toBe(false);

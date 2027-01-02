@@ -18,7 +18,7 @@ const nomes = (reservada: boolean) =>
     .map(([nome]) => nome)
     .sort();
 
-it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta", () => {
+it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca, o fuso da conta, a sessão de leitura e a procura de capas", () => {
   expect(nomes(true)).toEqual([
     "abrirCofrePorRecuperacao",
     "abrirCofrePorSenha",
@@ -30,6 +30,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "agendasGoogleParaCriar",
     "agentesConectados",
     "ajustesDeIa",
+    "alterarCapaDoLivro",
     "alterarCapaDoPainel",
     "alterarCapaDoProjeto",
     "alterarFonteDaIa",
@@ -43,6 +44,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "apagarRascunhoGmail",
     // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
     "apagarResumoDaReuniao",
+    "aparelhosDaConta",
     "arquivarProjeto",
     "arquivosGoogle",
     // A troca de atalhos do teclado é preferência da pessoa nas telas do aplicativo (UX-01).
@@ -92,6 +94,8 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "curso",
     "cursos",
     "desarquivarProjeto",
+    "descartarSessaoDeLeitura",
+    "desconectarOutrosAparelhos",
     "desconectarServico",
     "desfazerExecucaoDaRegra",
     "desfazerItemDaRegra",
@@ -126,6 +130,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "encerrarAgente",
     "encerrarConexaoDeTranscricao",
     "encerrarOperacao",
+    "encerrarSessaoDeLeitura",
     "encerrarSessaoEstudo",
     "escolhasDeModulos",
     "escolherCalendarioDoGoogle",
@@ -156,6 +161,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "historicoDeOperacoes",
     "importacoesDeExtrato",
     "importarExtrato",
+    "iniciarSessaoDeLeitura",
     "iniciarSessaoEstudo",
     "itensDoProjeto",
     "lancarNaFatura",
@@ -188,6 +194,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "origemDaReuniao",
     "pagarConta",
     "pagarFatura",
+    "pausarSessaoDeLeitura",
     "pausarSessaoEstudo",
     "pedirPasseDoCofre",
     "pendenciaAgendaGoogle",
@@ -209,6 +216,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "previaDoPlano",
     "previaDosAvisos",
     "previsaoDoMes",
+    "procurarCapas",
     "procurarTarefasNaReuniao",
     "projetoDaTarefa",
     "projetos",
@@ -250,6 +258,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "restaurarTarefaEditada",
     // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
     "resumoDaReuniao",
+    "retomarSessaoDeLeitura",
     "retomarSessaoEstudo",
     "reverterExtrato",
     // Gravar os atalhos trocados vem junto de lê-los: preferência da pessoa (UX-01).
@@ -257,6 +266,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "salvarAtalhos",
     "salvarOnboarding",
     "selecionarCurso",
+    "sessaoDeLeitura",
     "sessoesDeEstudo",
     "situacaoDoCofre",
     "sugestoesDaReuniao",
@@ -381,6 +391,7 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábito
     "listaDeHabitos",
     "listaDeTarefas",
     "marcarDia",
+    "mesDaAgenda",
     "minhaConta",
     "moverReserva",
     "nota",

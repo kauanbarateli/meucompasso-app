@@ -1,90 +1,51 @@
 /** A primeira tela do app: sem conta, entrar e criar conta na moldura, nos dois temas. */
-import { lerProduto } from "@app/base/produto";
 import { expect, type Page, test } from "@playwright/test";
-import { capturarParaAprovacao } from "../../web/roteiro/capturas.ts";
+import { conferirDesenho, MINIMA, nadaRolaDeLado } from "./cartao-da-entrada.ts";
 
-/** O tamanho mínimo da janela do app. */
-const MINIMA = { width: 900, height: 600 };
-const PADRAO = { width: 1280, height: 848 };
-const NOVA = "Que bom ter você aqui";
+const NOVA = "Entrar";
 const NOTA = "Este app mantém o acesso neste Mac e abre o Cofre quando a conta tiver acesso.";
 
 const titulo = (page: Page, nome: string) => page.getByRole("heading", { name: nome, exact: true });
 const botoes = (page: Page) => page.getByRole("main").getByRole("button");
 const campo = (page: Page, rotulo: string) => page.getByLabel(rotulo, { exact: true });
 const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
-const nadaRolaDeLado = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-const nadaRolaNaVertical = async (page: Page) =>
-  expect(
-    await page.evaluate(() => {
-      const coluna = document.querySelector(".moldura-coluna");
-      return (
-        document.documentElement.scrollHeight <= innerHeight &&
-        (!coluna || coluna.scrollHeight <= coluna.clientHeight)
-      );
-    }),
-  ).toBe(true);
 
-/**
- * A foto ao lado na janela normal, sem nada rolar nela; só a coluna na mínima; e uma imagem por
- * tema.
- */
-async function conferirDesenho(page: Page, estado: string) {
-  for (const janela of [MINIMA, PADRAO]) {
-    await page.setViewportSize(janela);
-    await expect(page.locator(".moldura-painel")).toBeVisible({ visible: janela === PADRAO });
-    await nadaRolaDeLado(page);
-    if (janela === PADRAO) await nadaRolaNaVertical(page);
-  }
-  for (const tema of ["claro", "grafite"] as const) {
-    await page.emulateMedia({ colorScheme: tema === "claro" ? "light" : "dark" });
-    await page.evaluate(
-      (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
-      tema,
-    );
-    for (const janela of [MINIMA, PADRAO]) {
-      await page.setViewportSize(janela);
-      await capturarParaAprovacao(page, {
-        ticket: "ENTRADA-APP",
-        titulo: "Entrada do app",
-        tela: "Entrada do Mac",
-        estado,
-        tema,
-        largura: janela.width,
-      });
-    }
-  }
-  await page.evaluate(() => document.documentElement.removeAttribute("data-mc-theme"));
-}
-
-test("estado sem conta: a assinatura do produto, clara sobre a foto, também com texto maior", async ({
-  page,
-}) => {
-  await page.setViewportSize(PADRAO);
+test("estado sem conta: a marca no cartão e as ações também com texto maior", async ({ page }) => {
   await page.goto("/?acesso=entrada");
-  const marca = page.getByRole("img", { name: lerProduto().nome });
-  await expect(marca).toHaveCount(1);
-  expect(await marca.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  // No painel, só a foto, a assinatura e a frase: ninguém se apresenta.
-  await expect(page.locator(".moldura-painel img")).toHaveCount(2);
-  await expect(page.locator(".moldura-painel")).toHaveText("Organize o dia. Do seu jeito.");
-  const temas = async (grafite: string, claro: string) => {
-    for (const [tema, filtro] of [
-      ["claro", claro],
-      ["grafite", grafite],
-    ] as const) {
-      await page.evaluate(
-        (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
-        tema,
-      );
-      await expect(marca).toHaveCSS("filter", filtro);
-    }
-  };
-  // Sobre a foto ela é clara nos dois temas; na coluna, segue o tema.
-  await temas("brightness(0) invert(1)", "brightness(0) invert(1)");
-  await page.setViewportSize(MINIMA);
-  await temas("none", "none");
+  const marca = page.locator(".moldura-alto img");
+  await expect(marca).toBeVisible();
+  await expect(page.locator(".moldura-painel")).toBeHidden();
+  const navegador = botao(page, "Entrar pelo navegador");
+  const criar = page.getByRole("link", { name: "Criar uma conta" });
+  for (const acao of [navegador, criar, botao(page, "Termos"), botao(page, "Privacidade")]) {
+    await expect(acao).toBeVisible();
+    await expect(acao).toHaveCSS("min-height", "44px");
+  }
+  await expect(navegador).toHaveCSS(
+    "color",
+    await criar.evaluate((el) => getComputedStyle(el).color),
+  );
+  const recuperar = page.getByRole("link", { name: "Esqueci minha senha" });
+  await expect(recuperar).toHaveCSS("text-decoration-line", "underline");
+  await expect(navegador).toHaveClass(/botao--contorno/);
+  await page.evaluate(() => document.fonts.ready);
+  for (const janela of [{ width: 1280, height: 848 }, MINIMA]) {
+    await page.setViewportSize(janela);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const caixa = await navegador.boundingBox();
+    const cartao = await page.locator(".moldura-principal").boundingBox();
+    if (!caixa || !cartao) throw new Error("Falta o botão ou o cartão de entrada.");
+    expect(caixa.x).toBe(16);
+    expect(caixa.y).toBe(16);
+    expect(caixa.x + caixa.width < cartao.x || caixa.y + caixa.height < cartao.y).toBe(true);
+    const senha = await campo(page, "Senha").boundingBox();
+    const link = await recuperar.boundingBox();
+    const enviar = await botao(page, "Entrar").boundingBox();
+    if (!senha || !link || !enviar) throw new Error("Falta uma das ações da senha.");
+    expect(link.y).toBeGreaterThanOrEqual(senha.y + senha.height);
+    expect(link.y - (senha.y + senha.height)).toBeLessThanOrEqual(12);
+    expect(link.y + link.height).toBeLessThanOrEqual(enviar.y);
+  }
   // Texto em dobro, como no ⌘+: metade dos pontos na mesma janela. Nada sai pelos lados.
   await page.setViewportSize({ width: MINIMA.width / 2, height: MINIMA.height / 2 });
   await expect(marca).toBeVisible();
@@ -95,7 +56,7 @@ test("estado sem conta: a assinatura do produto, clara sobre a foto, também com
 test("estado sem conta: entrar com a senha, pelo teclado", async ({ page }) => {
   await page.goto("/?acesso=entrada");
   await expect(titulo(page, NOVA)).toBeFocused();
-  await expect(page.getByText(NOTA)).toBeVisible();
+  await expect(page.getByText(NOTA)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Criar uma conta" })).toBeVisible();
   await expect(botao(page, "Entrar pelo navegador")).toBeVisible();
   await conferirDesenho(page, "sem conta");
@@ -116,11 +77,17 @@ test("estado sem conta: entrar com a senha, pelo teclado", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 });
 
-test("criar conta no app: dois passos, sem sair para o navegador", async ({ page }) => {
+test("estado sem conta: criar conta no app: dois passos, sem sair para o navegador", async ({
+  page,
+}) => {
   await page.goto("/?acesso=entrada");
   await page.getByRole("link", { name: "Criar uma conta" }).click();
   await expect(titulo(page, "Crie sua conta")).toBeFocused();
   await expect(page.getByText("Vamos enviar um link de confirmação.")).toBeVisible();
+  await expect(page.getByText(NOTA)).toHaveCount(0);
+  await expect(page.getByText("Você conecta o Google e o ClickUp depois, se quiser.")).toHaveCount(
+    0,
+  );
   await conferirDesenho(page, "criar conta");
 
   await campo(page, "Nome").fill("Clara Sintética");
@@ -130,16 +97,21 @@ test("criar conta no app: dois passos, sem sair para o navegador", async ({ page
   await expect(titulo(page, "Defina sua senha")).toBeFocused();
   await campo(page, "Senha").fill("frase sintética bem comprida");
   await campo(page, "Confirme a senha").fill("frase sintética bem comprida");
+  await expect(page.getByText(NOTA)).toHaveCount(0);
+  await expect(page.getByText(/Prefira uma frase longa/)).toBeVisible();
   await conferirDesenho(page, "definir senha");
 
   await botao(page, "Criar conta e continuar").click();
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 });
 
-test("esqueci a senha no app: o pedido e o aviso, sem abrir o link", async ({ page }) => {
+test("estado sem conta: esqueci a senha no app: o pedido e o aviso, sem abrir o link", async ({
+  page,
+}) => {
   await page.goto("/?acesso=entrada");
   await page.getByRole("link", { name: "Esqueci minha senha" }).click();
   await expect(titulo(page, "Recupere seu acesso")).toBeFocused();
+  await expect(page.getByText(NOTA)).toHaveCount(0);
   await conferirDesenho(page, "recuperar acesso");
 
   await campo(page, "E-mail").fill("clara@exemplo.invalid");
@@ -149,13 +121,16 @@ test("esqueci a senha no app: o pedido e o aviso, sem abrir o link", async ({ pa
   await conferirDesenho(page, "confira seu e-mail");
 });
 
-test("serviço sem envio de e-mail: nada promete link, e o esqueci diz antes", async ({ page }) => {
+test("estado sem conta: serviço sem envio de e-mail: nada promete link, e o esqueci diz antes", async ({
+  page,
+}) => {
   await page.goto("/?acesso=entrada&envio=desligado");
   await page.getByRole("link", { name: "Criar uma conta" }).click();
   await expect(titulo(page, "Crie sua conta")).toBeFocused();
   const explicacao = "Use um e-mail ao qual você tenha acesso.";
   await expect(page.getByText(explicacao, { exact: true })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("link de confirmação");
+  await conferirDesenho(page, "criar conta sem envio");
 
   await page.getByRole("link", { name: "Já tenho conta" }).click();
   await page.getByRole("link", { name: "Esqueci minha senha" }).click();
@@ -222,7 +197,7 @@ test("estado sem conta: sessão encerrada, acesso trancado e serviço sem endere
 
 const FRASE = "frase sintética bem comprida";
 
-/** Do "Que bom ter você aqui" até a senha do cadastro. */
+/** Do "Entrar" até a senha do cadastro. */
 async function ateASenhaDoCadastro(page: Page, email: string) {
   await page.getByRole("link", { name: "Criar uma conta" }).click();
   await campo(page, "Nome").fill("Clara Sintética");
@@ -379,7 +354,9 @@ test("Cancelar o cadastro a caminho apaga a senha e devolve o passo", async ({ p
   expect(await cancelados(page)).toBe(1);
 });
 
-test("acesso trancado: entrar com a senha, sem passar pelo navegador", async ({ page }) => {
+test("estado sem conta aberta: acesso trancado: entrar com a senha, sem passar pelo navegador", async ({
+  page,
+}) => {
   await page.goto("/?acesso=trancado");
   await botao(page, "Entrar com a senha").click();
   await expect(titulo(page, "Entrar com a senha")).toBeFocused();

@@ -12,6 +12,22 @@
   box-sizing: border-box;
 }
 
+/* Só a interface do app. O mecanismo de rolagem continua sendo o do navegador. */
+:root:where(:has(.estrutura, .casca-conteudo, .moldura, .dialogo)),
+:root:where(:has(.estrutura, .casca-conteudo, .moldura, .dialogo)) * {
+  scrollbar-width: none;
+}
+
+:root:where(:has(.estrutura, .casca-conteudo, .moldura, .dialogo))::-webkit-scrollbar,
+:root:where(:has(.estrutura, .casca-conteudo, .moldura, .dialogo)) *::-webkit-scrollbar {
+  display: none;
+}
+
+/* A camada local encobre o sinal de continuação quando o fim chega à vista. */
+:where(.dialogo-corpo, .estudos-janela > div) {
+  background: var(--mc-fundo-rolagem);
+}
+
 body {
   margin: 0;
   color: var(--mc-texto-principal);
@@ -259,6 +275,11 @@ body {
   cursor: pointer;
 }
 
+:where(.dialogo-rodape) .botao {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .botao-icone {
   width: var(--mc-size-32);
   min-height: var(--mc-size-32);
@@ -284,6 +305,12 @@ body {
   color: var(--mc-texto-principal);
   background: var(--mc-superficie-painel);
   border-color: var(--mc-controle-contorno);
+}
+
+.botao--perigo {
+  color: var(--mc-estado-erro);
+  background: var(--mc-superficie-painel);
+  border-color: currentColor;
 }
 
 .botao--texto {
@@ -363,6 +390,19 @@ body {
 ) {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
   outline-offset: var(--mc-foco-distancia);
+}
+
+/* O navegador pode desenhar um anel até em um campo clicado.
+   Sem eventos de ponteiro, preserva o foco nativo e o de teclado. */
+:root[data-mc-ponteiro]
+  :is(button, input, select, textarea, a, summary, [role="button"], [contenteditable]):focus:not(
+    [data-exemplo="foco"]
+  ) {
+  outline: none;
+}
+
+:root[data-mc-ponteiro] .campo :is(input, select, textarea):focus:not([aria-invalid="true"]) {
+  border-color: var(--mc-texto-apoio);
 }
 
 .campo {
@@ -816,6 +856,19 @@ button.item-lista-conteudo {
   box-shadow: var(--mc-shadow-janela);
 }
 
+/* O título e as ações ficam visíveis enquanto o conteúdo rola. Em pouca altura,
+   a janela inteira pode rolar se nem as ações couberem juntas. */
+:where(.dialogo[open]:has(> .dialogo-corpo, > form > .dialogo-corpo)) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--mc-space-32));
+  overflow: auto;
+}
+
+:where(.dialogo[open] > form:has(> .dialogo-corpo)) {
+  min-height: 0;
+}
+
 .dialogo[open] {
   animation: abrir-dialogo var(--mc-duracao-dialogo) var(--mc-curva-padrao);
 }
@@ -837,7 +890,19 @@ button.item-lista-conteudo {
 .dialogo form {
   display: flex;
   flex-direction: column;
-  min-height: var(--mc-altura-dialogo);
+  align-content: start;
+}
+
+/* A altura de referência inclui o cabeçalho e o rodapé. Formulários
+   internos não reservam uma segunda janela de espaço. */
+.dialogo form:where(:has(> .dialogo-cabecalho)) {
+  min-height: min(var(--mc-altura-dialogo), 100dvh - var(--mc-space-32));
+}
+
+.dialogo-cabecalho,
+.dialogo-rodape {
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
 }
 
 .dialogo-cabecalho {
@@ -868,9 +933,20 @@ button.item-lista-conteudo {
 }
 
 .dialogo-corpo {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scroll-padding-block: var(--mc-space-12);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--mc-space-16);
   padding: 0 var(--mc-space-28);
+}
+
+/* Um intervalo só. A confirmação já separa o rodapé pelo recado de estado. */
+.dialogo-corpo:where(:has(+ .dialogo-rodape)) {
+  padding-bottom: var(--mc-space-16);
 }
 
 .dialogo-corpo p {
@@ -894,6 +970,7 @@ button.item-lista-conteudo {
 
 .dialogo-rodape > * {
   max-width: 100%;
+  align-self: center;
 }
 
 /* Quando as duas ações não cabem na linha, empilham; a de seguir continua à direita. */
@@ -1166,4 +1243,98 @@ button.item-lista-conteudo {
 .entrada-marca p {
   margin: 0;
   color: var(--mc-texto-apoio);
+}
+
+/* As ações passam juntas para a próxima linha antes de quebrar entre botões. */
+.barra-lote,
+.barra-lote-acoes,
+.barra-lote-destino {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: var(--mc-space-8);
+}
+.barra-lote {
+  align-items: center;
+  column-gap: var(--mc-space-20);
+  font: var(--mc-type-linha);
+  color: var(--mc-texto-principal);
+  overflow-wrap: anywhere;
+}
+.barra-lote-resumo {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.barra-lote-resumo :is(ul, p) {
+  margin: var(--mc-space-4) 0 0;
+  color: var(--mc-texto-apoio);
+}
+.barra-lote-resumo ul {
+  padding-inline-start: var(--mc-space-18);
+}
+.barra-lote-acoes:empty {
+  display: none;
+}
+.barra-lote-acoes button {
+  min-height: var(--mc-size-44);
+  max-width: 100%;
+}
+.barra-lote-destino {
+  flex-wrap: nowrap;
+}
+.barra-lote-destino .campo--linha select {
+  height: var(--mc-size-44);
+  width: 100%;
+  padding-inline: var(--mc-space-12) var(--mc-space-32);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+}
+.barra-lote-destino .campo-seta {
+  right: var(--mc-space-8);
+}
+.barra-lote-destino button {
+  flex: none;
+}
+
+.andamento-lotes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 30dvh;
+  overflow: auto;
+  padding: var(--mc-space-8) var(--mc-space-32);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  background: var(--mc-superficie-painel);
+}
+.andamento-lotes .barra-lote {
+  justify-content: space-between;
+  margin-inline-start: var(--mc-space-16);
+  gap: var(--mc-space-8);
+}
+@media (max-width: 1000px) {
+  .andamento-lotes {
+    padding-inline: var(--mc-space-16);
+  }
+  .andamento-lotes .barra-lote {
+    margin-inline-start: 0;
+  }
+}
+.andamento-lotes .barra-lote + .barra-lote {
+  margin-top: var(--mc-space-8);
+  padding-top: var(--mc-space-8);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.andamento-lotes .barra-lote-resumo > p:first-child {
+  margin: 0;
+  color: var(--mc-texto-principal);
+}
+
+.selecao input[data-selecao-lote]:checked {
+  border-color: var(--mc-acao-horizonte);
+  background: var(--mc-acao-horizonte);
+}
+.selecao input[data-selecao-lote]:checked + .selecao-marca {
+  color: var(--mc-texto-sobre-acao);
 }

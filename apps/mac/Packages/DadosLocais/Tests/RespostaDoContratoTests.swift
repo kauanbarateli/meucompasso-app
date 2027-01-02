@@ -40,6 +40,12 @@ final class RespostaDoContratoTests: XCTestCase {
                     await cliente.consultar(consulta, tela: 1)
                 } else if let privada = caso["privada"] as? String {
                     await cliente.privada(privada, entrada: Data("{}".utf8), tela: 1)
+                } else if caso["rota"] as? String == "chave" {
+                    await cliente.conectarPorChave(
+                        PedidoComChave(
+                            servico: "clickup", chave: "pk_1_CHAVESINTETICA000",
+                            permissoes: ["consultar_tarefas"]),
+                        tela: 1)
                 } else if caso["rota"] as? String == "previa_extrato" {
                     await cliente.preverExtrato(Data("{}".utf8), tela: 1)
                 } else if caso["rota"] as? String == "pedir" {

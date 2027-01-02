@@ -71,8 +71,7 @@ export function AjustesDeAgentes() {
   return (
     <Bloco titulo="Agentes conectados" icone="permissao">
       <p>
-        O Claude Code e o Codex entram pelo endereço deste serviço terminado em{" "}
-        <code>/api/mcp</code>. Eles consultam e propõem o que você marcar; quem confirma é você.
+        Claude Code e Codex usam <code>/api/mcp</code>. Você autoriza o acesso e confirma cada ação.
       </p>
       {consulta.erro ? (
         <p role="alert">

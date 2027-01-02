@@ -142,6 +142,16 @@ button.habito-caixa {
   border: var(--mc-stroke-1-5) solid var(--mc-controle-contorno);
 }
 
+.habito-circulo--fora {
+  background: transparent;
+  border: var(--mc-stroke-1-5) dashed var(--mc-controle-contorno);
+}
+.habitos-legenda .habito-circulo {
+  flex: none;
+  width: var(--mc-size-14);
+  height: var(--mc-size-14);
+}
+
 .habito-mes {
   width: 100%;
   margin: calc(var(--mc-space-3) - var(--mc-space-8)) 0 0 calc(-1 * var(--mc-space-3));
@@ -234,8 +244,7 @@ button.habito-caixa {
   gap: var(--mc-space-8);
 }
 
-/* Bloco do Painel: sete dias em colunas de 31, linhas de 36, sem alvos sobrepostos. */
-/* Com quatro hábitos mede 486 por 240: o cabeçalho dele é mais baixo que o dos outros blocos. */
+/* O mosaico acompanha a largura do bloco, inclusive quando o perfil muda. */
 .bloco--cabecalho.habitos-do-painel {
   padding: 0 calc(var(--mc-space-22) + var(--mc-stroke-1)) var(--mc-space-16);
 }
@@ -244,6 +253,7 @@ button.habito-caixa {
   margin: 0 calc(-1 * var(--mc-space-3)) 0 0;
 }
 .bloco.habitos-do-painel {
+  font: var(--mc-type-linha);
   container-name: habitos-bloco;
   container-type: inline-size;
 }
@@ -370,6 +380,68 @@ button.habito-caixa {
 .habito-icone--flame + .habito-desenho {
   color: var(--mc-estado-prazo);
 }
+.habito-forma {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mc-space-16);
+}
+.habito-forma legend {
+  margin-bottom: var(--mc-space-9);
+  padding: 0;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.dialogo-corpo .habito-dias {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--mc-space-6);
+}
+/* A caixa de marcar do app no formato de botão: ocupa o espaço todo e o nome do dia fica por cima. */
+.habito-dias .selecao {
+  position: relative;
+  display: flex;
+  gap: 0;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.habito-dias .selecao-caixa {
+  flex: 1;
+  height: 40px;
+}
+.habito-dias .selecao-marca {
+  display: none;
+}
+.habito-dias .habito-dia-caixa {
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-11);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+/* O dia escolhido se vê pelo preenchimento, não só pela cor. */
+.habito-dias .habito-dia-caixa:checked {
+  border-color: var(--mc-texto-principal);
+  background: transparent;
+}
+.habito-dias .habito-dia-caixa:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.habito-dias .habito-dia-rotulo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font: var(--mc-type-controle);
+}
+/* O fundo fica no rótulo, que cobre a caixa: o contraste do nome se mede contra ele. */
+.habito-dias .selecao:has(:checked) .habito-dia-rotulo {
+  border-radius: var(--mc-radius-11);
+  background: var(--mc-texto-principal);
+  color: var(--mc-superficie-painel);
+}
 .habito-acoes {
   display: flex;
   gap: var(--mc-space-12);
@@ -385,6 +457,20 @@ button.habito-caixa {
 }
 .habito-cancelar {
   min-width: var(--mc-largura-cancelar);
+}
+
+/* Em duas fileiras de dias ou na altura mínima, preserve as ações e o aviso de validação. */
+@media (max-width: 389px) and (max-height: 780px), (max-height: 640px) {
+  .habito-janela:has(.habito-acoes) .dialogo-cabecalho {
+    padding-block: var(--mc-space-16);
+  }
+  .habito-janela:has(.habito-acoes) .dialogo-corpo {
+    gap: var(--mc-space-12);
+    padding-bottom: var(--mc-space-12);
+  }
+  .habito-janela:has(.habito-acoes) .dialogo-rodape {
+    min-height: auto;
+  }
 }
 
 .habitos-tabela .habito-circulo {
@@ -454,6 +540,10 @@ button.habito-caixa:focus-visible,
   .habito-janela .dialogo-salvar {
     min-width: 0;
     flex: 1;
+  }
+  /* Sete em uma linha ficam com 28 cada e o nome do dia encosta na borda. */
+  .habito-janela .habito-dias {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 /* A cena ocupa o topo inteiro. A grade só depende do espaço que sobrou depois do menu. */
@@ -539,6 +629,13 @@ button.habito-caixa:focus-visible,
   pointer-events: none;
   overflow: hidden;
   border-radius: inherit;
+}
+.habito-paisagem img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .habito-enseada img {
   position: absolute;
@@ -860,8 +957,8 @@ button.habito-caixa:focus-visible,
   border-radius: 50%;
   box-shadow: var(--mc-shadow-caixa);
 }
-.habito-enseada img + img,
-[data-mc-theme="grafite"] .habito-enseada img:where(:first-child) {
+:is(.habito-enseada, .habito-paisagem) img + img,
+[data-mc-theme="grafite"] :is(.habito-enseada, .habito-paisagem) img:where(:first-child) {
   display: none;
 }
 .habito-selo-postal .habito-enseada img {
@@ -1260,8 +1357,13 @@ button.habito-postal:hover strong {
   }
 }
 @media (min-width: 1001px) {
+  /* As setas e a legenda ficam à esquerda do assistente e do botão Capturar. */
+  .habitos-mes > .habito-tarja,
+  .habitos-mes > .habito-rodape {
+    padding-inline-end: var(--mc-space-48);
+  }
   .habito-postais .habito-postal {
-    padding-right: var(--mc-space-64);
+    padding-inline-end: calc(var(--mc-space-64) + var(--mc-space-48));
   }
 }
 @media (max-width: 1000px) {
@@ -1284,14 +1386,16 @@ button.habito-postal:hover strong {
   max-width: none;
   right: 0;
 }
-[data-mc-theme="grafite"] .habito-enseada img + img {
+[data-mc-theme="grafite"] :is(.habito-enseada, .habito-paisagem) img + img {
   display: block;
 }
 @media (prefers-color-scheme: dark) {
-  :root:where(:not([data-mc-theme])) .habito-enseada img:where(:first-child) {
+  :root:where(:not([data-mc-theme]))
+    :is(.habito-enseada, .habito-paisagem)
+    img:where(:first-child) {
     display: none;
   }
-  :root:where(:not([data-mc-theme])) .habito-enseada img + img {
+  :root:where(:not([data-mc-theme])) :is(.habito-enseada, .habito-paisagem) img + img {
     display: block;
   }
 }
@@ -1335,5 +1439,189 @@ button.habito-postal:hover strong {
   }
   .habito-periodo {
     font: var(--mc-type-metadado);
+  }
+}
+
+/* Painel. O total fica fora da grade para não se repetir em cada cartão. */
+.habitos-do-painel .bloco-acao {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 9em;
+}
+.habitos-andamento {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 0;
+  white-space: normal;
+}
+.habitos-mosaico {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mc-space-8);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.habitos-mosaico > li {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.habitos-mosaico > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.habito-no-painel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  min-width: 0;
+  min-height: var(--mc-size-44);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-legenda);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-16);
+  cursor: pointer;
+  transition: transform var(--mc-duracao-rapida) var(--mc-curva-padrao);
+}
+.habito-no-painel:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.habito-no-painel[aria-pressed="true"] {
+  background: var(--mc-acao-suave);
+  border-color: var(--mc-acao-horizonte);
+}
+.habito-no-painel[data-folga="true"] {
+  border-style: dashed;
+  border-color: var(--mc-texto-apoio);
+}
+.habito-no-painel:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-acao-horizonte);
+  outline-offset: var(--mc-foco-distancia);
+}
+@media (hover: hover) {
+  .habito-no-painel:enabled:hover {
+    border-color: var(--mc-acao-horizonte);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-mc-reduzir-movimento]) .habito-no-painel:enabled:active:not(:focus-visible) {
+    transform: scale(var(--mc-escala-pressionado));
+  }
+}
+.habito-paisagem {
+  position: relative;
+  height: clamp(62px, 20cqi, 82px);
+  flex: none;
+}
+.habito-no-painel-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--mc-space-2);
+  min-width: 0;
+  padding: var(--mc-space-6) var(--mc-space-10) var(--mc-space-8);
+}
+.habito-nome-painel {
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+.habito-placar {
+  display: flex;
+  gap: var(--mc-space-8);
+  align-items: center;
+  flex-wrap: wrap;
+  font: var(--mc-type-legenda-forte);
+  font-variant-numeric: tabular-nums;
+  color: var(--mc-texto-apoio);
+}
+.habito-tracos {
+  display: flex;
+  gap: var(--mc-space-3);
+  flex: 1 1 44px;
+  max-width: 144px;
+}
+.habito-traco {
+  flex: 1;
+  height: 4px;
+  background: var(--mc-superficie-divisor);
+  border-radius: var(--mc-radius-pilula);
+}
+.habito-tracos [data-cheio="true"] {
+  background: var(--mc-acao-horizonte);
+}
+.habito-sinal {
+  position: absolute;
+  top: var(--mc-space-8);
+  right: var(--mc-space-8);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mc-superficie-janela);
+  color: var(--mc-texto-principal);
+}
+.habito-no-painel[aria-pressed="true"] .habito-sinal {
+  background: var(--mc-acao-horizonte);
+  color: var(--mc-texto-sobre-acao);
+}
+.habito-sinal .habito-selo {
+  right: -4px;
+  bottom: -4px;
+  padding: var(--mc-space-2);
+}
+.habitos-mosaico [data-ilustrado="false"] .habito-no-painel:enabled .habito-no-painel-texto {
+  padding-right: var(--mc-size-44);
+}
+.habito-fonte:not(:empty) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  padding: var(--mc-space-6);
+  text-align: center;
+  font: var(--mc-type-linha-forte);
+  color: var(--mc-texto-principal);
+  background: var(--mc-acao-suave);
+  border: var(--mc-stroke-1) solid var(--mc-acao-horizonte);
+  border-radius: var(--mc-radius-16);
+}
+/* Acompanhar tanto a largura do perfil quanto a ampliação das letras. */
+@container habitos-bloco (min-width: 19em) {
+  .habitos-mosaico > li[data-ilustrado="true"]:last-child:nth-child(odd) .habito-no-painel {
+    flex-direction: row-reverse;
+    min-height: clamp(84px, 24cqi, 110px);
+  }
+  .habitos-mosaico > li:last-child:nth-child(odd) .habito-paisagem {
+    width: 55%;
+    height: auto;
+    mask-image: var(--mc-mascara-enseada);
+  }
+}
+@container habitos-bloco (max-width: 340px) {
+  .habito-nome-painel {
+    font: var(--mc-type-linha-forte);
+  }
+}
+@container habitos-bloco (width < 19em) {
+  .habitos-mosaico {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .habito-paisagem {
+    height: clamp(88px, 38cqi, 164px);
   }
 }

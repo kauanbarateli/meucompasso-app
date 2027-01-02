@@ -1,6 +1,6 @@
 # 0042 · Vidro na barra do título do Mac
 
-**Confirmado em 26/12/2026.** A barra do título usa `NSGlassEffectView` no macOS 26 ou posterior. A barra lateral e o conteúdo ficam sólidos. Os botões, o rótulo da janela e o comportamento de tela cheia continuam sendo do AppKit. Visualizar → Transparência da barra do título indica a escolha efetiva e explica quando o sistema impede o vidro. A preferência é do aparelho até o MC04-04. Reduzir transparência e Aumentar contraste impõem o fundo sólido sem reinício. O material é estático e Reduzir movimento também desativa as animações de abertura e fechamento configuráveis da janela.
+**Confirmado em 26/12/2026.** A barra do título usa `NSGlassEffectView` no macOS 26 ou posterior. A barra lateral e o conteúdo ficam sólidos. Os botões, o rótulo da janela e o comportamento de tela cheia continuam sendo do AppKit. Visualizar → Transparência da janela indica a escolha efetiva e explica quando o sistema impede o vidro. A preferência é do aparelho até o MC04-04. Reduzir transparência e Aumentar contraste impõem o fundo sólido sem reinício. O material é estático e Reduzir movimento também desativa as animações de abertura e fechamento configuráveis da janela.
 
 A janela desativa a restauração de estado do macOS para evitar imagens do conteúdo em disco. O AppKit salva apenas o quadro pela preferência de tamanho e posição.
 

@@ -119,6 +119,26 @@ describe("a política de conteúdo", () => {
     );
   });
 
+  it("o armazenamento de verdade entra pelo ambiente, e só com a configuração inteira", () => {
+    const origem = "https://arquivos.exemplo.test";
+    const completo = {
+      APP_ORIGEM: PUBLICADO,
+      ARMAZENAMENTO_ORIGEM: origem,
+      ARMAZENAMENTO_REGIAO: "sintetica",
+      ARMAZENAMENTO_BUCKET: "sintetico",
+      ARMAZENAMENTO_CHAVE: "chave-sintetica",
+      ARMAZENAMENTO_SEGREDO: "segredo-sintetico",
+      ARMAZENAMENTO_REMOCAO_CHAVE: "chave-de-remocao",
+      ARMAZENAMENTO_REMOCAO_SEGREDO: "segredo-de-remocao",
+    };
+    const regras = diretivas(politicaDeConteudo("n", completo));
+
+    expect(regras.get("connect-src")).toEqual(["'self'", origem]);
+    expect(regras.get("img-src")).toEqual(["'self'", "data:"]);
+    const incompleto = { APP_ORIGEM: PUBLICADO, ARMAZENAMENTO_ORIGEM: origem };
+    expect(diretivas(politicaDeConteudo("n", incompleto)).get("connect-src")).toEqual(["'self'"]);
+  });
+
   it("o armazenamento simulado só entra em casa", () => {
     const emCasa = politicaDeConteudo("n", { APP_ORIGEM: CASA });
     const publicado = politicaDeConteudo("n", { APP_ORIGEM: PUBLICADO });

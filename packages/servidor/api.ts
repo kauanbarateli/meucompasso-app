@@ -256,6 +256,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         agora: relogio.agora(),
         ...(sessao.sessao && { sessao: sessao.sessao }),
         doAplicativo: sessao.doAplicativo,
+        ...(sessao.aparelho && { aparelho: { cliente: sessao.cliente, id: sessao.aparelho } }),
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
         alcanca: (acesso) => podeAlcancar(sessao, acesso),
       });

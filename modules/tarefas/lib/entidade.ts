@@ -1,15 +1,13 @@
 import { type Instante, instante } from "@app/base/tempo";
 import type { Entidade } from "@app/servidor/modulo";
 import { sql } from "kysely";
-import type { Situacao } from "../dominio.ts";
+import { ajusteDaHora, conclusaoDaTarefa, limiteDasExcluidas, type Situacao } from "../dominio.ts";
 import { tabelas } from "./tabelas.ts";
 
 function conclusao(status: unknown, agora: Instante) {
   if (status === undefined) return {};
-  return {
-    completed_at:
-      (status as Situacao) === "done" ? sql<Date>`coalesce(completed_at, ${agora})` : null,
-  };
+  const marca = conclusaoDaTarefa(null, status as Situacao, agora);
+  return { completed_at: marca && sql<Date>`coalesce(completed_at, ${marca})` };
 }
 
 export const tarefa: Entidade = {
@@ -64,7 +62,7 @@ export const tarefa: Entidade = {
       .updateTable("tasks")
       .set({
         ...campos,
-        ...(campos.due_on === null && campos.due_time === undefined ? { due_time: null } : {}),
+        ...ajusteDaHora(campos),
         ...conclusao(campos.status, agora),
         version: versao,
         changed_at: agora,
@@ -89,7 +87,7 @@ export const tarefa: Entidade = {
 export const tarefaParaRestaurar: Entidade = {
   ...tarefa,
   async ler(contexto, id) {
-    const limite = new Date(Date.parse(contexto.agora) - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const limite = limiteDasExcluidas(contexto.agora);
     const linha = await tabelas(contexto)
       .selectFrom("tasks")
       .select(["version", "deleted_at", "changed_at", "changed_channel"])

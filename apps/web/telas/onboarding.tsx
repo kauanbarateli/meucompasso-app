@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * O primeiro acesso, das boas-vindas à revisão, pelos quadros 102-26825 a 102-26861. As duas
+ * O primeiro acesso, das boas-vindas à revisão. As duas
  * cascas o põem em volta da estrutura do aplicativo: terminado, o que aparece é o que ela envolve.
  */
 import { useCliente } from "@app/cliente/interface";
@@ -13,7 +13,7 @@ import {
   useOnboarding,
 } from "@app/conta/interface";
 import { type BlocoDoPainel, useAreas } from "@app/painel/interface";
-import { Botao, Icone, TelaEstado } from "@app/ui";
+import { Botao, Icone } from "@app/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ENDERECOS } from "./enderecos.ts";
 import {
@@ -237,37 +237,31 @@ export function Configuracao({
 
   // Sem registro ou já concluída, a estrutura segue como é.
   if (dados === null || dados?.finished) return children;
-  if (!dados || vista === null)
+  if (!dados || vista === null) {
+    const falhou = Boolean(erro && !dados);
     return (
-      <main>
-        {erro && !dados ? (
-          <TelaEstado
-            titulo="Sua configuração"
-            descricao="Não foi possível carregar. Nada foi perdido."
-            icone="erro"
-          >
-            <Botao variante="contorno" onClick={tentarDeNovo}>
+      <MolduraDaEntrada marca={marca} painel={PAINEL_DA_ENTRADA} titulo="Sua configuração">
+        {falhou ? (
+          <p role="alert">Não foi possível carregar. Nada foi perdido.</p>
+        ) : (
+          <p role="status" className="configuracao-carga">
+            <Icone nome="sincronizando" className="icone--girar" tamanho={18} />
+            Abrindo de onde você parou.
+          </p>
+        )}
+        <div className="moldura-acoes">
+          {falhou && (
+            <Botao variante="horizonte" onClick={tentarDeNovo}>
               Tentar de novo
             </Botao>
-            <Botao variante="texto" onClick={sair}>
-              Ir para o Painel
-            </Botao>
-          </TelaEstado>
-        ) : (
-          <TelaEstado
-            titulo="Sua configuração"
-            descricao="Abrindo de onde você parou."
-            icone="sincronizando"
-            andamento
-          >
-            {/* Quem não quer esperar o serviço sai daqui mesmo. */}
-            <Botao variante="texto" onClick={sair}>
-              Ir para o Painel
-            </Botao>
-          </TelaEstado>
-        )}
-      </main>
+          )}
+          <Botao variante="texto" onClick={sair}>
+            Ir para o Painel
+          </Botao>
+        </div>
+      </MolduraDaEntrada>
     );
+  }
   if (vista === "fim") return children;
 
   const progresso = dados;
@@ -327,7 +321,6 @@ export function Configuracao({
       registros={registros}
       contas={contas}
       ocupado={ocupado}
-      saindo={saindo}
       recortando={recortando}
       mudarRecortando={setRecortando}
       rascunho={rascunho}
@@ -355,7 +348,7 @@ export function Configuracao({
           });
         })
       }
-      moldura={({ titulo, explicacao, conteudo }) => (
+      moldura={({ titulo, explicacao, conteudo, salvando }) => (
         <MolduraDaEntrada
           marca={marca}
           painel={etapa === "boas_vindas" ? PAINEL_DA_ENTRADA : { ...PAINEL[etapa], passos }}
@@ -363,25 +356,11 @@ export function Configuracao({
             ? {}
             : {
                 topo: {
-                  voltar: recortando ? undefined : () => irPara(antesDe(etapa, etapas)),
+                  voltar:
+                    recortando || ocupado || salvando
+                      ? undefined
+                      : () => irPara(antesDe(etapa, etapas)),
                   rotulo: `Etapa ${indice + 1} de ${etapas.length}`,
-                  acao: recortando ? undefined : (
-                    <Botao
-                      variante="texto"
-                      carregando={saindo}
-                      disabled={ocupado && !saindo}
-                      onClick={() => void deixarParaDepois()}
-                    >
-                      {saindo ? (
-                        "Guardando…"
-                      ) : (
-                        <>
-                          <Icone nome="relogio-leitura" tamanho={16} />
-                          Continuar depois
-                        </>
-                      )}
-                    </Botao>
-                  ),
                 },
                 progresso: { atual: indice + 1, total: etapas.length },
               })}
@@ -390,8 +369,11 @@ export function Configuracao({
           chave={vista}
         >
           {aviso && <p role="alert">{aviso}</p>}
+          <div className="configuracao-etapa" inert={saindo}>
+            {conteudo}
+          </div>
           {naoGravou && (
-            <div role="alert">
+            <div role="alert" className="configuracao-alerta">
               <p>Não deu para guardar o que você escreveu. Se sair agora, isso se perde.</p>
               <div className="moldura-acoes">
                 <Botao variante="contorno" onClick={() => setNaoGravou(false)}>
@@ -403,7 +385,18 @@ export function Configuracao({
               </div>
             </div>
           )}
-          {conteudo}
+          {/* Retomar já oferece a mesma saída em “Usar o app agora”. */}
+          {vista !== "retomar" && !recortando && (
+            <Botao
+              className="configuracao-depois"
+              variante="texto"
+              carregando={saindo}
+              disabled={salvando || (ocupado && !saindo)}
+              onClick={() => void deixarParaDepois()}
+            >
+              {saindo ? "Guardando…" : "Continuar depois"}
+            </Botao>
+          )}
         </MolduraDaEntrada>
       )}
     />

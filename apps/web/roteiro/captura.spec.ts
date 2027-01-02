@@ -84,7 +84,12 @@ test("valor corrigido depois de uma resposta perdida não diz que virou conta", 
 
   await expect(janela(page)).toHaveCount(0);
   await expect(aviso(page)).toContainText("Esta captura já tinha virado conta a pagar.");
-  await expect(aviso(page)).toContainText("confira se o valor é R$ 148,50");
+  // A conversão preserva o alerta de divergência, sem repetir valores no aviso nem no leitor.
+  await expect(aviso(page)).toContainText("Nada foi gravado agora. Confira o valor em Finanças.");
+  await expect(aviso(page)).not.toContainText(/148[,.](00|50)/);
+  await expect(
+    page.locator(".leitor[aria-live]").filter({ hasText: /148[,.](00|50)/ }),
+  ).toHaveCount(0);
   await expect(aviso(page)).not.toContainText("Virou conta a pagar.");
   const lido = await contasDoMes(page, app);
   expect(lido.contas).toHaveLength(1);

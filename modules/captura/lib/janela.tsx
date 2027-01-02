@@ -83,6 +83,8 @@ export function JanelaDeCaptura({
   const [texto, setTexto] = useState(original);
   const [destino, setDestino] = useState<{ tipo: DestinoNaTela; id: string } | null>(null);
   const [valores, setValores] = useState<ValoresDoDestino>({});
+  // Só durante esta janela. Mudar de destino e voltar preserva os campos editados.
+  const camposPorDestino = useRef(new Map<string, ValoresDoDestino>());
   const [escolhendo, setEscolhendo] = useState(modo.tipo === "converter");
   const [perguntando, setPerguntando] = useState(false);
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -154,13 +156,16 @@ export function JanelaDeCaptura({
   };
   const { emOrdem, enviando, noAr } = useEnvio();
 
-  const sujo =
-    modo.tipo === "converter"
-      ? destino !== null &&
-        Object.entries(valoresIniciais(destino.tipo, original)).some(
-          ([nome, valor]) => valores[nome] !== valor,
-        )
-      : texto !== original && (modo.tipo === "editar" || texto.trim() !== "");
+  const textoMudou =
+    modo.tipo !== "converter" &&
+    texto !== original &&
+    (modo.tipo === "editar" || texto.trim() !== "");
+  const camposMudaram =
+    destino !== null &&
+    Object.entries(valoresIniciais(destino.tipo, texto)).some(
+      ([nome, valor]) => valores[nome] !== valor,
+    );
+  const sujo = textoMudou || camposMudaram || camposPorDestino.current.size > 0;
   const sujoAgora = useRef(sujo);
   sujoAgora.current = sujo;
   useProtegerRascunho(sujo);
@@ -172,7 +177,7 @@ export function JanelaDeCaptura({
     ativo: modo.tipo !== "converter",
     queda: quedaDeRede,
     atual:
-      sujo && !versaoMudou && modo.tipo !== "converter"
+      textoMudou && !versaoMudou
         ? {
             tela: modo.tipo === "editar" ? "detalhe-captura" : "nova-captura",
             registro: modo.tipo === "editar" ? modo.captura.id : null,
@@ -254,9 +259,17 @@ export function JanelaDeCaptura({
     else pedirFechamento();
   }
 
+  function lembrarCampos() {
+    if (!destino) return;
+    if (camposMudaram) camposPorDestino.current.set(destino.tipo.tipo, valores);
+    else camposPorDestino.current.delete(destino.tipo.tipo);
+  }
+
   function escolher(tipo: DestinoNaTela) {
+    lembrarCampos();
     setDestino({ tipo, id: identificadores().destino });
-    setValores(valoresIniciais(tipo, texto));
+    setValores(camposPorDestino.current.get(tipo.tipo) ?? valoresIniciais(tipo, texto));
+    camposPorDestino.current.delete(tipo.tipo);
     setErro(null);
     setEscolhendo(false);
   }
@@ -413,7 +426,12 @@ export function JanelaDeCaptura({
         if (evento.key === "Escape") {
           evento.preventDefault();
           voltar();
-        } else if (evento.key === "Enter" && (evento.metaKey || evento.ctrlKey) && !perguntando) {
+        } else if (
+          evento.key === "Enter" &&
+          (evento.metaKey || evento.ctrlKey) &&
+          !perguntando &&
+          !escolhendo
+        ) {
           evento.preventDefault();
           void salvar();
         }
@@ -551,7 +569,9 @@ export function JanelaDeCaptura({
                   variante="texto"
                   disabled={aConferir}
                   onClick={() => {
+                    lembrarCampos();
                     setDestino(null);
+                    setErro(null);
                     linhaDoDestino.current?.focus();
                   }}
                 >

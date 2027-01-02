@@ -7,7 +7,7 @@ import { criarApi } from "@app/servidor/api";
 import type { Canal } from "@app/servidor/modulo";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { exigidos, textosAtuais } from "../legal/textos.ts";
+import { exigidos, TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -152,24 +152,36 @@ describe("o que o aplicativo exige", () => {
     ).toEqual({ termos: 2 });
   });
 
-  // A versão 2 da privacidade não pede novo aceite: a tela mostra a 2 e o serviço exige a 1.
-  it("hoje exige a versão 1 dos dois textos, mesmo com a privacidade na 2", () => {
-    expect(textosAtuais()).toEqual({ privacidade: 2, termos: 1 });
-    expect(exigidos()).toEqual(V1);
+  it("a versão 2 não exigia novo aceite, a 3 exige e os termos continuam na 1", () => {
+    expect(exigidos({ ...TEXTOS, privacidade: TEXTOS.privacidade.slice(0, 2) })).toEqual(V1);
+    expect(textosAtuais()).toEqual({ privacidade: 3, termos: 1 });
+    expect(exigidos()).toEqual(textosAtuais());
   });
 });
 
-it("quem aceitou a versão 1 continua gravando e lendo com os textos de hoje", async () => {
-  const pessoa = await ambiente.pessoa();
-  await aceitar(ambiente.banco, pessoa.titular, V1);
-  const api = apiQueExige(exigidos());
+it.each([1, 2])(
+  "quem aceitou a versão %i só volta a gravar e ler depois da 3",
+  async (privacidade) => {
+    const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, { privacidade, termos: 1 });
+    const api = apiQueExige(exigidos());
+    const envio = nova(pessoa);
+    const recusado = await pedir(api, "/api/v1/comandos", pessoa.cabecalhos, envio);
+    const bloqueada = await pedir(api, "/api/v1/consultas/listaDeTarefas", pessoa.cabecalhos);
+    for (const resposta of [recusado, bloqueada]) {
+      expect(resposta.status).toBe(403);
+      expect(resposta.corpo).toMatchObject(RECUSA);
+    }
+    expect(await recibosDe(pessoa.titular)).toEqual([]);
+    await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
 
-  const comando = await pedir(api, "/api/v1/comandos", pessoa.cabecalhos, nova(pessoa));
-  const consulta = await pedir(api, "/api/v1/consultas/listaDeTarefas", pessoa.cabecalhos);
+    const comando = await pedir(api, "/api/v1/comandos", pessoa.cabecalhos, envio);
+    const consulta = await pedir(api, "/api/v1/consultas/listaDeTarefas", pessoa.cabecalhos);
 
-  expect([comando.status, consulta.status]).toEqual([200, 200]);
-  expect(comando.corpo.receipt.result).toBe("applied");
-});
+    expect([comando.status, consulta.status]).toEqual([200, 200]);
+    expect(comando.corpo.receipt.result).toBe("applied");
+  },
+);
 
 /** As três portas da web para quem está com aceite pendente. */
 describe("na web", () => {
@@ -213,9 +225,9 @@ describe("na web", () => {
     ]);
   });
 
-  it("quem aceitou a versão 1 não é chamado a aceitar de novo, e nada novo se grava", async () => {
+  it("quem aceitou a versão atual não é chamado a aceitar de novo, e nada novo se grava", async () => {
     const pessoa = await ambiente.pessoa();
-    await aceitar(ambiente.banco, pessoa.titular, V1);
+    await aceitar(ambiente.banco, pessoa.titular, ATUAIS);
     const POST = await rota();
 
     const resposta = await POST(
@@ -224,7 +236,7 @@ describe("na web", () => {
 
     expect(paraOnde(resposta)).toEqual([303, "/"]);
     expect(await aceitesDe(pessoa.titular)).toEqual([
-      { document: "privacidade", text_version: 1 },
+      { document: "privacidade", text_version: ATUAIS.privacidade },
       { document: "termos", text_version: 1 },
     ]);
   });
@@ -232,6 +244,7 @@ describe("na web", () => {
   it.each([
     ["desmarcado", { privacidade: "1", termos: "1" }, "/aceite?erro=marque"],
     ["versão que já não é a atual", { ...MARCADO, termos: "9" }, "/aceite?erro=mudou"],
+    ["a política 2", { ...MARCADO, privacidade: "2" }, "/aceite?erro=mudou"],
     ["a política anterior", { ...MARCADO, privacidade: "1" }, "/aceite?erro=mudou"],
     ["sem a versão de um texto", { aceite: "on", termos: "1" }, "/aceite?erro=mudou"],
   ])("não grava %s", async (_caso, campos, destino) => {

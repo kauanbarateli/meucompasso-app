@@ -26,7 +26,45 @@ type Entrada = {
 };
 /** Um pedaço que falta ler: o espaço (pastas e listas soltas) ou uma pasta dele. */
 type Unidade = { w: string; e: string; p?: string };
-type Andamento = { fila: Unidade[]; vistos: string[] };
+/** `fila` ausente: a busca ainda não começou. `trazer`: no fim, as tarefas vêm sozinhas. */
+type Andamento = { fila?: Unidade[]; vistos?: string[]; trazer?: true };
+/** O que fazer quando a busca pedida com `trazer` termina; vem de quem monta o módulo. */
+export type AoTerminarABusca = (
+  contexto: Contexto,
+  alvo: { conexao: Id; geracao: number },
+) => Promise<void>;
+
+/** Uma busca por conexão: a nova toma o lugar da anterior, sem perder o que já se pediu. */
+export async function anotarDescoberta(
+  { banco, titular, agora }: Pick<Contexto, "banco" | "titular" | "agora">,
+  {
+    id,
+    conexao,
+    geracao,
+    trazer,
+  }: { id: Id; conexao: Id; geracao: number; trazer?: boolean | undefined },
+) {
+  const anteriores = await banco
+    .deleteFrom("clickup_discoveries")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao)
+    .returning("progress")
+    .execute();
+  const pedida = trazer || anteriores.some((linha) => (linha.progress as Andamento | null)?.trazer);
+  await banco
+    .insertInto("clickup_discoveries")
+    .values({
+      owner_id: titular,
+      id,
+      connection_id: conexao,
+      generation: geracao,
+      started_at: agora,
+      ...(pedida && { progress: comoJson({ trazer: true }) }),
+    })
+    .execute();
+}
+
+const comoJson = (andamento: Andamento) => sql`${JSON.stringify(andamento)}::jsonb`;
 /** Um espaço de trabalho, ou um espaço dele, que a chave não alcança. */
 type Negado = { w: string; e: string };
 type Preparo =
@@ -51,6 +89,7 @@ export function trabalhoDaDescoberta(
   portas: PortasDaCarga,
   ids: GeradorDeIds,
   transportar: TransporteClickUp,
+  aoTerminar?: AoTerminarABusca,
 ): Trabalho<Preparo> & {
   desistir(contexto: Contexto, alvo: { tipo: string; id: Id }): Promise<void>;
 } {
@@ -70,7 +109,7 @@ export function trabalhoDaDescoberta(
     const { banco, titular } = contexto;
     const registro = await banco
       .selectFrom("clickup_discoveries")
-      .select(["connection_id", "generation"])
+      .select(["connection_id", "generation", "progress"])
       .where("owner_id", "=", titular)
       .where("id", "=", id)
       .forUpdate()
@@ -83,9 +122,10 @@ export function trabalhoDaDescoberta(
     });
     if (geracao === null || geracao === registro.generation) return false;
     if (!(await portas.servicoValido(contexto, conexao))) return false;
+    const trazer = (registro.progress as Andamento | null)?.trazer;
     await banco
       .updateTable("clickup_discoveries")
-      .set({ generation: geracao, progress: null })
+      .set({ generation: geracao, progress: trazer ? comoJson({ trazer }) : null })
       .where("owner_id", "=", titular)
       .where("id", "=", id)
       .execute();
@@ -141,7 +181,7 @@ export function trabalhoDaDescoberta(
               : { situacao: "parte", conexao, geracao, entradas, negados, fila, esperar });
           let fila: Unidade[] = andamento?.fila ?? [];
 
-          if (!andamento) {
+          if (!andamento?.fila) {
             // O começo lê os nomes dos espaços, que já aparecem na tela.
             const lidos = await listarWorkspacesClickUp(pedido);
             if (lidos.situacao === "revogada") {
@@ -253,7 +293,8 @@ export function trabalhoDaDescoberta(
       const publicada = await portas.publicarConteudo(
         contexto,
         { conexao: preparado.conexao, permissao: CONSULTAR_TAREFAS, geracao: preparado.geracao },
-        async ({ banco, titular, agora }) => {
+        async (publicacao) => {
+          const { banco, titular, agora } = publicacao;
           const registro = await banco
             .selectFrom("clickup_discoveries")
             .select("progress")
@@ -277,7 +318,8 @@ export function trabalhoDaDescoberta(
               linha,
             ]),
           );
-          const vistos = new Set((registro.progress as Andamento | null)?.vistos ?? []);
+          const anotado = registro.progress as Andamento | null;
+          const vistos = new Set(anotado?.vistos ?? []);
           const entradas = new Map(
             preparado.entradas.map((item) => [
               chave(item.workspace, item.tipo, item.externo),
@@ -327,10 +369,15 @@ export function trabalhoDaDescoberta(
               if (linha.workspace_id === w && (!e || linha.space_id === e)) vistos.add(linha.id);
           }
           if (preparado.fila.length) {
-            const andamento: Andamento = { fila: preparado.fila, vistos: [...vistos] };
             await banco
               .updateTable("clickup_discoveries")
-              .set({ progress: sql`${JSON.stringify(andamento)}::jsonb` })
+              .set({
+                progress: comoJson({
+                  fila: preparado.fila,
+                  vistos: [...vistos],
+                  ...(anotado?.trazer && { trazer: true }),
+                }),
+              })
               .where("owner_id", "=", titular)
               .where("id", "=", alvo.id)
               .execute();
@@ -345,6 +392,11 @@ export function trabalhoDaDescoberta(
           if (vistos.size) remover = remover.where("id", "not in", [...vistos]);
           await remover.execute();
           await abandonar(contexto, alvo.id);
+          if (anotado?.trazer)
+            await aoTerminar?.(publicacao, {
+              conexao: preparado.conexao,
+              geracao: preparado.geracao,
+            });
         },
       );
       if (!publicada) {
@@ -357,7 +409,7 @@ export function trabalhoDaDescoberta(
 }
 
 export function agendarDescoberta(
-  contexto: Contexto,
+  contexto: Pick<Contexto, "banco" | "titular" | "fuso" | "agora">,
   ids: GeradorDeIds,
   descoberta: Id,
   conexao: Id,

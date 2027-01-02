@@ -3,6 +3,7 @@ import type { ComandoComImpedimento, Contexto, Entidade } from "@app/servidor/mo
 import { sql } from "kysely";
 import { alteracaoDoPerfil } from "../contrato.ts";
 import type { EscolhaDoTopo } from "../dominio.ts";
+import { apagarImagens } from "./imagens.ts";
 
 interface LinhaDoPerfil {
   owner_id: string;
@@ -27,7 +28,9 @@ export async function lerPerfil({
 }: Pick<Contexto, "banco" | "titular">): Promise<LinhaDoPerfil | undefined> {
   const { rows } = await sql<LinhaDoPerfil>`
     SELECT p.owner_id, p.version, COALESCE(p.display_name, i.name) AS name, p.preferred_name,
-      i.email, a.timezone AS fuso, p.photo_id, p.panel_cover_choice, p.panel_cover_id, p.panel_focus_x, p.panel_focus_y, p.links, p.changed_at, p.changed_channel
+      i.email, a.timezone AS fuso, p.photo_id,
+      CASE WHEN p.panel_cover_choice = 'gravura_1' THEN COALESCE(p.panel_cover_scene, p.panel_cover_choice)
+        ELSE p.panel_cover_choice END AS panel_cover_choice, p.panel_cover_id, p.panel_focus_x, p.panel_focus_y, p.links, p.changed_at, p.changed_channel
     FROM account_profiles p JOIN accounts a ON a.owner_id = p.owner_id
     CROSS JOIN current_owner_profile() i
     WHERE p.owner_id = ${titular}
@@ -69,9 +72,12 @@ const perfil: Entidade = {
       );
     }
     if (Object.hasOwn(campos, "photo_id")) {
-      await sql`UPDATE account_profiles SET photo_id = ${campos.photo_id} WHERE owner_id = ${titular}`.execute(
+      const foto = campos.photo_id as string | null;
+      const anterior = (await lerPerfil({ banco, titular }))?.photo_id ?? null;
+      await sql`UPDATE account_profiles SET photo_id = ${foto} WHERE owner_id = ${titular}`.execute(
         banco,
       );
+      if (foto !== anterior) await apagarImagens({ banco, titular }, "foto_perfil", foto);
     }
     if (Object.hasOwn(campos, "links")) {
       await sql`UPDATE account_profiles SET links = ${JSON.stringify(campos.links)}::jsonb WHERE owner_id = ${titular}`.execute(

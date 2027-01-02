@@ -42,17 +42,20 @@ test("navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB",
   await page.goBack();
   await expect(page).toHaveURL(ENDERECOS.drive);
   await expect(page.getByRole("link", { name: "Pós em Design" })).toBeVisible();
-  const pastas = page.locator(".drive > .bloco").filter({
-    has: page.getByRole("heading", { name: "Minhas pastas", exact: true }),
+  const pastas = page.locator(".drive-principal > .bloco").filter({
+    has: page.getByRole("heading", { name: "Pastas", exact: true }),
   });
   await expect(pastas).toHaveCount(1);
+  // As colunas (conteúdo e espaço usado) ocupam a largura toda, abaixo do cabeçalho.
+  const colunas = await page.locator(".drive > .drive-colunas").boundingBox();
   const bloco = await pastas.boundingBox();
+  expect(colunas?.x).toBe(96 + 34);
   expect(bloco?.x).toBe(96 + 34);
-  // A pesquisa do Gmail pode ocupar uma linha entre o cabeçalho e as pastas.
+  // As seções e a pesquisa do Gmail ficam entre o cabeçalho e as pastas.
   const cabecalho = await page.locator(".drive-cabecalho").boundingBox();
   expect(cabecalho).not.toBeNull();
   expect(bloco?.y).toBeGreaterThanOrEqual((cabecalho?.y ?? 0) + (cabecalho?.height ?? 0));
-  expect(bloco?.width).toBe(1156);
+  expect(colunas?.width).toBe(1156);
   const capturar = async (estado: string) => {
     if (process.env.CAPTURAS !== "1") return;
     const anterior = page.viewportSize();
@@ -121,4 +124,27 @@ test("navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB",
   await page.goto(enderecoDaPasta);
   await expect(page.getByText("Esta pasta não está disponível.")).toBeVisible();
   await expect(page.getByText("Pós em Design")).toHaveCount(0);
+});
+
+test("o resumo do Drive usa unidades decimais no Painel", async ({ app, page, casca }) => {
+  test.skip(casca !== "next", "O pacote do Mac tem outro cartão.");
+  let total = 2_410_000_000;
+  let lixeira = 4_750_000;
+  await page.route("**/api/v1/consultas/drive", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    await rota.fulfill({
+      response: resposta,
+      json: { ...corpo, data: { ...corpo.data, total_bytes: total, trash_bytes: lixeira } },
+    });
+  });
+  await app.abrir();
+  const cartao = page
+    .locator(".bloco-registrado")
+    .filter({ has: page.getByRole("heading", { name: "Drive", exact: true }) });
+  await expect(cartao).toContainText("2,4 GB usados, 4,8 MB na lixeira");
+  total = 1500;
+  lixeira = 0;
+  await page.reload();
+  await expect(cartao).toContainText("1,5 KB usados, 0 KB na lixeira");
 });

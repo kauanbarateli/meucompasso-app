@@ -26,6 +26,8 @@ public final class Casca: NSObject {
     }
     var resumoDaBarra: ResumoDaBarra?
     var resumoBloqueado = true
+    /// A leitura da cópia voltou recusada porque a chave não abriu.
+    var chaveDaCopiaPresa = false
     var geracaoDoResumo = 0
     var widget: WidgetNoMac?
     var aoMudarResumoDaBarra: (@MainActor (ResumoDaBarra?) -> Void)?
@@ -40,6 +42,7 @@ public final class Casca: NSObject {
         aoBloquearCaptura?()
         geracaoDoResumo += 1
         resumoBloqueado = true
+        chaveDaCopiaPresa = false
         resumoDaBarra = nil
         aoMudarResumoDaBarra?(nil)
         // Trocada a conta, o menu não guarda o que a anterior oferecia.
@@ -165,6 +168,10 @@ public final class Casca: NSObject {
             configuracao.userContentController.addUserScript(
                 WKUserScript(source: local, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
+        // O sinal de que este app entrega a capa real pela rota local (ADR 0147).
+        let capas = "Object.defineProperty(globalThis, '__capaRealNoMac', {value: true, writable: false, configurable: false});"
+        configuracao.userContentController.addUserScript(
+            WKUserScript(source: capas, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuracao.setURLSchemeHandler(ServidorDoPacote(pacote: pacote), forURLScheme: Identidade.esquemaDoPacote)
         configuracao.preferences.javaScriptCanOpenWindowsAutomatically = false
         return WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracao)
@@ -174,6 +181,8 @@ public final class Casca: NSObject {
         webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        let doPacote = webView.configuration.urlSchemeHandler(forURLScheme: Identidade.esquemaDoPacote)
+        (doPacote as? ServidorDoPacote)?.casca = self
         paineis.ligar(webView, a: self)
     }
 
@@ -188,6 +197,12 @@ public final class Casca: NSObject {
             if area.changeCount == versao { area.clearContents() }
         }
         return true
+    }
+
+    /// A capa pedida pela página vale para o documento atual, como os pedidos da ponte.
+    fileprivate func capa(_ numero: Int) async -> CapaDoServico {
+        guard !terminandoSaida else { return .semImagem(status: 401) }
+        return await servico.capa(numero, tela: tela)
     }
 
     private func observarProtecaoDoSistema() {
@@ -290,20 +305,45 @@ public final class Casca: NSObject {
         }
         // Nos modos comuns: enquanto encerra, o app espera num laço de painel.
         RunLoop.main.add(prazo, forMode: .common)
+        // O WebKit pode mostrar a pergunta e receber o clique antes de devolver o controle
+        // ao Mac. Ouvir antes de pedir preserva a resposta mesmo nesse intervalo.
         pedida.callAsyncJavaScript(
-            "return window.dispatchEvent(new Event('casca:largar', { cancelable: true }));",
-            arguments: [:], in: nil, in: .page
+            """
+            window.__escolhaAoLargar?.cancelar();
+            const pedido = { numero };
+            pedido.resposta = new Promise(resolve => {
+                const decidir = evento => {
+                    window.removeEventListener('casca:decidido', decidir);
+                    resolve(evento?.detail === true);
+                };
+                pedido.cancelar = decidir;
+                window.addEventListener('casca:decidido', decidir);
+            });
+            const segue = window.dispatchEvent(new Event('casca:largar', { cancelable: true }));
+            if (segue) pedido.cancelar();
+            window.__escolhaAoLargar = segue ? undefined : pedido;
+            return segue;
+            """,
+            arguments: ["numero": numero], in: nil, in: .page
         ) { [weak self] resposta in
             guard let self, self.espera?.numero == numero else { return }
-            guard case .success(let segue) = resposta, segue as? Bool == false else {
-                return self.encerrarEspera(.livre, de: numero)
-            }
-            // Respondeu: a página está viva, e daqui em diante a escolha é da pessoa, sem prazo.
             prazo.invalidate()
+            // Página que caiu não tem pergunta a fazer: ficar deixaria ⌘R e Encerrar sem efeito.
+            guard case .success(let valor) = resposta, let segue = valor as? Bool else {
+                return self.encerrarEspera(.travada, de: numero)
+            }
+            if segue { return self.encerrarEspera(.livre, de: numero) }
+            // A página respondeu. A pessoa decide sem prazo.
             perguntando()
             pedida.callAsyncJavaScript(
-                "return await new Promise((d) => window.addEventListener('casca:decidido', (e) => d(e.detail), { once: true }));",
-                arguments: [:], in: nil, in: .page
+                """
+                const pedido = window.__escolhaAoLargar;
+                if (pedido?.numero !== numero) return false;
+                const escolha = await pedido.resposta;
+                if (window.__escolhaAoLargar === pedido) delete window.__escolhaAoLargar;
+                return escolha;
+                """,
+                arguments: ["numero": numero], in: nil, in: .page
             ) { [weak self] escolha in
                 let descartou = (try? escolha.get()) as? Bool == true
                 self?.encerrarEspera(descartou ? .livre : .fica, de: numero)
@@ -405,12 +445,18 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(let pedido) where recusaDuranteASaida(pedido) != nil:
             return (recusaDuranteASaida(pedido).map { responder($0) }, nil)
         case .success(.consultar(let nome, let parametros)):
+            let titular = conta
             let resposta = await servico.consultar(nome, parametros: parametros, tela: tela)
             await observarRecusa(resposta.resultado)
+            imagensVistas.acompanharCapas(nome, resposta, antes: titular, agora: conta)
             return (responder(resposta), nil)
         case .success(.consultarEmLote(let consultas)):
+            let titular = conta
             let respostas = await servico.consultarEmLote(consultas, tela: tela)
             for resposta in respostas { await observarRecusa(resposta.resultado) }
+            for (consulta, resposta) in zip(consultas, respostas) {
+                imagensVistas.acompanharCapas(consulta.nome, resposta, antes: titular, agora: conta)
+            }
             return (Ponte.resposta(lote: respostas), nil)
         case .success(.preverExtrato(let corpo)):
             let resposta = await servico.preverExtrato(corpo, tela: tela)
@@ -433,6 +479,13 @@ extension Casca: WKScriptMessageHandlerWithReply {
             } else { pronto = pedido }
             let resposta = await copia.responder(pronto, tela: tela)
             await observarRecusa(resposta.resultado)
+            if case .motor = pedido, quemPediu === webView, geracao == geracaoDoResumo {
+                switch resposta.resultado {
+                case .falha(let codigo, _) where codigo.hasPrefix("copia_trancada"): chaveDaCopiaPresa = true
+                case .dados: chaveDaCopiaPresa = false
+                default: break
+                }
+            }
             // A leitura do serviço leva a relação junto; a gravação local só replaneja.
             if case .dados = resposta.resultado, case .motor(let motor) = pedido {
                 if case .ler = motor, !terminandoSaida, quemPediu === webView,
@@ -503,7 +556,7 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.acesso):
             return await responder(await entrada.situacao(), a: quemPediu)
         case .success(.entrar):
-            return await responder(await entrada.entrar(), a: quemPediu)
+            return await continuar(quemPediu)
         case .success(.cancelarEntrada):
             return await responder(await entrada.cancelar(), a: quemPediu)
         case .success(.abrirDriveGoogle):
@@ -556,6 +609,9 @@ extension Casca: WKScriptMessageHandlerWithReply {
                 return (Ponte.resposta(recusa), nil)
             }
             return (Ponte.resposta(.dados(Data("{}".utf8))), nil)
+        case .success(.conectarPorChave(let pedido)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            return (responder(await servico.conectarPorChave(pedido, tela: tela)), nil)
         case .success(.abrirDocumento(let documento)):
             // O endereço é o do serviço, e o nome vem da lista fechada da ponte.
             guard quemPediu === webView, let aceite else { return recusar(.tipoDesconhecido) }
@@ -566,6 +622,18 @@ extension Casca: WKScriptMessageHandlerWithReply {
             if let aceite { abrirExterno(aceite) }
             return await responder(await entrada.situacao(), a: quemPediu)
         }
+    }
+
+    /// "Continuar" depois de uma atualização abre o acesso e a chave da cópia na mesma ação: o
+    /// macOS pergunta pelos dois. Recusar um não desfaz o outro.
+    func continuar(_ quemPediu: WKWebView?) async -> (Any?, String?) {
+        let estavaTrancado = await entrada.situacao().estado == .trancado
+        let situacao = await entrada.entrar()
+        let resposta = await responder(situacao, a: quemPediu)
+        if estavaTrancado, situacao.estado == .conectado, quemPediu === webView {
+            await copia?.destrancarAoContinuar()
+        }
+        return resposta
     }
 
     /// Toda resposta sobre a entrada passa por aqui. Entrando de novo sem recarregar, qualquer uma
@@ -684,15 +752,25 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-/// Entrega os arquivos do pacote. Fora dele não há nada a buscar.
+/// Entrega os arquivos do pacote e a capa escolhida. Fora disso não há nada a buscar.
 private final class ServidorDoPacote: NSObject, WKURLSchemeHandler {
     private let pacote: Pacote
+    /// Quem fala com o serviço. Só a capa depende dele.
+    weak var casca: Casca?
+    /// Capas pedidas e ainda sem resposta. Responder a uma tarefa já parada derruba o app.
+    private var pendentes = Set<ObjectIdentifier>()
 
     init(pacote: Pacote) {
         self.pacote = pacote
     }
 
     func webView(_ webView: WKWebView, start tarefa: any WKURLSchemeTask) {
+        if let url = tarefa.request.url, tarefa.request.httpMethod == "GET",
+            let numero = RotaDaCapa.numero(url)
+        {
+            entregarCapa(numero, url, a: tarefa)
+            return
+        }
         guard let url = tarefa.request.url, let recurso = pacote.recurso(url),
             let resposta = HTTPURLResponse(
                 url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: recurso.cabecalhos)
@@ -705,5 +783,39 @@ private final class ServidorDoPacote: NSObject, WKURLSchemeHandler {
         tarefa.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop tarefa: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop tarefa: any WKURLSchemeTask) {
+        pendentes.remove(ObjectIdentifier(tarefa))
+    }
+
+    private func entregarCapa(_ numero: Int, _ url: URL, a tarefa: any WKURLSchemeTask) {
+        // A tarefa fica presa a este bloco até o fim: o identificador não passa a ser de outra.
+        let chave = ObjectIdentifier(tarefa)
+        pendentes.insert(chave)
+        Task {
+            // Parar a tarefa não cancela o pedido: ele pode estar renovando o acesso do aparelho.
+            let capa = await casca?.capa(numero) ?? .semImagem(status: 503)
+            guard pendentes.remove(chave) != nil else { return }
+            var cabecalhos = ["Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"]
+            let status: Int
+            var dados = Data()
+            switch capa {
+            case .imagem(let bytes, let tipo):
+                (status, dados) = (200, bytes)
+                cabecalhos["Content-Type"] = tipo
+                // Como no site: o número da capa nunca muda de imagem, e o serviço não a guarda.
+                cabecalhos["Cache-Control"] = "private, max-age=31536000, immutable"
+            case .semImagem(let recusa): status = recusa
+            }
+            cabecalhos["Content-Length"] = String(dados.count)
+            guard let resposta = HTTPURLResponse(
+                url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: cabecalhos)
+            else {
+                tarefa.didFailWithError(URLError(.badServerResponse))
+                return
+            }
+            tarefa.didReceive(resposta)
+            tarefa.didReceive(dados)
+            tarefa.didFinish()
+        }
+    }
 }

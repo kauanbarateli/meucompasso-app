@@ -1,4 +1,7 @@
+// capturas: MS-14 --project=memoria
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { type Casca, expect, fixarHoraDasConsultas, ouvirAvisosDeSaida, test } from "./casca.ts";
 
 /** Prepara pelo serviço o curso que não é objeto da prova de tela. */
@@ -101,9 +104,7 @@ test("cria curso, matérias e aulas e mostra a base por aulas", async ({ page, a
   await proposta.getByRole("button", { name: "Criar", exact: true }).click();
   await expect(page.getByText("Sem aulas", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meta semanal" })).toBeVisible();
-  await expect(
-    page.getByText("Crie um plano em uma matéria para acompanhar a meta semanal."),
-  ).toBeVisible();
+  await expect(page.getByText("Sem plano de estudos.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Aulas e revisões" })).toBeVisible();
   await expect(page.getByText("Nenhuma aula ou revisão planejada.")).toBeVisible();
   await page.getByRole("button", { name: "Nova matéria" }).click();
@@ -191,6 +192,9 @@ test("cria o plano e confere a prévia e os blocos", async ({ page, app, casca }
   await expect(dias).toBeHidden();
   const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
   await janela.getByLabel("Data da prova").fill(prova);
+  await page.keyboard.press("Escape");
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(janela.getByLabel("Data da prova")).toHaveValue(prova);
   await ajustes.click();
   for (const nome of ["Seg", "Ter", "Qua", "Qui", "Sex"])
     await dias.getByRole("checkbox", { name: nome }).uncheck();
@@ -214,7 +218,7 @@ test("cria o plano e confere a prévia e os blocos", async ({ page, app, casca }
   await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   const meta = page.getByRole("region", { name: "Meta semanal" });
-  await expect(meta.getByText(/\d+ de \d+ dias/)).toBeVisible();
+  await expect(meta.getByText(/\d+ de \d+ dias?$/)).toBeVisible();
   await expect(meta.getByText(/\d+ de \d+ minutos estudados/)).toBeVisible();
   const proximas = page.getByRole("region", { name: "Aulas e revisões" });
   await expect(proximas.getByRole("button", { name: /Aula 1/ }).first()).toBeVisible();
@@ -336,10 +340,14 @@ test("protege a janela da sessão nas saídas", async ({ page, app, casca }) => 
   await page.setViewportSize({ width: 320, height: 900 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   const abrirSessao = linha.getByRole("button", { name: "Ver sessão" });
+  await linha.getByRole("button", { name: "Registrar depois" }).click();
+  await linha.getByLabel("Observação").fill("Rascunho da semana");
   await abrirSessao.click();
   const sessao = page.locator("dialog.estudos-janela-sessao");
   await expect(sessao).toBeVisible();
   await expect(page.locator("dialog[open]:not([inert])")).toHaveCount(1);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await expect(page.locator('dialog[aria-label="Plano de Cor sintética"]')).toBeHidden();
   await expect(sessao).toHaveAttribute("open", "");
   await expect(page.locator('dialog[aria-label="Plano de Cor sintética"]')).toHaveAttribute(
     "inert",
@@ -356,11 +364,13 @@ test("protege a janela da sessão nas saídas", async ({ page, app, casca }) => 
   await expect(sessao).toBeHidden();
   await expect(plano).toBeVisible();
   await expect(abrirSessao).toBeFocused();
+  await expect(linha.getByLabel("Observação")).toHaveValue("Rascunho da semana");
   await abrirSessao.click();
   await page.evaluate(() => history.back());
   await expect(sessao).toBeHidden();
   await expect(plano).toBeVisible();
   await expect(abrirSessao).toBeFocused();
+  await expect(linha.getByLabel("Observação")).toHaveValue("Rascunho da semana");
   await abrirSessao.click();
   await expect(sessao).toContainText("Curso do plano sintético");
   expect((await sessao.boundingBox())?.width).toBeLessThanOrEqual(320);
@@ -1388,4 +1398,216 @@ test("mostra aulas sem plano na ordem das matérias e limita a quatro linhas", a
   await expect(linhas).toHaveCount(4);
   await expect(linhas.nth(1)).toContainText("Primeira matéria");
   await expect(linhas.nth(2)).toContainText("Segunda matéria");
+});
+
+test("retém o texto ao voltar, recusar o envio e alternar entre o curso e a lista", async ({
+  page,
+  app,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await app.abrir();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Estudos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Você ainda não criou um curso." })).toBeVisible();
+  await page.getByRole("button", { name: "Novo curso" }).click();
+  const janela = page.getByRole("dialog", { name: "Novo curso" });
+  await janela.getByLabel("Criar caderno").uncheck();
+  const nome = janela.getByLabel("Nome do curso");
+  await nome.fill("Curso de ilustração");
+  await page.evaluate(() => history.back());
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(nome).toBeFocused();
+  await expect(nome).toHaveValue("Curso de ilustração");
+  const criar = janela.getByRole("button", { name: "Criar", exact: true });
+  const liberar = await app.segurarEnvio();
+  await criar.click();
+  try {
+    await expect(janela.getByRole("status")).toHaveText("Salvando…");
+    await page.keyboard.press("Escape");
+    await expect(nome).toHaveValue("Curso de ilustração");
+  } finally {
+    await liberar("recusada");
+  }
+  await expect(janela.getByRole("alert")).toBeVisible();
+  await expect(nome).toHaveValue("Curso de ilustração");
+  await criar.click();
+  const titulo = page.getByRole("heading", { name: "Curso de ilustração", level: 1 });
+  await expect(titulo).toBeVisible();
+  await page.getByRole("button", { name: "Nova matéria" }).click();
+  const materia = page.getByRole("dialog", { name: "Nova matéria" });
+  await materia.getByLabel("Nome da matéria").fill("Desenho");
+  await page.keyboard.press("Escape");
+  await materia.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(materia.getByLabel("Nome da matéria")).toHaveValue("Desenho");
+  await materia.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Adicionar aulas a Desenho" }).click();
+  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
+  await aulas.getByLabel("Quantidade").fill("2");
+  await page.evaluate(() => history.back());
+  await aulas.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(aulas.getByLabel("Quantidade")).toHaveValue("2");
+  await aulas.getByRole("button", { name: "Adicionar" }).click();
+  await expect(aulas).toBeHidden();
+  await page.getByRole("button", { name: "Estudos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Estudos", level: 1 })).toBeFocused();
+  await page.getByRole("button", { name: "Continuar aula" }).press("Enter");
+  await expect(titulo).toBeFocused();
+  await page.getByRole("button", { name: "Concluir aula", exact: true }).press("Enter");
+  await expect(page.locator(".estudos-destaque h2")).toHaveText("Aula 2");
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(page.locator(".estudos-destaque h2")).toHaveText("Aula 1");
+});
+
+test("a falta de acesso aos cursos permite tentar de novo", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prova controla a resposta do serviço.");
+  await app.abrir();
+  const espera = Promise.withResolvers<void>();
+  const caminho = "**/api/v1/consultas/cursos**";
+  await page.route(caminho, async (rota) => {
+    await espera.promise;
+    await rota.fulfill({
+      status: 403,
+      json: { error: { code: "sem_permissao", message: "Sem permissão." } },
+    });
+  });
+  await page.goto("/estudos", { waitUntil: "domcontentloaded" });
+  try {
+    await expect(page.getByText("Carregando cursos…")).toBeVisible();
+  } finally {
+    espera.resolve();
+  }
+  const aviso = page
+    .getByRole("alert")
+    .filter({ hasText: "Você não tem permissão para ver os cursos." });
+  await expect(aviso).toBeVisible();
+  await page.unroute(caminho);
+  await aviso.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByRole("heading", { name: "Você ainda não criou um curso." })).toBeVisible();
+});
+
+test("mostra a próxima aula em Estudos e no curso sem rolagem horizontal", async ({
+  page,
+  app,
+  casca,
+}) => {
+  await app.abrir();
+  const cursos = [
+    {
+      name: "Desenho de observação",
+      materia: "Volume",
+      icon: "palette",
+      completas: 3,
+      aulas: [
+        "Contorno",
+        "Proporção",
+        "Textura",
+        "Luz e sombra",
+        "Formas",
+        "Profundidade",
+        "Composição",
+        "Ensaio final",
+      ],
+    },
+    {
+      name: "História da arte",
+      materia: "Pintura",
+      icon: "book",
+      completas: 1,
+      aulas: ["Cores", "Retrato", "Paisagem"],
+    },
+    {
+      name: "Tipografia",
+      materia: "Letras",
+      icon: "type",
+      completas: 0,
+      aulas: ["Traço", "Composição"],
+    },
+  ].map(({ name, materia, icon, completas, aulas }) => ({
+    id: crypto.randomUUID(),
+    version: 1,
+    deleted: false,
+    state: JSON.stringify({
+      name,
+      project_id: null,
+      notebook_id: null,
+      subjects: [
+        {
+          id: crypto.randomUUID(),
+          name: materia,
+          icon,
+          status: completas ? "em_andamento" : "a_comecar",
+          subject:
+            "Desenhe o mesmo objeto perto de uma janela em dois horários diferentes. Marque os limites da sombra antes de preencher as áreas escuras.",
+          exam_name: null,
+          exam_on: null,
+          lessons: aulas.map((nome, indice) => ({
+            id: crypto.randomUUID(),
+            name: nome,
+            minutes: 30,
+            completed: indice < completas,
+          })),
+        },
+      ],
+    }),
+  }));
+  if (casca === "next") {
+    await page.route("**/api/v1/consultas/cursos**", (rota) =>
+      rota.fulfill({ json: { data: { items: cursos } } }),
+    );
+  } else {
+    // A casca em memória lê a conta sintética da aba ao abrir a página.
+    await page.evaluate((itens) => {
+      const conta = sessionStorage.getItem("roteiro");
+      if (!conta) throw new Error("A conta de teste não foi criada.");
+      sessionStorage.setItem("roteiro", JSON.stringify({ ...JSON.parse(conta), cursos: itens }));
+    }, cursos);
+  }
+  await page.goto("/estudos");
+  await expect(page.getByRole("heading", { name: "Meus cursos" })).toBeVisible();
+  for (const tela of ["Estudos", "Curso"]) {
+    if (tela === "Curso") {
+      await page.getByRole("button", { name: "Continuar aula" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Desenho de observação", level: 1 }),
+      ).toBeVisible();
+    }
+    await expect(page.locator(".estudos-destaque h2")).toHaveText("Luz e sombra");
+    await expect(
+      page
+        .getByRole("region", { name: "Aulas e revisões" })
+        .getByText("Luz e sombra", { exact: true }),
+    ).toBeVisible();
+    for (const tema of ["claro", "grafite"] as const) {
+      await page.emulateMedia({
+        reducedMotion: "reduce",
+        colorScheme: tema === "claro" ? "light" : "dark",
+      });
+      await page.evaluate(
+        (escolha) => document.documentElement.setAttribute("data-mc-theme", escolha),
+        tema,
+      );
+      for (const largura of [1440, 390]) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await Promise.all(
+            [...document.querySelectorAll<HTMLImageElement>(".estudos-gravura img")].map((img) =>
+              img.decode(),
+            ),
+          );
+        });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          largura,
+        );
+        await capturarParaAprovacao(
+          page,
+          { ticket: "MS-14", titulo: tela, tela, estado: "normal", tema, largura },
+          {
+            diretorio: fileURLToPath(new URL("../../../test-results/fidelidade/", import.meta.url)),
+            fullPage: true,
+          },
+        );
+      }
+    }
+  }
 });

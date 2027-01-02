@@ -2,12 +2,9 @@ import type { Id } from "@app/base/identificadores";
 import type { Contexto } from "@app/servidor/modulo";
 import { lerTitulosDeTarefas } from "@app/tarefas/servidor";
 import { type Evento, intervaloDoHorario, LIMITE_DA_SEMANA } from "../dominio.ts";
-import {
-  type compromissosNaJanela,
-  definicaoNormalizada,
-  eReserva,
-  reservaDoTitular,
-} from "./persistencia.ts";
+import { definicaoNormalizada } from "./gravado.ts";
+import { reservaComoEvento } from "./montagem.ts";
+import { type compromissosNaJanela, eReserva, reservaDoTitular } from "./persistencia.ts";
 
 type CompromissoDaJanela = Awaited<ReturnType<typeof compromissosNaJanela>>[number];
 
@@ -33,16 +30,7 @@ export async function preencherTitulos(
     if (!eReserva(definition)) return [{ id, ...definicaoNormalizada(definition) }];
     const title = titulos.get(definition.task_id);
     if (title === undefined) return [];
-    return [
-      {
-        id,
-        ...definition,
-        title: mostrarTitulos ? title : "",
-        category: "work",
-        recurrence: null,
-        exceptions: [],
-      },
-    ];
+    return [reservaComoEvento(id, definition, title, mostrarTitulos)];
   });
 }
 

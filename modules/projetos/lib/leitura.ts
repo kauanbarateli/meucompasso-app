@@ -14,6 +14,7 @@ export const projetoGuardado = (contexto: Contexto, id: Id) =>
       "description",
       "archived",
       "cover_id",
+      "cover_scene",
       "pending_cover_id",
       "deleted_at",
       "created_at",
@@ -35,6 +36,7 @@ export const projetosVivos = (contexto: Contexto) =>
       "description",
       "archived",
       "cover_id",
+      "cover_scene",
       "pending_cover_id",
       "created_at",
     ])

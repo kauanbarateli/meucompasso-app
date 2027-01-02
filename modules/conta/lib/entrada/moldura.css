@@ -1,30 +1,31 @@
-/* Medidas dos quadros 102-26811 e 102-26827 (1440 x 900) e 102-26812 (402 x 874). */
 .moldura {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
   min-height: 100dvh;
   color: var(--mc-texto-principal);
   background: var(--mc-superficie-janela);
+  grid-template-columns: minmax(0, 468px);
+  grid-template-rows: 1fr auto 1fr;
+  justify-content: center;
+  padding: var(--mc-space-16);
+  overflow-wrap: anywhere;
 }
 
-/*
- * O conteúdo ocupa a grade inteira, e o pé legal fica fora dele, sob a coluna: só assim é o
- * rodapé da página para quem usa leitor de tela.
- */
+/* A coluna fica centralizada. O rodapé legal é irmão do conteúdo principal. */
 .moldura-principal {
-  display: grid;
   grid-column: 1 / -1;
-  grid-row: 1 / -1;
-  grid-template-columns: subgrid;
-  grid-template-rows: subgrid;
+  display: block;
+  grid-row: 2;
+  min-width: 0;
+  border-radius: var(--mc-radius-24);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-janela);
 }
 
 .moldura-pe {
   grid-column: -2 / -1;
-  grid-row: 2;
   min-width: 0;
-  padding: var(--mc-space-16) var(--mc-space-24) 0;
+  grid-row: 3;
+  padding: var(--mc-space-6) 0 0;
 }
 
 .moldura-painel {
@@ -38,10 +39,6 @@
   align-items: center;
   min-width: 0;
   padding: var(--mc-space-24);
-}
-
-.moldura:has(.moldura-pe) .moldura-coluna {
-  padding-bottom: 0;
 }
 
 .moldura-conteudo {
@@ -257,163 +254,235 @@
   vertical-align: baseline;
 }
 
-.moldura-nota {
-  margin: 0;
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-explicacao);
-  text-align: center;
+.moldura .entrada-rodape nav {
+  min-height: var(--mc-size-44);
 }
 
-/* Duas colunas só quando cabem a foto e os 514 da coluna: a janela mínima do app fica estreita. */
-@media (width >= 1000px) {
-  .moldura {
-    grid-template-columns: min(43%, 614px) minmax(0, 1fr);
-    height: 100dvh;
-    min-height: 0;
-  }
+.moldura-gravura {
+  position: relative;
+  height: 144px;
+  overflow: hidden;
+  border-radius: var(--mc-radius-24) var(--mc-radius-24) 0 0;
+}
 
-  .moldura-painel {
-    grid-row: 1 / -1;
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-    margin: var(--mc-space-22) 0 var(--mc-space-22) var(--mc-space-22);
-    padding: var(--mc-space-34) var(--mc-space-40) var(--mc-space-56);
-    border: var(--mc-stroke-1) solid var(--mc-borda-foto-entrada);
-    border-radius: var(--mc-radius-20);
-    color: var(--mc-texto-sobre-foto);
-    /* Sem a foto, o texto claro continua legível. */
-    background-color: var(--mc-fundo-painel-entrada);
-  }
+.moldura-gravura > :where(img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
-  .moldura-foto {
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: var(--mc-filtro-foto-entrada);
-  }
+.moldura-gravura .moldura-noite,
+[data-mc-theme="grafite"] .moldura-gravura .moldura-dia {
+  display: none;
+}
 
-  .moldura-painel::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--mc-nevoa-foto-entrada);
-  }
+[data-mc-theme="grafite"] .moldura-gravura .moldura-noite {
+  display: block;
+}
 
-  /* A lista de etapas desce até o meio da foto: ali o texto também precisa do escuro. */
-  .moldura-painel:has(.moldura-passos)::after {
-    background: var(--mc-nevoa-foto-entrada-passos);
-  }
-
-  .moldura-frase {
-    margin: var(--mc-space-56) 0 0;
-    font: var(--mc-type-entrada-frase);
-    letter-spacing: var(--mc-type-apresentacao-tracking);
-  }
-
-  .moldura-frase span {
-    display: block;
-  }
-
-  .moldura-passos {
-    display: grid;
-    gap: var(--mc-space-8);
-    margin: var(--mc-space-48) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .moldura-passos li {
-    display: flex;
-    align-items: center;
-    gap: var(--mc-space-12);
-    max-width: 306px;
-    min-height: var(--mc-size-40);
-    padding: 0 var(--mc-space-12);
-    border-radius: var(--mc-radius-12);
-    font: var(--mc-type-linha-forte);
-  }
-
-  .moldura-passos li[aria-current] {
-    color: var(--mc-texto-marcado-sobre-foto);
-    background: var(--mc-texto-sobre-foto);
-  }
-
-  .moldura-ponto {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    border: var(--mc-space-4) solid currentcolor;
-    border-radius: 50%;
-  }
-
-  .moldura-ponto--atual {
-    background: currentcolor;
-  }
-
-  .moldura-meio {
-    display: flex;
-    flex: 1 1 0;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 0;
-  }
-
-  .moldura-meio .moldura-simbolo {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 112px;
-    height: 112px;
-    border-radius: var(--mc-radius-24);
-    color: var(--mc-texto-marcado-sobre-foto);
-    background: var(--mc-texto-sobre-foto);
-  }
-
-  .moldura-meio .moldura-simbolo .icone {
-    width: var(--mc-size-48);
-    height: var(--mc-size-48);
-  }
-
-  .moldura-chamada {
-    margin: 0;
-    font: var(--mc-type-entrada-chamada);
-    letter-spacing: var(--mc-type-pagina-tracking);
-  }
-
-  .moldura-texto {
-    margin: var(--mc-space-12) 0 0;
-    font: var(--mc-type-paragrafo);
-  }
-
-  /* Na janela baixa, rola só a coluna. */
-  .moldura-coluna {
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--mc-space-32);
-  }
-
-  .moldura-conteudo {
-    margin-block: auto;
-  }
-
-  .moldura-alto {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mc-theme]) .moldura-gravura .moldura-dia {
     display: none;
   }
-
-  .moldura-titulo {
-    font: var(--mc-type-entrada-titulo);
+  :root:not([data-mc-theme]) .moldura-gravura .moldura-noite {
+    display: block;
   }
+}
 
-  .moldura .moldura-painel .moldura-marca img {
-    width: 206px;
-    filter: var(--mc-filtro-sobre-foto);
+/* Aproveita a borda suave da máscara do Painel. Só os primeiros 48 px
+   da névoa ficam dentro da paisagem, sem cobrir a marca nem os campos. */
+.moldura-gravura::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - var(--mc-space-48)) 0 auto;
+  height: 100%;
+  transform-origin: top;
+  transform: scaleY(2);
+  mask-image: var(--mc-mascara-nevoa-linha);
+  background: var(--mc-superficie-painel);
+}
+
+.moldura .moldura-coluna {
+  padding: var(--mc-space-12) var(--mc-size-36) var(--mc-space-32);
+}
+
+@media (width < 500px) {
+  .moldura .moldura-coluna {
+    padding: var(--mc-space-20);
+  }
+}
+
+.moldura .moldura-alto img {
+  width: auto;
+  height: var(--mc-size-36);
+  max-width: 100%;
+  filter: none;
+}
+
+.moldura .moldura-mini,
+.moldura :where(.moldura-conteudo:not(:has(.moldura-progresso))) .moldura-rotulo {
+  display: none;
+}
+
+.moldura .moldura-conteudo {
+  position: relative;
+}
+
+.moldura .moldura-topo {
+  display: contents;
+}
+
+.moldura .moldura-voltar {
+  position: absolute;
+  top: calc(-1 * var(--mc-space-4));
+  right: 0;
+  border-radius: var(--mc-radius-pilula);
+}
+
+.moldura-voltar:hover {
+  background: var(--mc-superficie-botao);
+}
+
+.moldura .moldura-rotulo {
+  font: var(--mc-type-metadado);
+  font-variant-numeric: tabular-nums;
+}
+
+.moldura .moldura-progresso {
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--mc-radius-pilula);
+}
+
+.moldura .moldura-progresso span {
+  height: var(--mc-space-6);
+  border-radius: 0;
+}
+
+.moldura-progresso span[data-feito]:not(:has(+ [data-feito])) {
+  border-top-right-radius: var(--mc-radius-pilula);
+  border-bottom-right-radius: var(--mc-radius-pilula);
+}
+
+.moldura .moldura-titulo {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.moldura .moldura-explicacao {
+  font: var(--mc-type-introducao);
+  line-height: var(--mc-space-25);
+}
+
+.moldura-conteudo > p:is([role="alert"], [role="status"]) {
+  margin: 0;
+}
+
+.moldura-conteudo [role="alert"] {
+  color: var(--mc-estado-erro);
+  font: var(--mc-type-corpo);
+}
+
+.moldura-conteudo .entrada-formulario,
+.moldura-conteudo .entrada-passo,
+.moldura-conteudo .entrada-aceite,
+.moldura-conteudo .campo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.moldura .campo {
+  gap: var(--mc-space-6);
+}
+
+.moldura .campo label {
+  font: var(--mc-type-corpo);
+}
+
+.moldura .campo :is(input, select) {
+  height: 46px;
+  min-width: 0;
+  padding-inline-start: var(--mc-space-12);
+}
+
+.moldura .campo-icone {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .moldura .campo :is(input, select) {
+    font-size: var(--mc-size-16);
+  }
+}
+
+.moldura .moldura-acoes {
+  gap: var(--mc-space-12);
+  align-items: stretch;
+}
+
+.moldura :is(.moldura-acoes, .entrada-formulario) > .botao,
+.moldura .moldura-conteudo > .botao,
+.moldura .configuracao-etapa > .botao {
+  border-radius: var(--mc-radius-pilula);
+  min-height: var(--mc-size-44);
+}
+
+.moldura .moldura-acoes > .botao--texto:enabled {
+  color: var(--mc-texto-principal);
+}
+
+.moldura .moldura-conteudo > .moldura-acao {
+  align-self: center;
+  margin: 0;
+}
+
+.moldura .entrada-formulario a.entrada-recuperar {
+  justify-self: end;
+  margin-block: calc(-1 * var(--mc-space-8));
+  text-decoration: underline;
+  text-underline-offset: var(--mc-space-3);
+}
+
+.moldura :is(.entrada-outra, .moldura-acoes) > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--mc-size-44);
+}
+
+.moldura .entrada-rodape a:not(.botao) {
+  font: var(--mc-type-legenda);
+  color: var(--mc-texto-apoio);
+}
+
+.moldura .entrada-outra a:not(.botao) {
+  color: var(--mc-texto-principal);
+}
+
+.moldura a:not(.moldura-voltar, .botao):is(:hover, :focus-visible),
+.moldura .selecao a:not(.botao) {
+  text-decoration: underline;
+  text-underline-offset: var(--mc-space-3);
+}
+
+.moldura .entrada-aceite .selecao {
+  font: var(--mc-type-corpo);
+  min-height: var(--mc-size-44);
+  gap: var(--mc-space-12);
+}
+
+.moldura .entrada-textos {
+  gap: var(--mc-space-8);
+}
+
+.moldura .entrada-textos a:not(.botao) {
+  font: var(--mc-type-legenda-forte);
+  padding-block: var(--mc-space-4);
+}
+
+@media (forced-colors: active) {
+  .moldura-progresso span[data-feito] {
+    forced-color-adjust: none;
+    background: Highlight;
   }
 }

@@ -75,6 +75,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       photo_id: "identificacao",
       panel_cover_id: "identificacao",
       panel_cover_choice: "texto",
+      panel_cover_scene: "texto",
       panel_focus_x: "tecnico",
       panel_focus_y: "tecnico",
       links: "texto",

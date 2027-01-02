@@ -4,19 +4,18 @@ import type { z } from "zod";
 import { movimentoDaTarefa } from "../contrato.ts";
 import {
   COLUNAS_DO_QUADRO,
-  colunaDoQuadro,
+  conflitoDoMovimento,
+  LIMITE_DA_REDISTRIBUICAO,
   ordenarColunaDoQuadro,
-  planejarOrdemNoQuadro,
-  situacaoDoMovimento,
+  planejarMovimentoDoQuadro,
+  RECUSA_DO_MOVIMENTO,
+  recusaDaRedistribuicao,
+  situacaoAposMovimento,
   type TarefaNoQuadro,
 } from "../dominio.ts";
 import { tarefa } from "./entidade.ts";
 import { tarefasComPosicao } from "./leitura.ts";
 import { tabelas } from "./tabelas.ts";
-
-const recusada = { code: "situacao_invalida", message: "Essa tarefa não pode ser movida." };
-/** Uma redistribuição toca no máximo 500 cartões da coluna de destino. */
-export const LIMITE_DA_REDISTRIBUICAO = 500;
 
 async function linhasDoQuadro(contexto: Contexto) {
   const linhas = await tarefasComPosicao(contexto)
@@ -24,22 +23,6 @@ async function linhasDoQuadro(contexto: Contexto) {
     .select(["tasks.id", "tasks.status", "tasks.version", "task_positions.position"])
     .execute();
   return linhas.map((linha) => ({ ...linha, id: linha.id as Id }));
-}
-
-export function planejarMovimentoDoQuadro(
-  linhas: readonly TarefaNoQuadro[],
-  id: Id,
-  pedido: z.infer<typeof movimentoDaTarefa>["board_move"],
-) {
-  const atual = linhas.find((linha) => linha.id === id);
-  if (!atual) return null;
-  return planejarOrdemNoQuadro(linhas, id, {
-    coluna:
-      pedido.source_column === pedido.column
-        ? (colunaDoQuadro(atual.status) ?? pedido.column)
-        : pedido.column,
-    antesDe: pedido.before_id as Id | null,
-  });
 }
 
 export function criarComandoMoverTarefa(origens?: {
@@ -90,19 +73,14 @@ export function criarComandoMoverTarefa(origens?: {
       });
     },
     conflitosAdicionais(atual, campos) {
-      const { source_column, column } = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
-      if (source_column === column) return [];
-      const status = atual.campos.status;
-      if (status !== "open" && status !== "in_progress" && status !== "paused" && status !== "done")
-        return [];
-      const coluna = colunaDoQuadro(status);
-      return coluna !== source_column && coluna !== column
+      const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
+      return conflitoDoMovimento(atual.campos.status, pedido)
         ? [{ field: "board_move", current: null }]
         : [];
     },
     async impedimento(contexto, id, campos) {
       const atual = await tarefa.ler(contexto, id);
-      if (atual?.campos.status === "cancelled") return recusada;
+      if (atual?.campos.status === "cancelled") return RECUSA_DO_MOVIMENTO;
       const { linhas, indisponiveis } = await quadro(contexto);
       const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
       if (
@@ -115,12 +93,7 @@ export function criarComandoMoverTarefa(origens?: {
           message: "A origem da âncora está indisponível. Tente de novo.",
         };
       const posicoes = planejarMovimentoDoQuadro(linhas, id, pedido);
-      if (posicoes && posicoes.length > LIMITE_DA_REDISTRIBUICAO)
-        return {
-          code: "limite_redistribuicao",
-          message: "Esta coluna tem cartões demais para reorganizar de uma vez.",
-        };
-      return null;
+      return recusaDaRedistribuicao(posicoes);
     },
     entidade: {
       ...tarefa,
@@ -135,11 +108,7 @@ export function criarComandoMoverTarefa(origens?: {
         const lido = preparado?.id === id ? preparado.quadro : await quadro(contexto);
         const { pessoais, linhas, ids } = lido;
         const atual = pessoais.find((linha) => linha.id === id);
-        const situacao =
-          atual &&
-          (pedido.source_column === pedido.column
-            ? atual.status
-            : situacaoDoMovimento(atual.status, pedido.column));
+        const situacao = atual && situacaoAposMovimento(atual.status, pedido);
         if (!atual || !situacao) throw new Error("Tarefa indisponível durante o movimento.");
         const posicoes =
           preparado?.id === id ? preparado.posicoes : planejarMovimentoDoQuadro(linhas, id, pedido);

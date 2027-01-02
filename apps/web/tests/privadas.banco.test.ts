@@ -550,11 +550,10 @@ describe("com sessão e texto por aceitar", () => {
           continue;
         }
         // Método que o caminho não tem não executa nada, com ou sem aceite.
-        const escritaDeArquivo = /\/arquivos\/(pedir|finalizar)$/.test(endereco);
+        const postDeArquivo = /\/arquivos\/(pedir|finalizar|leituras)$/.test(endereco);
         const inexistente =
           (endereco === "/api/v1/consultas/[nome]" && metodo !== "GET") ||
-          (endereco.startsWith("/api/v1/arquivos/") &&
-            metodo !== (escritaDeArquivo ? "POST" : "GET"));
+          (endereco.startsWith("/api/v1/arquivos/") && metodo !== (postDeArquivo ? "POST" : "GET"));
         if (inexistente) {
           expect([metodo, resposta.status]).toEqual([metodo, 404]);
           continue;

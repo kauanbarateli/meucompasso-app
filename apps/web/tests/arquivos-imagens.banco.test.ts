@@ -31,7 +31,6 @@ it.each([
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
@@ -179,7 +178,6 @@ it("aplica as oito orientações, inclusive espelhamentos, e remove o EXIF", asy
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
@@ -269,7 +267,6 @@ it("admite uma só imagem por processo e permite repetir a outra", async () => {
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   let liberar!: () => void;
   let comecar!: () => void;
@@ -372,7 +369,6 @@ it.each([
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,

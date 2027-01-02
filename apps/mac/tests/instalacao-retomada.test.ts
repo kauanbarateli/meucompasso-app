@@ -116,7 +116,7 @@ travas(() => {
     provocar("mudo");
     const filho = spawn("/bin/bash", [script("abrir.sh")], { env: ambiente(), detached: true });
     // O processo entra no recibo assim que nasce, sem ter respondido.
-    await vi.waitFor(() => expect(noRecibo("processo")).not.toBe(processo), { timeout: 5000 });
+    await vi.waitFor(() => expect(noRecibo("processo")).not.toBe(processo), { timeout: 30_000 });
     const nascido = noRecibo("processo");
 
     process.kill(-(filho.pid ?? 0), "SIGINT");

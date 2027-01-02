@@ -2,9 +2,13 @@
 import { BarraDeProgresso, Botao, Icone } from "@app/ui";
 import type { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import { useEffect, useId, useRef } from "react";
+import type { CenaDaPasta } from "../contrato.ts";
 import { corDoProjeto, fraseDasCanceladas, fraseDoProgresso, type Progresso } from "../dominio.ts";
 import { useAbrirDestino } from "./abrir.ts";
+import { gravuraDaPasta } from "./capa-gravuras.tsx";
+import { useLocalPhoto } from "./foto-local.tsx";
 import { useImagemDoProjeto } from "./imagem.tsx";
+import { useProjetosNoMac } from "./no-mac.tsx";
 
 export const classeDaCor = (id: string) => `projetos-cor--${corDoProjeto(id)}`;
 
@@ -24,6 +28,7 @@ export interface PastaLida {
   nome: string;
   progresso: Progresso;
   capa_id: string | null;
+  cena?: CenaDaPasta | null | undefined;
   folhas: readonly { id: string; title: string }[];
 }
 
@@ -35,11 +40,19 @@ export function FrenteDaPasta({
   projeto: PastaLida;
   aoAbrir?: (id: string) => void;
 }) {
-  const imagem = useImagemDoProjeto(projeto.capa_id);
+  const foto = useImagemDoProjeto(projeto.cena ? null : projeto.capa_id);
+  const coverRef = useRef<HTMLSpanElement>(null);
+  const local = useLocalPhoto(projeto.cena ? undefined : projeto.id, coverRef);
+  const imagem = projeto.cena ? gravuraDaPasta(projeto.cena) : (local?.src ?? foto);
   const canceladas = fraseDasCanceladas(projeto.progresso);
   return (
     <>
-      <span className="projetos-pasta-capa" aria-hidden="true">
+      <span
+        ref={coverRef}
+        className="projetos-pasta-capa"
+        data-cena={projeto.cena}
+        aria-hidden="true"
+      >
         {imagem ? (
           <img src={imagem} alt="" />
         ) : (
@@ -82,6 +95,7 @@ export function FrenteDaPasta({
 /** As folhas ficam montadas para a transição poder mudar de direção no meio do movimento. */
 function Folhas({ projeto, aberto, id }: { projeto: PastaLida; aberto: boolean; id: string }) {
   const abrir = useAbrirDestino();
+  const local = useProjetosNoMac();
   if (!projeto.folhas.length)
     return (
       <span id={id} className="projetos-sem-folhas" hidden={!aberto}>
@@ -102,7 +116,14 @@ function Folhas({ projeto, aberto, id }: { projeto: PastaLida; aberto: boolean; 
           <li key={folha.id}>
             <a
               href={destino}
-              onClick={abrir(destino)}
+              onClick={
+                local
+                  ? (event) => {
+                      event.preventDefault();
+                      local.tarefa(folha.id, projeto.id);
+                    }
+                  : abrir(destino)
+              }
               className="projetos-pasta-folha"
               title={folha.title}
             >
@@ -200,8 +221,8 @@ export function Cartao({
 
 export function AvisoDeFalha({ texto, tentar }: { texto: string; tentar: () => void }) {
   return (
-    <div role="alert" className="projetos-falha">
-      <span>{texto}</span>
+    <div className="projetos-falha">
+      <span role="alert">{texto}</span>
       <Botao variante="suave" onClick={tentar}>
         Tentar de novo
       </Botao>

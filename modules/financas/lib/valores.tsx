@@ -1,16 +1,22 @@
 /** "Ocultar valores" e "Mostrar valores": a mesma preferência da conta em qualquer tela. */
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Icone } from "@app/ui";
+import { createContext, type ReactNode } from "react";
 import type { ExtratoLido, MesLido, PrevisaoLida } from "../contrato.ts";
 import { useEnvio } from "./envio.ts";
 
+/** Não deixe o texto dos controles no documento quando a tela por trás perder acesso. */
+export const ProtecaoDaJanela = createContext<ReactNode>(null);
+
 export function BotaoDeValores({
+  naJanela = false,
   oculto,
   versao,
   aoMudar,
 }: {
   oculto: boolean;
   versao: number;
+  naJanela?: boolean;
   /** Recebe o estado novo, já gravado. */
   aoMudar: (oculto: boolean) => void;
 }) {
@@ -29,12 +35,15 @@ export function BotaoDeValores({
     <>
       <Botao
         variante="suave"
-        className="botao-icone"
-        aria-label={oculto ? "Mostrar valores" : "Ocultar valores"}
+        className={naJanela ? "" : "botao-icone"}
+        aria-label={
+          naJanela ? "Mostrar valores e continuar" : oculto ? "Mostrar valores" : "Ocultar valores"
+        }
         disabled={enviando}
         onClick={() => void mudar()}
       >
         <Icone nome={oculto ? "eye-off" : "eye"} tamanho={17} />
+        {naJanela && "Mostrar valores e continuar"}
       </Botao>
       {falha && (
         <span role="alert" className="erro">

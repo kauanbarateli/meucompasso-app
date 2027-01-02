@@ -20,6 +20,7 @@ import {
 import { sql } from "kysely";
 import { textosAtuais } from "../legal/textos.ts";
 import { type DesfechoDoEnvio, recusaDeProva } from "./envios.ts";
+import { COM_DATA_DE_HOJE } from "./relogio-das-capturas.ts";
 
 /** Mantém a página se o navegador perguntar e deixa a prova conferir se isso ocorreu. */
 export function ouvirAvisosDeSaida(page: Page) {
@@ -390,7 +391,7 @@ export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
       info.setTimeout(info.timeout + 180_000);
       await page.addInitScript(() => sessionStorage.setItem("capturas-sinteticas", "1"));
       // Os testes que instalam o relógio precisam fazê-lo antes de qualquer outra operação nele.
-      if (process.env.MC30_PERCURSO !== "1") {
+      if (process.env.MC30_PERCURSO !== "1" && !process.env[COM_DATA_DE_HOJE]) {
         if (!readFileSync(info.file, "utf8").includes(".clock.install(")) {
           await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
         }

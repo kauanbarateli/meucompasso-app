@@ -1,309 +1,445 @@
-/*
- * Uma área de 1240 para tudo; a coluna do produto tem 652, a largura do bloco no aplicativo.
- * Só duas ampliações: 1 na abertura e 652/484 no resto. Ver gerar-imagens.ts.
- */
+/* Os mesmos limites para a assinatura, o texto e as capturas. */
 .conheca {
   min-height: 100vh;
-  color: var(--mc-texto-principal);
   background: var(--mc-superficie-janela);
-  font-family: var(--mc-font);
+  color: var(--mc-texto-principal);
+  overflow-wrap: anywhere;
 }
-.conheca-cabecalho,
-.conheca-abertura,
-.conheca-ponto,
-.conheca-acesso,
-.conheca-rodape {
-  padding-inline: var(--mc-space-32);
-}
+
 .conheca-miolo {
   max-width: 1240px;
   margin-inline: auto;
+  width: calc(100% - 2 * var(--mc-space-32));
 }
 
-.conheca h1,
-.conheca h2,
-.conheca p,
-.conheca figure {
+.conheca :is(h1, h2, h3, p, figure, dl, dd, ol) {
   margin: 0;
 }
-.conheca h2 {
-  font: var(--mc-type-painel);
-  letter-spacing: var(--mc-type-painel-tracking);
-}
-.conheca h2,
-.conheca p {
+
+.conheca :is(h1, h2, h3) {
   text-wrap: balance;
 }
-.conheca p {
-  font: var(--mc-type-paragrafo);
-  letter-spacing: var(--mc-type-paragrafo-tracking);
-  color: var(--mc-texto-apoio);
-}
-.conheca-texto {
-  display: grid;
-  justify-items: start;
-  align-content: center;
-  gap: var(--mc-space-16);
+
+.conheca h1 {
+  font: var(--mc-type-apresentacao);
+  letter-spacing: var(--mc-type-apresentacao-tracking);
 }
 
-.conheca img {
+.conheca h1 span {
   display: block;
+}
+
+.conheca h1 span:last-child,
+.conheca dt .icone {
+  color: var(--mc-acao-horizonte);
+}
+
+.conheca h2 {
+  font: var(--mc-type-entrada-frase);
+  letter-spacing: var(--mc-type-destaque-tracking);
+}
+
+.conheca h3 {
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+
+.conheca p,
+.conheca dd,
+.conheca li {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-paragrafo);
+  text-wrap: pretty;
+}
+
+.conheca-texto {
+  display: grid;
+  gap: var(--mc-space-16);
+  justify-items: start;
+  align-content: center;
+  max-width: 54ch;
+}
+
+.conheca a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+  min-height: var(--mc-size-44);
+  text-underline-offset: var(--mc-space-4);
+}
+
+/* O cabeçalho continua visível ao seguir âncoras ou voltar pelo teclado. */
+.conheca :is([id], a) {
+  scroll-margin-top: calc(var(--mc-space-64) + var(--mc-space-24));
+}
+
+.conheca a:focus {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.conheca .conheca-pular {
+  position: fixed;
+  top: var(--mc-space-12);
+  left: var(--mc-space-12);
+  z-index: 3;
+  background: var(--mc-superficie-painel);
+  padding-inline: var(--mc-space-16);
+  transform: translateY(-200%);
+}
+
+.conheca .conheca-pular:focus {
+  transform: none;
+}
+
+.conheca-cabecalho {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--mc-superficie-janela);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.conheca-cabecalho .conheca-miolo,
+.conheca-rodape .conheca-miolo,
+.conheca nav,
+.conheca-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-24);
+}
+
+.conheca-cabecalho .conheca-miolo,
+.conheca-rodape .conheca-miolo {
+  justify-content: space-between;
+  min-height: 76px;
+  padding-block: var(--mc-space-12);
+}
+
+.conheca-marca .menu-marca {
+  width: auto;
+}
+
+.conheca-marca img {
   max-width: 100%;
   height: auto;
 }
+
+.conheca :is(header, footer, .conheca-acoes) a {
+  color: var(--mc-texto-principal);
+  text-decoration: none;
+}
+
+.conheca a:hover {
+  color: var(--mc-acao-horizonte);
+  text-decoration: underline;
+}
+
+.conheca a.conheca-acao {
+  padding-inline: var(--mc-space-24);
+  border-radius: var(--mc-radius-pilula);
+  color: var(--mc-texto-sobre-acao);
+  background: var(--mc-acao-horizonte);
+  text-decoration: none;
+  transition: transform var(--mc-duracao-rapida) var(--mc-curva-padrao);
+}
+
+.conheca a.conheca-acao:hover {
+  background: var(--mc-acao-grafite);
+  color: var(--mc-superficie-painel);
+}
+
+.conheca a.conheca-acao:active {
+  transform: scale(var(--mc-escala-pressionado));
+}
+
+/* O Painel ocupa 800 pontos na largura de 1440. As outras telas são detalhes. */
+.conheca-abertura .conheca-miolo,
+.conheca-recurso,
+.conheca-divisao {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 392fr) minmax(0, 800fr);
+  gap: var(--mc-space-48);
+  padding-block: var(--mc-space-64);
+}
+
+.conheca-abertura .conheca-miolo {
+  min-height: calc(100svh - 77px);
+}
+
+.conheca-abertura .conheca-texto {
+  gap: var(--mc-space-24);
+}
+
+.conheca-abertura p {
+  font: var(--mc-type-apresentacao-frase);
+  letter-spacing: var(--mc-type-apresentacao-frase-tracking);
+}
+
+.conheca-abertura figure {
+  min-width: 0;
+}
+
+.conheca picture,
 .conheca-lugar {
   display: block;
   min-width: 0;
 }
-/* Sem JavaScript vale a imagem de dentro do noscript, e a que esperava sai. */
+
+.conheca picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--mc-radius-16);
+}
+
+.conheca-abertura picture img {
+  box-shadow: var(--mc-shadow-janela);
+}
+
+.conheca figcaption {
+  margin-top: var(--mc-space-20);
+  font: var(--mc-type-legenda);
+  color: var(--mc-texto-apoio);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-mc-reduzir-movimento]) .conheca-abertura figure {
+    animation: mostrar-painel var(--mc-duracao-dialogo) var(--mc-curva-padrao);
+  }
+}
+
+@keyframes mostrar-painel {
+  from {
+    transform: translateY(var(--mc-space-12));
+  }
+  to {
+    transform: none;
+  }
+}
+
 @media (scripting: none) {
   .conheca picture[data-espera] {
     display: none;
   }
 }
 
-/* Cabeçalho e rodapé */
-.conheca-cabecalho .conheca-miolo,
-.conheca-rodape .conheca-miolo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--mc-space-24);
-  min-height: 72px;
-  font: var(--mc-type-subtitulo);
-  letter-spacing: var(--mc-type-subtitulo-tracking);
-}
-.conheca nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mc-space-24);
-}
-.conheca a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: inherit;
-}
-.conheca a:focus-visible {
-  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
-  outline-offset: var(--mc-foco-distancia);
-}
-.conheca a.conheca-acao {
-  padding: 0 var(--mc-space-32);
-  border-radius: var(--mc-radius-10);
-  background: var(--mc-acao-grafite);
-  color: var(--mc-superficie-painel);
-  font: var(--mc-type-acao);
-  letter-spacing: var(--mc-type-acao-tracking);
-  text-decoration: none;
-}
-.conheca a.conheca-acao:hover {
-  text-decoration: underline;
-}
-.conheca-acoes {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--mc-space-24);
-}
-.conheca a.conheca-segunda {
-  font: var(--mc-type-acao);
-  letter-spacing: var(--mc-type-acao-tracking);
+.conheca-recurso,
+.conheca-areas,
+.conheca-rodape {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
 }
 
-/* Abertura: título, frase, ação e produto na primeira tela. */
-.conheca-abertura .conheca-miolo,
-.conheca-atraso .conheca-miolo,
-.conheca-anote .conheca-miolo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 652px);
-  align-items: center;
-  column-gap: var(--mc-space-48);
-}
-.conheca-abertura .conheca-miolo {
-  padding-block: var(--mc-space-48) var(--mc-space-64);
-}
-.conheca h1 {
-  font: var(--mc-type-apresentacao);
-  letter-spacing: var(--mc-type-apresentacao-tracking);
-}
-/* A quebra segue o sentido da frase, e não a largura. */
-.conheca h1 span {
-  display: block;
-}
-/* Some-se ao vão da coluna: 32 entre a frase e o botão. */
-.conheca .conheca-abertura .conheca-texto > .conheca-acao,
-.conheca .conheca-abertura .conheca-acoes {
-  margin-top: var(--mc-space-16);
-}
-.conheca .conheca-abertura .conheca-texto p {
-  font: var(--mc-type-apresentacao-frase);
-  letter-spacing: var(--mc-type-apresentacao-frase-tracking);
-}
-.conheca-demonstracao img {
-  border-radius: var(--mc-radius-18);
-  box-shadow: var(--mc-shadow-janela);
-}
-.conheca-abertura figcaption {
-  margin-top: var(--mc-space-12);
-  /* Apoio, e não Discreto: a sombra do bloco escurece o fundo aqui. */
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-legenda);
-  letter-spacing: var(--mc-type-legenda-tracking);
+.conheca-recurso {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: var(--mc-space-64);
 }
 
-/* Três pontos, três formas, as mesmas margens. */
-.conheca-ponto {
+.conheca-recurso:nth-child(odd) {
+  grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+}
+
+.conheca-recurso:nth-child(odd) .conheca-lugar {
+  order: -1;
+}
+
+.conheca-recurso .conheca-texto {
+  max-width: 41ch;
+}
+
+.conheca-areas {
   padding-block: var(--mc-space-64);
 }
-.conheca-atraso {
-  background: var(--mc-superficie-painel);
-}
-.conheca-anote img {
-  border-radius: var(--mc-radius-24);
-  box-shadow: var(--mc-shadow-janela);
-}
-/* Os fundos se alternam: painel no atraso e na reabertura. */
-.conheca-reabra {
-  background: var(--mc-superficie-painel);
-}
-.conheca-par {
+
+.conheca-areas dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--mc-space-16);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--mc-space-64);
   margin-top: var(--mc-space-32);
 }
-.conheca-cartao {
+
+.conheca-areas dl > div {
   display: grid;
-  gap: var(--mc-space-8);
-  padding: var(--mc-space-16) var(--mc-space-20);
-  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
-  border-radius: var(--mc-radius-16);
-}
-.conheca-cartao figcaption {
-  color: var(--mc-texto-discreto);
-  font: var(--mc-type-legenda-forte);
-  letter-spacing: var(--mc-type-legenda-forte-tracking);
-}
-.conheca .conheca-seta {
-  width: var(--mc-size-24);
-  height: var(--mc-size-24);
-  color: var(--mc-texto-discreto);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+  gap: var(--mc-space-16);
+  padding-block: var(--mc-space-20);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
 }
 
-/* Fecho */
-.conheca-acesso {
-  padding-block: var(--mc-space-64);
-}
-.conheca-acesso .conheca-miolo {
+.conheca dt {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--mc-space-24);
+  gap: var(--mc-space-12);
+  align-items: baseline;
+  font: var(--mc-type-chamada);
 }
-.conheca .conheca-celular {
-  display: none;
+
+.conheca dt .icone {
+  align-self: flex-start;
+  margin-top: var(--mc-space-2);
 }
-/* Com menos sobra, o vão encurta para a frase continuar em uma linha. */
-@media (max-width: 1399px) {
-  .conheca-abertura .conheca-miolo,
-  .conheca-atraso .conheca-miolo,
-  .conheca-anote .conheca-miolo {
+
+.conheca-divisao {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mc-space-64);
+  align-items: start;
+}
+
+.conheca-mac {
+  background: var(--mc-acao-suave);
+}
+
+.conheca-mac ol {
+  padding-inline-start: var(--mc-space-24);
+}
+
+.conheca-mac li {
+  padding-inline-start: var(--mc-space-6);
+  margin-bottom: var(--mc-space-12);
+}
+
+.conheca-mac li::marker {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-chamada);
+}
+
+@media (max-width: 1279px) {
+  .conheca h1 {
+    font: var(--mc-type-entrada-frase);
+  }
+
+  .conheca h2 {
+    font: var(--mc-type-entrada-chamada);
+  }
+
+  .conheca-areas dl {
     column-gap: var(--mc-space-32);
   }
-}
 
-/* Abaixo disto o título não cabe em duas linhas ao lado do bloco: o bloco desce. */
-@media (max-width: 1271px) {
-  .conheca-abertura .conheca-miolo {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--mc-space-32);
-  }
-  .conheca-atraso .conheca-miolo,
-  .conheca-anote .conheca-miolo {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  .conheca-areas dl > div {
+    grid-template-columns: 1fr;
+    gap: var(--mc-space-6);
   }
 }
 
-@media (max-width: 899px) {
+@media (max-width: 960px) {
   .conheca-abertura .conheca-miolo,
-  .conheca-atraso .conheca-miolo,
-  .conheca-anote .conheca-miolo,
-  .conheca-par {
+  .conheca-recurso,
+  .conheca-recurso:nth-child(odd) {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--mc-space-24);
-  }
-  .conheca-par {
-    justify-items: stretch;
-    row-gap: var(--mc-space-8);
-  }
-  .conheca .conheca-seta {
-    justify-self: center;
-    transform: rotate(90deg);
-  }
-  .conheca-abertura .conheca-miolo {
-    padding-block: var(--mc-space-24) var(--mc-space-48);
-  }
-  .conheca-par {
-    margin-top: var(--mc-space-24);
-  }
-  .conheca img {
-    margin-inline: auto;
-  }
-}
-
-/* No celular, cada imagem é um recorte próprio, mostrado em tamanho natural. */
-@media (max-width: 600px) {
-  .conheca-cabecalho,
-  .conheca-abertura,
-  .conheca-ponto,
-  .conheca-acesso,
-  .conheca-rodape {
-    padding-inline: var(--mc-space-16);
-  }
-  .conheca h1 {
-    font: var(--mc-type-painel);
-    letter-spacing: var(--mc-type-painel-tracking);
-  }
-  .conheca .conheca-abertura .conheca-texto p {
-    font: var(--mc-type-paragrafo);
-    letter-spacing: var(--mc-type-paragrafo-tracking);
-  }
-  .conheca-ponto,
-  .conheca-acesso {
+    gap: var(--mc-space-32);
+    align-content: center;
     padding-block: var(--mc-space-40);
   }
-  .conheca-anote img {
-    border-radius: var(--mc-radius-20);
+
+  .conheca-abertura .conheca-texto {
+    justify-items: center;
+    justify-self: center;
+    text-align: center;
+    max-width: 46ch;
+    gap: var(--mc-space-16);
   }
-  /* No celular a abertura é só as linhas, numa moldura da página. */
-  .conheca-demonstracao picture {
-    display: block;
-    padding: var(--mc-space-12) var(--mc-space-16);
-    background: var(--mc-superficie-painel);
-    border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
-    border-radius: var(--mc-radius-18);
-    box-shadow: var(--mc-shadow-painel);
+
+  .conheca-recurso:nth-child(odd) .conheca-lugar {
+    order: 0;
   }
-  .conheca-demonstracao img {
-    border-radius: 0;
-    box-shadow: none;
+
+  .conheca-recurso .conheca-texto {
+    max-width: 60ch;
   }
-  .conheca .conheca-celular {
-    display: block;
-    color: var(--mc-texto-principal);
+
+  .conheca-divisao {
+    gap: var(--mc-space-32);
+  }
+
+  .conheca-cabecalho .conheca-miolo,
+  .conheca-cabecalho nav,
+  .conheca-cabecalho .conheca-acoes {
+    gap: var(--mc-space-16);
+  }
+
+  .conheca-cabecalho a.conheca-acao {
+    padding-inline: var(--mc-space-16);
+  }
+}
+
+@media (max-width: 719px) {
+  .conheca-miolo {
+    width: calc(100% - 2 * var(--mc-space-16));
+  }
+
+  .conheca :is([id], a) {
+    scroll-margin-top: calc(2 * var(--mc-space-64));
+  }
+
+  .conheca-cabecalho .conheca-miolo {
+    gap: var(--mc-space-4) var(--mc-space-8);
+    padding-block: var(--mc-space-12) var(--mc-space-4);
+  }
+
+  .conheca-cabecalho nav {
+    width: 100%;
+    order: 1;
+    justify-content: space-between;
+  }
+
+  .conheca-marca img {
+    width: 116px;
+  }
+
+  .conheca-cabecalho .conheca-acoes {
+    gap: var(--mc-space-10);
+  }
+
+  .conheca-cabecalho a.conheca-acao {
+    padding-inline: var(--mc-space-10);
+  }
+
+  .conheca-abertura .conheca-miolo {
+    min-height: auto;
+    padding-top: var(--mc-space-32);
+  }
+
+  .conheca h1 {
+    font: var(--mc-type-entrada-titulo);
+  }
+
+  .conheca-abertura p {
     font: var(--mc-type-introducao);
-    letter-spacing: var(--mc-type-introducao-tracking);
   }
-  /* No celular, o "Entrar" fica só no cabeçalho. */
-  .conheca main .conheca-acao,
-  .conheca main .conheca-acoes {
-    display: none;
+
+  .conheca-divisao,
+  .conheca-areas dl {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .conheca-cartao {
-    padding: var(--mc-space-12) var(--mc-space-16);
+
+  .conheca-divisao,
+  .conheca-areas {
+    padding-block: var(--mc-space-40);
+  }
+
+  .conheca-areas dl {
+    margin-top: var(--mc-space-16);
+  }
+
+  .conheca-rodape .conheca-miolo,
+  .conheca-rodape nav {
+    justify-content: flex-start;
+    gap: 0 var(--mc-space-16);
+  }
+}
+
+@media (max-width: 359px) {
+  .conheca-marca img {
+    width: 96px;
+  }
+
+  .conheca-cabecalho a.conheca-acao {
+    font: var(--mc-type-legenda-forte);
+    padding-inline: var(--mc-space-8);
   }
 }

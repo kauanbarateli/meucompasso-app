@@ -37,6 +37,7 @@ import {
   Files,
   FileText,
   Film,
+  Flag,
   Flame,
   FolderClosed,
   Folders,
@@ -46,14 +47,17 @@ import {
   HardDrive,
   House,
   Image,
+  KeyRound,
   LayoutDashboard,
   Link2,
+  Link2Off,
   List,
   LoaderCircle,
   LockKeyhole,
   LockKeyholeOpen,
   Mail,
   Minus,
+  Notebook,
   NotebookPen,
   PanelsTopLeft,
   Pause,
@@ -70,6 +74,7 @@ import {
   SquareCheckBig,
   Target,
   Timer,
+  Trash2,
   TvMinimal,
   UserRound,
   Utensils,
@@ -264,6 +269,11 @@ const icones = {
   tarefas: SquareCheckBig,
   "tempo-leitura": Timer,
   vinculo: Link2,
+  "link-quebrado": Link2Off,
+  chave: KeyRound,
+  caderno: Notebook,
+  bandeira: Flag,
+  excluir: Trash2,
   marcador: Bookmark,
   seta: ArrowRight,
 };
@@ -287,7 +297,7 @@ export function Icone({
   );
 }
 
-type VarianteBotao = "principal" | "horizonte" | "suave" | "contorno" | "texto";
+type VarianteBotao = "principal" | "horizonte" | "suave" | "contorno" | "texto" | "perigo";
 export function Botao({
   variante = "principal",
   className = "",
@@ -1138,7 +1148,7 @@ export function TelaEstado({
   children,
 }: {
   titulo: string;
-  descricao: string;
+  descricao?: string;
   icone?: NomeIcone;
   andamento?: boolean;
   children?: ReactNode;
@@ -1147,7 +1157,7 @@ export function TelaEstado({
     <section className="bloco tela-estado">
       <Icone nome={icone} className={andamento ? "icone--girar" : ""} />
       <h3>{titulo}</h3>
-      <p role={andamento ? "status" : undefined}>{descricao}</p>
+      {descricao && <p role={andamento ? "status" : undefined}>{descricao}</p>}
       {children}
     </section>
   );

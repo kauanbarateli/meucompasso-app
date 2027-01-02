@@ -845,6 +845,12 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       break;
     case "novo-evento":
       await botao(page, "Novo evento").click();
+      // Com o Google ligado, a tela pergunta antes em qual calendário criar.
+      await page
+        .getByRole("group", { name: "Em qual calendário?" })
+        .getByRole("button")
+        .first()
+        .click();
       await expect(janela(page, "Novo evento")).toBeVisible();
       break;
     case "avisos": {
@@ -1165,7 +1171,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   }
   const projeto = await prepararDados(page, preparar);
   await preparar("fonte de tarefas para IA", async () => {
-    await page.goto("/ajustes");
+    await page.goto("/ajustes/inteligencia-artificial");
     const fonte = page.locator("#ajustes-inteligencia-artificial").getByRole("switch", {
       name: "Tarefas",
       exact: true,

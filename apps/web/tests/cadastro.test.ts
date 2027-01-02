@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEXTOS } from "../legal/textos.ts";
+import { TEXTOS, versaoAtual } from "../legal/textos.ts";
 import { cadastroAberto } from "../servidor/cadastro.ts";
 
 describe("o interruptor do cadastro", () => {
@@ -64,8 +64,8 @@ describe("o interruptor do cadastro", () => {
       const textos = { ...REVISADOS, [documento]: RASCUNHOS[documento] };
       expect(cadastroAberto(publicado, textos), documento).toBe(false);
     }
-    // Os textos de hoje estão aprovados e não seguram o cadastro publicado.
-    expect(cadastroAberto(publicado), "os textos de hoje não podem estar em rascunho").toBe(true);
+    // O ensaio da política 3 não libera o cadastro público antes da aprovação.
+    expect(cadastroAberto(publicado)).toBe(!versaoAtual("privacidade").rascunho);
     expect(cadastroAberto({ APP_ORIGEM: "http://localhost:3000" })).toBe(true);
   });
 

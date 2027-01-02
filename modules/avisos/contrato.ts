@@ -59,6 +59,8 @@ const linha = z.object({
   visto: z.boolean(),
   /** Só no compromisso: o dia dele, para abrir a Agenda. */
   dia: z.string().optional(),
+  /** Só na conta a pagar, e só com os valores à mostra: o nome com número pode aparecer. */
+  valoresAVista: z.boolean().optional(),
 });
 export type LinhaDaCentral = z.infer<typeof linha>;
 

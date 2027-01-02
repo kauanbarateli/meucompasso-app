@@ -94,7 +94,9 @@ export function useSalvamento(
         pendente ?? ids.novo(),
         porta,
         { ids, relogio },
-        { aoEnviar: (tarefa) => iniciarEnvio(tarefa), aoTerminar: terminarEnvio },
+        retomar
+          ? { aoEnviar: iniciarEnvio, aoTerminar: terminarEnvio }
+          : { aoEnviar: () => {}, aoTerminar: () => {} },
         pendente !== null,
       );
     }

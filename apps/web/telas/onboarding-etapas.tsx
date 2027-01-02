@@ -6,7 +6,7 @@
  */
 import { lerProduto } from "@app/base/produto";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useConsulta, useProtegerRascunho } from "@app/cliente/interface";
+import { useCliente, useConsulta, useProtegerRascunho } from "@app/cliente/interface";
 import { situacaoDoCofre } from "@app/cofre/contrato";
 import { respostaContas } from "@app/conexoes/contrato";
 import {
@@ -35,7 +35,10 @@ export interface ServicoDaConta {
   entrada?: "autorizacao" | "chave" | undefined;
 }
 
-/** Onde se conecta uma conta: a tela de conexões no site, o navegador no aplicativo. */
+/**
+ * Onde se autoriza uma conta na página do serviço: as conexões no site, o navegador no aplicativo.
+ * O que se conecta por chave se cola na tela de conexões, nos dois.
+ */
 export interface PortaDasContas {
   /** Recusa quando não conseguir abrir. */
   abrir(servico?: ServicoDaConta): unknown;
@@ -58,8 +61,6 @@ export interface DaEtapa {
   registros: readonly BlocoDoPainel[];
   contas: PortaDasContas;
   ocupado: boolean;
-  /** Gravando o que foi escrito para sair. */
-  saindo: boolean;
   /** O recorte da foto está aberto. */
   recortando: boolean;
   mudarRecortando(aberto: boolean): void;
@@ -71,7 +72,12 @@ export interface DaEtapa {
   sair(): void;
   abrirCofre(): void;
   terminar(): void;
-  moldura(tela: { titulo: string; explicacao?: ReactNode; conteudo: ReactNode }): ReactNode;
+  moldura(tela: {
+    titulo: string;
+    explicacao?: ReactNode;
+    conteudo: ReactNode;
+    salvando?: boolean;
+  }): ReactNode;
 }
 
 const lerCofre = (valor: unknown) => situacaoDoCofre.parse(valor);
@@ -98,33 +104,17 @@ export function EtapaDaTela(props: DaEtapa) {
   }
 }
 
-function BoasVindas({ etapas, ocupado, saindo, avancar, sair, moldura }: DaEtapa) {
-  const itens: [NomeIcone, string][] = [["aparencia", "Escolha o que aparece no Painel."]];
-  if (etapas.includes("cofre")) itens.push(["permissao", "Proteja o seu Cofre."]);
-  if (etapas.includes("contas")) itens.push(["calendario", "Conecte as suas contas."]);
+function BoasVindas({ etapas, ocupado, avancar, moldura }: DaEtapa) {
+  const quantidade = etapas.length === 5 ? "cinco" : etapas.length === 4 ? "quatro" : "três";
   return moldura({
     titulo: `Boas-vindas ao ${lerProduto().nome}`,
-    explicacao: "Em poucos passos, a sua primeira tela fica pronta.",
+    explicacao: `Prepare seu espaço em ${quantidade} etapas. Você pode continuar depois.`,
     conteudo: (
-      <>
-        <ul className="configuracao-promessas">
-          {itens.map(([icone, texto]) => (
-            <li key={texto}>
-              <Icone nome={icone} tamanho={18} />
-              {texto}
-            </li>
-          ))}
-        </ul>
-        <div className="moldura-acoes">
-          <Botao variante="horizonte" carregando={ocupado} onClick={avancar}>
-            <Icone nome="seta" tamanho={16} />
-            Vamos começar
-          </Botao>
-          <Botao variante="texto" carregando={saindo} onClick={sair}>
-            {saindo ? "Guardando…" : "Prefiro explorar primeiro"}
-          </Botao>
-        </div>
-      </>
+      <div className="moldura-acoes">
+        <Botao variante="horizonte" carregando={ocupado} onClick={avancar}>
+          Vamos começar
+        </Botao>
+      </div>
     ),
   });
 }
@@ -206,7 +196,8 @@ function Perfil(props: DaEtapa) {
 
   return moldura({
     titulo: "Seu perfil",
-    explicacao: "Escolha o nome que aparece na saudação. A foto fica visível só na sua conta.",
+    salvando,
+    explicacao: "Escolha o nome que aparece na saudação.",
     conteudo: !atual ? (
       perfil.erro ? (
         <div role="alert">
@@ -373,6 +364,7 @@ function Blocos(props: DaEtapa) {
 
   return moldura({
     titulo: "O que você quer ver?",
+    salvando,
     explicacao: "A Visão geral já vem pronta. Escolha os primeiros blocos ou personalize depois.",
     conteudo: (
       <>
@@ -456,7 +448,7 @@ function Cofre(props: DaEtapa) {
     conteudo: (
       <>
         {!pronto && (
-          <p className="moldura-aviso">
+          <p className="moldura-aviso configuracao-cuidado">
             <Icone nome="permissao" tamanho={18} />
             Sem a senha do Cofre e a chave de recuperação, os itens guardados não voltam.
           </p>
@@ -527,8 +519,14 @@ function Contas({ ocupado, contas, avancar, pular, moldura }: DaEtapa) {
   const todasParadas =
     conexoes.length > 0 && conexoes.every((conta) => conta.situacao === "precisa_reconectar");
   const [semNavegador, setSemNavegador] = useState(false);
+  const { navegacao } = useCliente();
   async function abrir(servico?: ServicoDaConta) {
     setSemNavegador(false);
+    // Rever ou somar contas e colar a chave se faz nas conexões, sem sair do aplicativo.
+    if (!servico || servico.entrada === "chave") {
+      navegacao.irPara(servico ? "/ajustes/conexoes?conectar=clickup" : "/ajustes/conexoes");
+      return;
+    }
     try {
       await contas.abrir(servico);
     } catch {
@@ -547,7 +545,9 @@ function Contas({ ocupado, contas, avancar, pular, moldura }: DaEtapa) {
     titulo,
     explicacao:
       conexoes.length === 0
-        ? "Conecte o que quiser trazer para cá. Você decide o que cada conta pode fazer."
+        ? dados?.servicos.length
+          ? "Conecte o que quiser trazer para cá. Você decide o que cada conta pode fazer."
+          : `Você pode usar o ${lerProduto().nome} sem conectar outras contas.`
         : todasParadas
           ? "A conexão parou de funcionar. Sua configuração continua salva."
           : prontas
@@ -588,7 +588,7 @@ function Contas({ ocupado, contas, avancar, pular, moldura }: DaEtapa) {
         )}
         {semNavegador && <p role="alert">{SEM_NAVEGADOR}</p>}
         <div className="moldura-acoes">
-          <Botao variante="texto" carregando={ocupado} onClick={pular}>
+          <Botao variante="horizonte" carregando={ocupado} onClick={pular}>
             {dados.servicos.length === 0 ? "Continuar" : "Agora não"}
           </Botao>
         </div>
@@ -736,12 +736,17 @@ function LinhaDoCofre({ marcar, abrir }: DaLinha) {
 }
 
 function LinhaDasContas({ marcar, abrir }: DaLinha) {
-  const conexoes = useContas().dados?.conexoes ?? [];
+  const { dados } = useContas();
+  const conexoes = dados?.conexoes ?? [];
   return (
     <Linha
       icone="plug"
       titulo="Suas contas"
-      detalhe={resumoDasContas(conexoes)}
+      detalhe={
+        conexoes.length || dados?.servicos.length
+          ? resumoDasContas(conexoes)
+          : "Sem contas conectadas"
+      }
       feita={marcar && contasProntas(conexoes).length > 0}
       abrir={abrir}
     />

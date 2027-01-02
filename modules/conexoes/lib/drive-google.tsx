@@ -193,7 +193,7 @@ export function DriveGoogle({
                 : "Carregando contas…"}
             </p>
           ) : disponiveis.length === 0 ? (
-            <p>Nenhuma conta Google conectada. Abra Ajustes para conectar uma conta.</p>
+            <p>Nenhuma conta Google conectada.</p>
           ) : (
             <>
               <CampoEscolha

@@ -12,6 +12,7 @@
     "./padroes-de-senha": "./padroes-de-senha.ts",
     "./politica-da-copia": "./politica-da-copia.ts",
     "./produto": "./produto.ts",
+    "./recibo": "./recibo.ts",
     "./relogio": "./relogio.ts",
     "./tempo": "./tempo.ts",
     "./termos-da-busca": "./termos-da-busca.ts"

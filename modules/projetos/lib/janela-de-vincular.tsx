@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { useRegistros } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { Moldura } from "./janelas.tsx";
+import { useProjetosNoMac } from "./no-mac.tsx";
 import { AvisoDeFalha } from "./pecas.tsx";
 
 export function JanelaDeVincular({
@@ -19,6 +20,7 @@ export function JanelaDeVincular({
   aoLigar: () => void;
 }) {
   const base = useId();
+  const local = useProjetosNoMac();
   const [tipo, setTipo] = useState<string | null>(null);
   const [escolhido, setEscolhido] = useState("");
   const { lido, erro, reler } = useRegistros(projeto, tipo);
@@ -46,7 +48,7 @@ export function JanelaDeVincular({
 
   return (
     <Moldura
-      titulo="Vincular ao projeto"
+      titulo={local ? "Vincular nota" : "Vincular ao projeto"}
       acionador={acionador}
       noAr={noAr}
       aoFechar={aoFechar}
@@ -68,33 +70,37 @@ export function JanelaDeVincular({
         <Esqueleto rotulo="Carregando…" />
       ) : (
         <>
-          <CampoEscolha
-            id={`${base}-tipo`}
-            rotulo="Tipo"
-            value={atual}
-            onChange={(evento) => {
-              setTipo(evento.currentTarget.value);
-              setEscolhido("");
-            }}
-          >
-            {lido.tipos.map((um) => (
-              <option key={um.tipo} value={um.tipo}>
-                {um.titulo}
-              </option>
-            ))}
-          </CampoEscolha>
+          {(!local || lido.tipos.length > 1) && (
+            <CampoEscolha
+              id={`${base}-tipo`}
+              rotulo="Tipo"
+              value={atual}
+              onChange={(evento) => {
+                setTipo(evento.currentTarget.value);
+                setEscolhido("");
+              }}
+            >
+              {lido.tipos.map((um) => (
+                <option key={um.tipo} value={um.tipo}>
+                  {um.titulo}
+                </option>
+              ))}
+            </CampoEscolha>
+          )}
           {!carregado ? (
             <Esqueleto rotulo="Carregando…" />
           ) : carregado.registros.length === 0 ? (
-            <p className="projetos-vazio">Nada deste tipo para vincular.</p>
+            <p className="projetos-vazio">
+              {local ? "Nenhuma nota disponível." : "Nada deste tipo para vincular."}
+            </p>
           ) : (
             <CampoEscolha
               id={`${base}-registro`}
-              rotulo="Registro"
+              rotulo={local ? "Nota" : "Registro"}
               value={escolhido}
               onChange={(evento) => setEscolhido(evento.currentTarget.value)}
             >
-              <option value="">Escolha um registro</option>
+              <option value="">{local ? "Escolha uma nota" : "Escolha um registro"}</option>
               {carregado.registros.map((registro) => (
                 <option key={registro.id} value={registro.id} disabled={registro.ligado}>
                   {[registro.titulo, registro.situacao, registro.ligado && "já vinculado"]

@@ -43,12 +43,30 @@ function anotarBusca(page: Page) {
   return respostas;
 }
 
+/**
+ * Conectar já escolhe os espaços e começa a carga. "Atualizar agora" só se habilita quando a
+ * primeira carga acabou.
+ */
+async function esperarAsTarefas(page: Page, detalhe: Locator) {
+  const respostas = anotarBusca(page);
+  try {
+    await expect(detalhe.getByRole("button", { name: "Atualizar agora" })).toBeEnabled({
+      timeout: 75_000,
+    });
+  } catch (erro) {
+    const janela = await detalhe.innerText().catch(() => "sem janela");
+    throw new Error(`${erro}\n\nJanela:\n${janela}\n\nRespostas:\n${respostas.join("\n")}`);
+  }
+}
+
 /** Pede os espaços e espera a busca acabar pelo que a janela diz, e não por um prazo curto. */
 async function atualizarEspacos(page: Page, detalhe: Locator) {
   const respostas = anotarBusca(page);
   const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
   const buscando = detalhe.getByText("Buscando espaços e listas…");
   try {
+    // Os espaços moram no filtro opcional, que abre fechado.
+    await detalhe.getByText("Filtrar por espaço ou lista").click();
     await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
     await expect(buscando.or(espaco).first()).toBeVisible();
     // Demora não derruba. Se a fila falhar, o aviso de busca some e a falha diz o que a janela mostra.
@@ -64,12 +82,11 @@ async function atualizarEspacos(page: Page, detalhe: Locator) {
 /** Uma conta nova com o ClickUp ligado, parada no detalhe da tarefa que veio dele. */
 async function abrirTarefaDoClickUp(page: Page) {
   const { linha, detalhe } = await abrirJanelaDoClickUp(page);
+  await esperarAsTarefas(page, detalhe);
   const espaco = await atualizarEspacos(page, detalhe);
-  await espaco.focus();
-  await espaco.press("Space");
+  // Escolher espaços é um filtro opcional: já vem tudo marcado.
+  await expect(espaco).toBeChecked();
   await expect(detalhe.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
-  await detalhe.getByRole("button", { name: "Trazer minhas tarefas" }).click();
-  await expect(detalhe.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
   const agrupamento = detalhe.getByRole("combobox", { name: "Aberta" });
   await expect(agrupamento).toHaveValue("open");
   await agrupamento.selectOption("in_progress");
@@ -87,7 +104,7 @@ async function abrirTarefaDoClickUp(page: Page) {
   return tarefa;
 }
 
-test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async ({ page }) => {
+test("conecta o simulador e a tarefa atribuída chega sozinha", async ({ page }) => {
   if (process.env.CAPTURAS === "1") {
     test.setTimeout(180_000);
     await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
@@ -473,6 +490,50 @@ test("confirmar e fechar a alteração não leva o detalhe no descarte seguinte"
   await alteracao.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(alteracao).toBeHidden();
   await expect(abrir).toBeFocused();
+});
+
+test("a cópia trocada com a janela aberta pede outra revisão sem perder a escolha", async ({
+  page,
+}) => {
+  test.skip(process.env.CAPTURAS === "1", "Não há o que capturar.");
+  test.setTimeout(120_000);
+  const tarefa = await abrirTarefaDoClickUp(page);
+  await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+  const alteracao = page.getByRole("dialog", { name: "Alterar no ClickUp" });
+  const descricao = alteracao.getByLabel("Descrição");
+  await descricao.fill("Descrição sintética que fica");
+  // O serviço recusa uma vez, como faz quando a carga periódica passa depois da conferência.
+  let recusadas = 0;
+  let conferidas = 0;
+  await page.route("**/api/v1/comandos", (rota) => {
+    const corpo = rota.request().postData() ?? "";
+    if (corpo.includes("conferirTarefaClickUp")) conferidas++;
+    if (recusadas > 0 || !corpo.includes("proporAlteracaoClickUp")) return rota.continue();
+    recusadas++;
+    return rota.fulfill({
+      json: {
+        receipt: {
+          result: "rejected",
+          code: "conferir_antes",
+          message: "Confira a tarefa no ClickUp antes de propor a mudança.",
+        },
+      },
+    });
+  });
+  const revisar = alteracao.getByRole("button", { name: "Revisar mudança" });
+  await revisar.click();
+  await expect(alteracao.getByRole("alert")).toHaveText(
+    "A tarefa acabou de ser atualizada. Confira e revise a mudança de novo.",
+  );
+  await expect(revisar).toBeVisible({ timeout: 20_000 });
+  expect([recusadas, conferidas]).toEqual([1, 1]);
+  await expect(descricao).toHaveValue("Descrição sintética que fica");
+  await revisar.click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Tarefa do ClickUp" })
+      .getByRole("button", { name: "Salvar no ClickUp" }),
+  ).toBeVisible({ timeout: 20_000 });
 });
 
 test("depois de concluir, a janela diz o desfecho e de que tarefa", async ({ page }) => {

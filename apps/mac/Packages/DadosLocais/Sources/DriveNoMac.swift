@@ -97,9 +97,9 @@ package final class DriveNoMac {
             case .descartarImagem(let id):
                 if imagemEscolhida?.id == id { descartarImagem() }
                 valor = NSNull()
-            case .recortarImagem(let selecao, let x, let y, let largura, let altura, let finalidade, let projeto):
+            case .recortarImagem(let selecao, let x, let y, let largura, let altura, let finalidade, let dono):
                 valor = try await recortarImagem(selecao, x: x, y: y, largura: largura, altura: altura,
-                    finalidade: finalidade, projeto: projeto, tela: tela, geracao: atual)
+                    finalidade: finalidade, dono: dono, tela: tela, geracao: atual)
             case .escolher(let varios):
                 valor = try await escolher(varios: varios, janela: janela, geracao: atual)
             case .iniciar(let selecao, let pasta, let item, let nome):

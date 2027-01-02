@@ -43,6 +43,10 @@ export {
   ProvedorDaAgendaNoMac,
 } from "./lib/no-mac.tsx";
 
+import { useAgendaLocal, useSaidaDaAgenda } from "./lib/local.tsx";
+
+export { AgendaLocal } from "./lib/local.tsx";
+
 import { reconhecerFiltroLido, useMascaraDoFiltro } from "./lib/mascara-filtro.ts";
 import { Participantes } from "./lib/participantes.tsx";
 import { HorariosJaReservados, useReservasDaTarefa } from "./lib/reservas-da-tarefa.tsx";
@@ -88,6 +92,10 @@ function useAgendaDoPainel() {
       return resposta.data;
     },
   });
+}
+
+export function useAgendaDisponivel() {
+  return !!useAgendaDoPainel().dados;
 }
 
 /** Origem registrada pela casca para o Painel; não usa cópia sem rede. */
@@ -177,6 +185,7 @@ function useLeituraDoBloco() {
 }
 
 function AgendaDoPainel() {
+  const local = useAgendaLocal();
   const { dados, erro, tentarDeNovo } = useAgendaDoPainel();
   const { navegacao, dados: clienteDados } = useCliente();
   const mascara = useMascaraDoFiltro(clienteDados.conta);
@@ -231,7 +240,7 @@ function AgendaDoPainel() {
     );
   }
   const semPermissao = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
-  const semConexao = faltaRespostaDaAgenda(erro);
+  const semConexao = !local && faltaRespostaDaAgenda(erro);
   if (!dados) {
     return (
       <Bloco titulo="Agenda" icone="calendario">
@@ -370,6 +379,23 @@ function AgendaDoPainel() {
                         : ocorrencia.external.response}
                     </span>
                   </button>
+                ) : local && !ocupado ? (
+                  <button
+                    type="button"
+                    className="agenda-compromisso agenda-externo-no-painel"
+                    data-categoria={ocorrencia.category}
+                    onClick={() => {
+                      solicitarAberturaDoPainel(clienteDados.conta, ocorrencia as HorarioDaSemana);
+                      navegacao.irPara(telaDaAgenda.endereco);
+                    }}
+                  >
+                    <strong>{ocorrencia.title}</strong>
+                    <span>
+                      {ocorrencia.task_id
+                        ? "Reserva de tempo"
+                        : nomesDasCategorias[ocorrencia.category]}
+                    </span>
+                  </button>
                 ) : (
                   <div
                     className="agenda-compromisso"
@@ -451,6 +477,7 @@ function CamposDaReserva({
   const id = useId();
   const enviando = useRef(false);
   const concluida = useRef(false);
+  const local = useAgendaLocal();
   const [pedido, setPedido] = useState(() => reservaPendente(cliente.dados, tarefa.id));
   const [horarioInicial] = useState(pedido?.horario);
   const [duracao, setDuracao] = useState(() => {
@@ -559,8 +586,12 @@ function CamposDaReserva({
             />
           )}
         </fieldset>
-        <p>A reserva fica na sua agenda pessoal, sem convites.</p>
-        {pedido && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
+        {!local && <p>A reserva fica na sua agenda pessoal, sem convites.</p>}
+        {pedido && !ocupada && (
+          <p role="status">
+            {local ? "A gravação não foi confirmada. Tente de novo." : avisoDaReservaIncerta}
+          </p>
+        )}
         {falha && (
           <p role="alert" className="erro">
             {falha}
@@ -602,26 +633,34 @@ function JanelaDaReserva({
   const oferecerCampos =
     pedido || (leitura.dados && (outroHorario || !leitura.dados.occurrences.length));
   const titulo = useId();
+  const mudou = () => {
+    if (reservaPendente(cliente.dados, tarefa.id)) return false;
+    const d = dialogo.current;
+    const data = d?.querySelector<HTMLInputElement>('input[name="date"]');
+    const hora = d?.querySelector<HTMLInputElement>('input[name="time"]');
+    const duracao = d?.querySelector<HTMLSelectElement>('select[id$="-duracao"]');
+    const inicial = pedido?.horario.duration_minutes ?? 30;
+    const duracaoInicial = duracoes.includes(inicial) ? String(inicial) : "custom";
+    const extra = d?.querySelector<HTMLInputElement>('input[name="custom"]');
+    return Boolean(
+      (data && data.value !== data.defaultValue) ||
+        (hora && hora.value !== hora.defaultValue) ||
+        (duracao && duracao.value !== duracaoInicial) ||
+        (extra && extra.value !== extra.defaultValue),
+    );
+  };
   const protecao = useJanelaComRascunho({
     dialogoRef: dialogo,
     ocupado: () => emAndamento.current,
-    mudou: () => {
-      if (reservaPendente(cliente.dados, tarefa.id)) return false;
-      const d = dialogo.current;
-      const data = d?.querySelector<HTMLInputElement>('input[name="date"]');
-      const hora = d?.querySelector<HTMLInputElement>('input[name="time"]');
-      const duracao = d?.querySelector<HTMLSelectElement>('select[id$="-duracao"]');
-      const inicial = pedido?.horario.duration_minutes ?? 30;
-      const duracaoInicial = duracoes.includes(inicial) ? String(inicial) : "custom";
-      const extra = d?.querySelector<HTMLInputElement>('input[name="custom"]');
-      return Boolean(
-        (data && data.value !== data.defaultValue) ||
-          (hora && hora.value !== hora.defaultValue) ||
-          (duracao && duracao.value !== duracaoInicial) ||
-          (extra && extra.value !== extra.defaultValue),
-      );
-    },
+    mudou,
     aoFechar,
+  });
+  useSaidaDaAgenda(() => {
+    if (emAndamento.current || protecao.perguntando || reservaPendente(cliente.dados, tarefa.id))
+      return true;
+    if (!mudou()) return false;
+    protecao.fechar();
+    return true;
   });
   const { fechar, finalizar } = protecao;
   useEffect(() => {

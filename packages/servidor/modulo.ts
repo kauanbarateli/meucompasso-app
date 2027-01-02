@@ -25,6 +25,8 @@ export interface Contexto {
   sessao?: string;
   /** A sessão pertence ao aplicativo; ausente vale como falso. */
   doAplicativo?: boolean;
+  /** O app instalado que fez o pedido. O navegador e os trabalhos não têm. */
+  aparelho?: { cliente: string; id: string };
   /** A versão que o app do Mac declarou neste comando. O navegador não declara. */
   versaoDoApp?: string;
   cadastro?: Instante | undefined;
@@ -541,6 +543,12 @@ export interface FinalidadeDeArquivo {
     objeto: Id;
     versao: Id;
   }): Promise<boolean>;
+  /** Autoriza de uma só vez as imagens visíveis da mesma finalidade. Ausência não permite lote. */
+  imagensVisiveis?(
+    banco: Transacao,
+    titular: Id,
+    objetos: readonly Id[],
+  ): Promise<ReadonlySet<string>>;
   /** A entrada que o módulo mantém para este objeto, quando a finalidade exige uma. */
   lerEntrada?(
     banco: Transacao,

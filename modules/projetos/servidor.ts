@@ -346,6 +346,7 @@ export function criarProjetosNoServidor({
             description: { rotulo: "Descrição" },
             archived: { rotulo: "Arquivado" },
             cover_id: { rotulo: "Capa", formato: "arquivo-da-copia" },
+            cover_scene: { rotulo: "Gravura da pasta" },
             created_at: { rotulo: "Criado em", formato: "instante" },
             deleted_at: { rotulo: "Exclusão", formato: "instante" },
           },
@@ -398,6 +399,7 @@ export function criarProjetosNoServidor({
               "description",
               "archived",
               "cover_id",
+              "cover_scene",
               "created_at",
               "deleted_at",
             ])

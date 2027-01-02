@@ -2,7 +2,7 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { avisoSemConcluir, Bloco, Botao, Campo, Grupo, Radio, TelaEstado } from "@app/ui";
+import { avisoSemConcluir, Bloco, Botao, Campo, Grupo, Icone, Radio, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BlocoDaLeitura,
@@ -81,29 +81,21 @@ function Item({
     );
   const pessoa = pessoas.find(({ id }) => id === linha.speakerId);
   const nome = pessoa?.label ?? "Falante não identificado";
-  const iniciais = nome
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((palavra) => Array.from(palavra)[0] ?? "")
-    .join("")
-    .toUpperCase();
   return (
     <li className="transcricao-fala" id={`fala-${linha.id}`} tabIndex={-1}>
-      <span className="transcricao-avatar" aria-hidden="true">
-        {iniciais}
-      </span>
+      <Icone nome="perfil" className="transcricao-icone" />
       <div className="transcricao-texto">
         <div className="transcricao-pessoa">
           <strong>{nome}</strong>
+          <span aria-hidden="true">·</span>
           <time>{tempo(linha.startMs)}</time>
+          <small
+            className="transcricao-situacao"
+            data-situacao={pessoa?.labelStatus ?? "provisional"}
+          >
+            {pessoa ? SITUACAO[pessoa.labelStatus] : "Identidade indisponível"}
+          </small>
         </div>
-        <small
-          className="transcricao-situacao"
-          data-situacao={pessoa?.labelStatus ?? "provisional"}
-        >
-          {pessoa ? SITUACAO[pessoa.labelStatus] : "Identidade indisponível"}
-        </small>
         {linha.flags.length > 0 && (
           <p className="transcricao-marcas">
             {linha.flags.map((marca) => MARCAS[marca]).join(" · ")}
@@ -270,29 +262,33 @@ export function TelaDeTranscricao({
   }, [busca, carregada]);
   if (erro)
     return (
-      <TelaEstado
-        titulo="Transcrição"
-        icone={erro === "sem_permissao" ? "permissao" : "erro"}
-        descricao={
-          erro === "nao_encontrado"
-            ? "Transcrição não encontrada."
-            : erro === "sem_permissao" || erro === "sem_sessao"
-              ? "Este acesso não permite ler a transcrição."
-              : "Não foi possível carregar a transcrição."
-        }
-      >
-        <Botao onClick={voltar} variante="contorno">
-          Voltar ao Drive
-        </Botao>
-        {!["nao_encontrado", "sem_permissao", "sem_sessao"].includes(erro) && (
-          <Botao onClick={() => tentar(tentativa + 1)}>Tentar de novo</Botao>
-        )}
-      </TelaEstado>
+      <div className="transcricao">
+        <TelaEstado
+          titulo="Transcrição"
+          icone={erro === "sem_permissao" ? "permissao" : "erro"}
+          descricao={
+            erro === "nao_encontrado"
+              ? "Transcrição não encontrada."
+              : erro === "sem_permissao" || erro === "sem_sessao"
+                ? "Este acesso não permite ler a transcrição."
+                : "Não foi possível carregar a transcrição."
+          }
+        >
+          <Botao onClick={voltar} variante="contorno">
+            Voltar ao Drive
+          </Botao>
+          {!["nao_encontrado", "sem_permissao", "sem_sessao"].includes(erro) && (
+            <Botao onClick={() => tentar(tentativa + 1)}>Tentar de novo</Botao>
+          )}
+        </TelaEstado>
+      </div>
     );
   if (!carregada)
     return (
       <div className="transcricao">
-        <h1>Transcrição</h1>
+        <header className="transcricao-topo">
+          <h1>Reunião</h1>
+        </header>
         <p role="status">Carregando transcrição…</p>
       </div>
     );
@@ -317,27 +313,31 @@ export function TelaDeTranscricao({
   };
   return (
     <div className="transcricao">
-      <div className="transcricao-topo">
-        <h1>{cabecalho.title}</h1>
+      <p className="transcricao-voltar">
+        <Botao variante="texto" onClick={voltar}>
+          <Icone nome="voltar" />
+          Drive / Reuniões
+        </Botao>
+      </p>
+      <header className="transcricao-topo">
+        <div>
+          <h1>Reunião</h1>
+          <p>
+            {cabecalho.title} · Início: <time dateTime={cabecalho.startedAt}>{inicio}</time>
+          </p>
+        </div>
         {porRevisar > 0 && (
           <Botao onClick={(evento) => abrirRevisao.current(evento.currentTarget)}>
             Revisar tarefas
           </Botao>
         )}
-      </div>
-      <p>
-        <Botao variante="texto" onClick={voltar}>
-          Drive / Reuniões
-        </Botao>
-      </p>
-      <p>
-        Revisão {cabecalho.revision} · Início: <time dateTime={cabecalho.startedAt}>{inicio}</time>{" "}
-        · Duração: {tempo(cabecalho.durationMs)}
-      </p>
-      {noTopo}
+      </header>
       <div className="transcricao-grade">
-        {/* Na ordem de leitura vem antes; na tela larga fica à direita, como no quadro 21-4896. */}
-        <div className="transcricao-apoio">
+        <section className="transcricao-cartao">
+          <p className="transcricao-origem">
+            Timbro · Duração: {tempo(cabecalho.durationMs)} · Revisão {cabecalho.revision}
+          </p>
+          <h2>{cabecalho.title}</h2>
           <Resumo
             id={id}
             revisao={cabecalho.revision}
@@ -345,6 +345,10 @@ export function TelaDeTranscricao({
             tempos={tempos}
             irParaFala={irParaFala}
           />
+          {noTopo && <div className="transcricao-projeto">{noTopo}</div>}
+        </section>
+        {/* Na tela estreita vem antes da transcrição, que pode ter horas de falas. */}
+        <div className="transcricao-lado">
           <Sugestoes
             id={id}
             reuniao={cabecalho.title}
@@ -355,23 +359,43 @@ export function TelaDeTranscricao({
             abrirRevisaoRef={abrirRevisao}
             aoContar={contarPorRevisar}
           />
+          <VinculoDeTranscricao id={id} />
+          <Bloco titulo="Participantes">
+            {cabecalho.speakers.length === 0 ? (
+              <p>Nenhum falante identificado.</p>
+            ) : (
+              <ul className="transcricao-participantes">
+                {cabecalho.speakers.map((pessoa) => (
+                  <li key={pessoa.id}>
+                    <Icone nome="perfil" className="transcricao-icone" />
+                    <strong>{pessoa.label}</strong>
+                    <span className="transcricao-situacao" data-situacao={pessoa.labelStatus}>
+                      {SITUACAO[pessoa.labelStatus]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Bloco>
         </div>
-        <Bloco titulo="Transcrição" icone="lista" className="transcricao-principal">
-          <p>Só texto, sem áudio.</p>
+        <Bloco titulo="Transcrição" className="transcricao-principal">
+          <p className="transcricao-aviso">Só texto, sem áudio.</p>
           <Campo
             id="busca-transcricao"
             rotulo="Buscar na transcrição"
             value={busca}
             onChange={(evento) => buscar(evento.currentTarget.value)}
           />
-          <p>
-            {filtradas.length} de {linhas.length} trechos
-          </p>
-          <Botao variante="texto" onClick={() => mostrarIntegral(!integral)}>
-            {integral
-              ? "Usar leitura por partes"
-              : "Mostrar tudo para busca do navegador e leitor de tela"}
-          </Botao>
+          <div className="transcricao-ferramentas">
+            <p className="transcricao-contagem">
+              {filtradas.length} de {linhas.length} trechos
+            </p>
+            <Botao variante="texto" onClick={() => mostrarIntegral(!integral)}>
+              {integral
+                ? "Usar leitura por partes"
+                : "Mostrar tudo para busca do navegador e leitor de tela"}
+            </Botao>
+          </div>
           {filtradas.length === 0 ? (
             <p>Nenhum trecho encontrado.</p>
           ) : (
@@ -393,25 +417,6 @@ export function TelaDeTranscricao({
             ))
           )}
         </Bloco>
-        <div className="transcricao-resto">
-          <VinculoDeTranscricao id={id} />
-          <Bloco titulo="Participantes" icone="perfil">
-            {cabecalho.speakers.length === 0 ? (
-              <p>Nenhum falante identificado.</p>
-            ) : (
-              <ul className="transcricao-participantes">
-                {cabecalho.speakers.map((pessoa) => (
-                  <li key={pessoa.id}>
-                    <strong>{pessoa.label}</strong>
-                    <span className="transcricao-situacao" data-situacao={pessoa.labelStatus}>
-                      {SITUACAO[pessoa.labelStatus]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Bloco>
-        </div>
       </div>
     </div>
   );
@@ -489,18 +494,21 @@ export function DispositivosDeTranscricao() {
       ) : consulta.dados.devices.length === 0 ? (
         <p>Nenhum dispositivo de transcrição conectado.</p>
       ) : (
-        <ul className="lista">
+        <ul className="lista timbro-linhas">
           {consulta.dados.devices.map((item) => (
             <li key={item.id}>
-              <strong>{item.name}</strong>
-              <p>
-                Timbro · versão {item.app_version} ·{" "}
-                {item.access_expired ? "Acesso vencido" : "Conectado"}
-              </p>
-              <p>Último contato: {data(item.last_contact_at)}</p>
-              <p>Último recebimento nesta conta: {data(item.last_received_at)}</p>
+              <Icone nome="plug" />
+              <div>
+                <strong>{item.name}</strong>
+                <p>
+                  Timbro · versão {item.app_version} ·{" "}
+                  {item.access_expired ? "Acesso vencido" : "Conectado"}
+                </p>
+                <p>Último contato: {data(item.last_contact_at)}</p>
+                <p>Último recebimento nesta conta: {data(item.last_received_at)}</p>
+              </div>
               {escolhido === item.id ? (
-                <div>
+                <div className="timbro-confirmacao">
                   <p>Encerrar impede novos envios. As transcrições recebidas continuam no Drive.</p>
                   <Botao disabled={ocupado} onClick={() => void encerrar(item.id)}>
                     Confirmar encerramento
@@ -591,36 +599,36 @@ export function AjustesDeTranscricao() {
             {conta.dados.email ? ` · ${conta.dados.email}` : ""}
           </p>
         ) : null}
-        <p>
-          Guardar transcrições autorizadas no Drive. O áudio permanece no dispositivo de origem.
-        </p>
-        <p>
-          Mostrar um calendário na Agenda não autoriza o envio automático. Escolha cada calendário
-          abaixo.
-        </p>
+        <p>O Drive recebe só as transcrições autorizadas. O áudio fica no aparelho de origem.</p>
+        {Boolean(consulta.dados?.calendars.length) && (
+          <p>O envio automático exige autorização por calendário.</p>
+        )}
         {consulta.erro ? (
           <p role="alert">Não foi possível carregar os calendários autorizados.</p>
         ) : !consulta.dados ? (
           <p role="status">Carregando calendários…</p>
         ) : consulta.dados.calendars.length === 0 ? (
-          <p>Nenhum calendário conectado com permissão de eventos.</p>
+          <p>Nenhum calendário com acesso a eventos.</p>
         ) : (
-          <ul>
+          <ul className="lista timbro-linhas">
             {consulta.dados.calendars.map((calendario) => (
               <li key={calendario.calendar_id}>
-                <strong>{calendario.name}</strong>
-                <p>
-                  {calendario.rule?.enabled
-                    ? "Envio automático autorizado"
-                    : "Envio automático desligado"}
-                </p>
-                {calendario.rule?.enabled && (
+                <Icone nome="calendario" />
+                <div>
+                  <strong>{calendario.name}</strong>
                   <p>
-                    {calendario.next
-                      ? `Próxima reunião: ${calendario.next.title} · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(calendario.next.starts_at))} UTC`
-                      : "Nenhuma reunião nas próximas 24 horas."}
+                    {calendario.rule?.enabled
+                      ? "Envio automático autorizado"
+                      : "Envio automático desligado"}
                   </p>
-                )}
+                  {calendario.rule?.enabled && (
+                    <p>
+                      {calendario.next
+                        ? `Próxima reunião: ${calendario.next.title} · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(calendario.next.starts_at))} UTC`
+                        : "Nenhuma reunião nas próximas 24 horas."}
+                    </p>
+                  )}
+                </div>
                 <Botao
                   variante="contorno"
                   disabled={ocupado}
@@ -729,7 +737,7 @@ function VinculoDeTranscricao({ id }: { id: string }) {
     }
   }
   return (
-    <Bloco titulo="Evento" icone="calendar-days">
+    <Bloco titulo="Evento">
       {dados?.link && (
         <p>
           Evento vinculado:{" "}
@@ -775,19 +783,25 @@ function VinculoDeTranscricao({ id }: { id: string }) {
               })}
             </Grupo>
           )}
-          <Botao disabled={!selecionado || ocupado} onClick={() => void confirmar()}>
-            Confirmar vínculo
-          </Botao>
-          <Botao
-            variante="texto"
-            disabled={ocupado}
-            onClick={() => {
-              abrir(false);
-              selecionar("");
-            }}
-          >
-            {dados?.link ? "Cancelar" : "Não vincular"}
-          </Botao>
+          <div className="transcricao-acoes">
+            <Botao
+              variante="contorno"
+              disabled={!selecionado || ocupado}
+              onClick={() => void confirmar()}
+            >
+              Confirmar vínculo
+            </Botao>
+            <Botao
+              variante="texto"
+              disabled={ocupado}
+              onClick={() => {
+                abrir(false);
+                selecionar("");
+              }}
+            >
+              {dados?.link ? "Cancelar" : "Não vincular"}
+            </Botao>
+          </div>
         </>
       )}
       {erro && <p role="status">{erro}</p>}

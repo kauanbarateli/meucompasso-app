@@ -13,6 +13,7 @@ import { GOOGLE_SEM_INTERNET, useAgendaNoMac } from "./no-mac.tsx";
 type Estado = z.infer<typeof estadoGoogleDaAgenda>;
 
 export function FiltroGoogle({
+  aberto,
   estado,
   fuso,
   reler,
@@ -20,6 +21,7 @@ export function FiltroGoogle({
   aoConfirmar,
   aoCancelar,
 }: {
+  aberto: boolean;
   estado: Estado;
   fuso: Fuso;
   reler: () => void;
@@ -29,7 +31,6 @@ export function FiltroGoogle({
 }) {
   const cliente = useCliente();
   const revalidar = useRevalidar();
-  const [aberto, abrir] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [escolha, setEscolha] = useState<Estado["filter"] | null>(null);
   useEffect(() => {
@@ -121,10 +122,7 @@ export function FiltroGoogle({
 
   return (
     <div className="agenda-filtro-google">
-      <Botao variante="contorno" aria-expanded={aberto} onClick={() => abrir(!aberto)}>
-        Contas
-      </Botao>
-      {maisAntiga && <span>Atualizado às {formato.format(new Date(maisAntiga))}</span>}
+      {!aberto && maisAntiga && <span>Atualizado às {formato.format(new Date(maisAntiga))}</span>}
       {estado.accounts.map((conta) =>
         conta.status === "needs_reconnect" ? (
           <p role="status" key={conta.id}>
@@ -147,46 +145,46 @@ export function FiltroGoogle({
           </p>
         ) : null,
       )}
-      {aberto && (
-        <fieldset
-          className="agenda-filtro-lista"
-          disabled={semInternet || ocupado || Boolean(pendente.current)}
-        >
-          <legend>Contas exibidas</legend>
-          {semInternet && <p>{GOOGLE_SEM_INTERNET}</p>}
-          <Selecao
-            rotulo={lerProduto().nome}
-            checked={filtro.own_visible}
-            onChange={(e) => mudar(e.currentTarget.checked, filtro.hidden_connections)}
-          />
-          {estado.accounts.map((conta) => (
-            <div key={conta.id} className="agenda-filtro-conta">
-              <Selecao
-                rotulo={conta.label}
-                checked={!filtro.hidden_connections.includes(conta.id)}
-                onChange={(e) =>
-                  mudar(
-                    filtro.own_visible,
-                    e.currentTarget.checked
-                      ? filtro.hidden_connections.filter((id) => id !== conta.id)
-                      : [...filtro.hidden_connections, conta.id],
-                  )
-                }
-              />
+      <fieldset
+        className="agenda-filtro-lista"
+        disabled={semInternet || ocupado || Boolean(pendente.current)}
+      >
+        <legend>Contas exibidas</legend>
+        {semInternet && <p>{GOOGLE_SEM_INTERNET}</p>}
+        <Selecao
+          rotulo={lerProduto().nome}
+          checked={filtro.own_visible}
+          onChange={(e) => mudar(e.currentTarget.checked, filtro.hidden_connections)}
+        />
+        {estado.accounts.map((conta) => (
+          <div key={conta.id} className="agenda-filtro-conta">
+            <Selecao
+              rotulo={conta.label}
+              checked={!filtro.hidden_connections.includes(conta.id)}
+              onChange={(e) =>
+                mudar(
+                  filtro.own_visible,
+                  e.currentTarget.checked
+                    ? filtro.hidden_connections.filter((id) => id !== conta.id)
+                    : [...filtro.hidden_connections, conta.id],
+                )
+              }
+            />
+            {aberto && (
               <span>
                 {conta.updated_at
                   ? `Atualizado às ${formato.format(new Date(conta.updated_at))}`
                   : "Ainda sem atualização"}
               </span>
-              {conta.status === "active" && (
-                <Botao variante="texto" onClick={() => void atualizar(conta.id)}>
-                  Atualizar agora
-                </Botao>
-              )}
-            </div>
-          ))}
-        </fieldset>
-      )}
+            )}
+            {aberto && conta.status === "active" && (
+              <Botao variante="texto" onClick={() => void atualizar(conta.id)}>
+                Atualizar agora
+              </Botao>
+            )}
+          </div>
+        ))}
+      </fieldset>
       {aviso && (
         <p role="status">
           {aviso}{" "}

@@ -57,3 +57,22 @@ test("a semana escolhida fica no endereço e no histórico", async ({ page, app,
   await page.reload();
   await conferir(seguinte);
 });
+
+test("a Agenda lembra só a visão escolhida neste aparelho", async ({ app, page, casca }) => {
+  await app.abrir();
+  const abrir = () => page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const botao = (name: string) => page.getByRole("button", { name, exact: true });
+  await abrir();
+  await expect(botao("Semana")).toHaveAttribute("aria-pressed", "true");
+  for (const nome of ["Mês", "Dia", "Semana"]) {
+    await botao(nome).click();
+    await page.getByRole("link", { name: "Tarefas", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Tarefas", level: 1 })).toBeVisible();
+    await abrir();
+    await expect(botao(nome)).toHaveAttribute("aria-pressed", "true");
+    if (casca === "next") {
+      await page.reload();
+      await expect(botao(nome)).toHaveAttribute("aria-pressed", "true");
+    }
+  }
+});

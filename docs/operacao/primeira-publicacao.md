@@ -58,6 +58,7 @@ Conferidos na documentação oficial em 28/12/2026, sem publicar nada.
 | Google | sem `GOOGLE_CLIENT_ID` | não aparece para conectar |
 | Arquivos | sem armazenamento | o envio é recusado |
 | IA | sem fornecedor | aparece como indisponível |
+| Capas de livros | sem `BUSCA_DE_CAPAS=ligada` | não há busca; os livros usam a capa ilustrada |
 | Excluir a conta pela tela | sem registro das exclusões fora do banco | recusa, e manda pedir pelo contato |
 
 No app do Mac, a recusa de "Esqueci a senha" aparece ao enviar.
@@ -68,7 +69,7 @@ No app do Mac, a recusa de "Esqueci a senha" aparece ao enviar.
 
 ## Antes de mudar os textos
 
-A política descreve o serviço como sobe hoje. Ligar e-mail, Google, arquivos, inteligência artificial, Cofre ou cópia de segurança pede texto novo antes. Os fornecedores estão em `apps/web/servidor/fornecedores.ts`, e a fonte de cada país, abaixo.
+A política descreve o serviço como sobe hoje. Ligar e-mail, Google, arquivos, inteligência artificial, busca de capas, Cofre ou cópia de segurança pede texto novo antes. Os fornecedores estão em `apps/web/servidor/fornecedores.ts`, e a fonte de cada país, abaixo.
 
 ### Onde cada fornecedor processa
 

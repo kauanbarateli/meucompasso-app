@@ -1,6 +1,13 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type KeyboardEvent as Tecla,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export interface EstadoDaSelecao {
   escolhidos: ReadonlySet<string>;
@@ -37,10 +44,33 @@ export function useSelecaoMultipla(ordem: readonly string[]) {
   function escolher(id: string, opcoes?: { intervalo?: boolean; adicionar?: boolean }) {
     setEstado((atual) => selecionar(atual, ordem, id, opcoes));
   }
-  function limpar() {
+  const limpar = useCallback(() => {
     setEstado({ escolhidos: new Set(), ancora: null });
-  }
-  function teclado(evento: KeyboardEvent<HTMLElement>, id: string) {
+  }, []);
+  const haSelecao = escolhidos.size > 0;
+  useEffect(() => {
+    if (!haSelecao) return;
+    // O botão de opções é irmão do cartão. O segundo Esc não passa por teclado().
+    function aoSairDasOpcoes(evento: KeyboardEvent) {
+      if (evento.key !== "Escape" || evento.repeat || evento.defaultPrevented) return;
+      if (evento.altKey || evento.metaKey || evento.ctrlKey) return;
+      const botao = evento.target;
+      if (!(botao instanceof HTMLButtonElement)) return;
+      if (!botao.matches('[aria-haspopup="menu"][aria-expanded="false"]')) return;
+      const grupo = botao.closest(".menu-contexto");
+      if (!grupo) return;
+      for (const item of elementos.current.values()) {
+        if (!grupo.contains(item)) continue;
+        evento.preventDefault();
+        limpar();
+        return;
+      }
+    }
+    document.addEventListener("keydown", aoSairDasOpcoes);
+    return () => document.removeEventListener("keydown", aoSairDasOpcoes);
+  }, [haSelecao, limpar]);
+
+  function teclado(evento: Tecla<HTMLElement>, id: string) {
     if (evento.altKey) return;
     const comando = evento.metaKey || evento.ctrlKey;
     const naCaixa = evento.currentTarget instanceof HTMLInputElement;
@@ -51,7 +81,7 @@ export function useSelecaoMultipla(ordem: readonly string[]) {
       return;
     }
     if (comando) return;
-    if (evento.key === "Escape" && escolhidos.size) {
+    if (evento.key === "Escape" && !evento.repeat && haSelecao) {
       evento.preventDefault();
       limpar();
     } else if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
@@ -87,5 +117,44 @@ export function SelecaoMultipla({
       </span>
       {children(selecao)}
     </>
+  );
+}
+
+export function contagemDoLote(total: number, singular: string, plural: string) {
+  return `${total} ${total === 1 ? singular : plural}`;
+}
+
+/** Mantém a região viva antes da primeira seleção. Mudar a contagem não relê os controles. */
+export function BarraDeLote({
+  texto,
+  aviso,
+  falhas,
+  tituloFalhas = "Confira estes registros:",
+  children,
+}: {
+  texto: string | undefined;
+  aviso?: string | undefined;
+  falhas?: readonly { id: string; texto: string }[] | undefined;
+  tituloFalhas?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={texto ? "barra-lote" : "leitor"}>
+      <div className="barra-lote-resumo" role="status" aria-atomic="true">
+        {texto}
+        {texto && aviso && <p>{aviso}</p>}
+        {falhas && falhas.length > 0 && (
+          <>
+            <p>{tituloFalhas}</p>
+            <ul>
+              {falhas.map((item) => (
+                <li key={item.id}>{item.texto}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      {texto && <div className="barra-lote-acoes">{children}</div>}
+    </div>
   );
 }

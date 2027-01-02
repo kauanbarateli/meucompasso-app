@@ -25,7 +25,7 @@ import { Central, type EnderecoDoItem } from "./lib/central.tsx";
 import { useEnvio } from "./lib/envio.ts";
 import { AvisoNaTarefa } from "./lib/na-tarefa.tsx";
 import { SEM_INTERNET, semInternet } from "./lib/sem-internet.ts";
-import { quando, SEM_TITULO } from "./lib/textos.ts";
+import { quando, tituloDoAviso } from "./lib/textos.ts";
 import "./lib/avisos.css";
 
 export type { EnderecoDoItem } from "./lib/central.tsx";
@@ -89,7 +89,7 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
   const antesDaCarga = useCliqueAntesDaCarga(sino, "avisos");
   const horas = (consulta.dados?.proximos ?? []).map(({ devido }) => Date.parse(devido));
   useLerNaHora(horas.length ? Math.min(...horas) : null, revalidar);
-  const naoVistos = consulta.dados?.naoVistos ?? 0;
+  const naoVistos = semPermissao(consulta.erro) ? 0 : (consulta.dados?.naoVistos ?? 0);
   return (
     <>
       <Botao
@@ -103,6 +103,7 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
             : "Avisos"
         }
         onClick={(evento) => {
+          if (document.querySelector("dialog[open]")) return;
           void revalidar();
           central.abrir(evento.currentTarget);
         }}
@@ -249,7 +250,7 @@ export function AjustesDeAvisos() {
     );
   }
   return (
-    <Bloco titulo="Avisos" icone="sino">
+    <Bloco titulo="Avisos" icone="sino" className="avisos-ajustes">
       {dados ? (
         <>
           {dados.tipos
@@ -311,7 +312,7 @@ export function AjustesDeAvisos() {
           {dados.emailDisponivel && !dados.emailConfirmado && (
             <p>Confirme seu e-mail para receber avisos por ele.</p>
           )}
-          <p>Desligar cancela os próximos avisos do tipo e mantém o histórico.</p>
+          <p>Desligar cancela os próximos avisos e mantém o histórico.</p>
         </>
       ) : (
         <Esqueleto rotulo="Carregando…" />
@@ -352,7 +353,7 @@ export function PreviaDosAvisos({ novo, atual }: { novo: string; atual: string }
     <ul aria-label="Próximos avisos, antes e depois da troca">
       {linhas.map(({ titulo, antes, depois }) => (
         <li key={`${titulo}${antes}`}>
-          {titulo ?? SEM_TITULO}: {quando(antes, atual, agora)} passa a{" "}
+          {tituloDoAviso(titulo)}: {quando(antes, atual, agora)} passa a{" "}
           {quando(depois, novo, agora)}
         </li>
       ))}

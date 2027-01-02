@@ -32,8 +32,23 @@ Teste do Mac: `pnpm vitest run apps/mac/tests/projetos-no-mac.test.ts apps/mac/t
 
 Teste: `pnpm vitest run modules/projetos apps/web/tests/projetos.banco.test.ts apps/web/tests/vinculos.banco.test.ts`.
 
+## No app local, sem conta
+
+`montarAreaDeProjetos(vinculaveis)`, em `local.ts`, grava no armazém do aparelho e responde às consultas e aos comandos com os nomes do serviço. Precisa da área de Tarefas ligada junto. Quem monta o app entrega os tipos que se ligam (`TipoNoApp`), na ordem em que aparecem; hoje, a nota, com o título tirado do índice.
+
+Diferenças do serviço:
+
+- A exclusão não tem prazo: `projetosExcluidos` lista todos, e só `esvaziarProjetosExcluidos` apaga de verdade, sem tocar em tarefas nem registros.
+- Capa: só as gravuras prontas. Foto própria, ClickUp, delegação e envio ficam fora.
+
+Teste: `pnpm vitest run modules/projetos/tests/local-no-mac.test.ts apps/mac/tests/projetos-no-app.test.ts apps/mac/tests/paridade-projetos-local.banco.test.ts`.
+
 Os cartões permitem selecionar, arquivar e excluir em lote; a exclusão pede a quantidade e preserva as tarefas. Arquivar oferece desfazer por campo. No Mac sem internet, os comandos entram na fila de Projetos pela porta já existente, na ordem do lote. Itens guardados são informados como pendentes.
-A capa é privada e pertence ao projeto: uma pendência deve ser associada antes da conferência, e só a imagem pronta pode substituir a atual. O cancelamento, a substituição e a exclusão encaminham as chaves para a fila comum; reservas abandonadas são descartadas após 24 horas. Detalhes no [ADR 0061](../../docs/adr/0061-capa-privada-de-projeto.md).
+Ao criar ou renomear a pasta, é possível escolher uma das oito gravuras do aplicativo. Desmarcar a gravura revela de novo a foto ou a pasta padrão ([ADR 0150](../../docs/adr/0150-capas-prontas.md)).
+
+A foto é privada e pertence ao projeto: uma pendência deve ser associada antes da conferência, e só a imagem pronta pode substituir a atual. O cancelamento, a substituição e a exclusão encaminham as chaves para a fila comum; reservas abandonadas são descartadas após 24 horas. Detalhes no [ADR 0061](../../docs/adr/0061-capa-privada-de-projeto.md).
+
+"Escolher capa" só aparece quando o serviço diz que há armazenamento, pelo mesmo sinal da foto do perfil (`photo_available` de `capaDoPainel`, lido só do serviço). "Remover capa" continua disponível sem ele.
 
 As pastas da lista e do Painel abrem no lugar, uma por vez, por clique, toque, Enter ou Espaço. Mostram até três tarefas abertas por ordem de entrega e a mesma capa 5:4 da página. O foco e o mouse revelam os títulos. Com a pasta aberta, cada folha leva à tarefa. Escape recolhe o leque e devolve o foco à pasta. A seta abre a página mesmo com a pasta fechada. A casca web fornece a transferência privada, e o recorte é compartilhado com as imagens da conta; no app de Mac a escolha, o recorte, o envio e a troca são nativos (ADR 0097), e a página vê só a miniatura. Sem transparência, o fundo é sólido.
 

@@ -1,6 +1,7 @@
 import { Botao, Icone } from "@app/ui";
 import type { MouseEventHandler, ReactNode } from "react";
 import type { LivroLido } from "../contrato.ts";
+import { CapaImpressa } from "./capa-impressa.tsx";
 
 const numero = new Intl.NumberFormat("pt-BR");
 const percentual = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -23,25 +24,17 @@ export function mostrarMinutos(minutos: number) {
   return `${mostrarNumero(horas)}h${resto ? ` ${mostrarNumero(resto)} min` : ""}`;
 }
 
-export function Capa({ livro }: { livro: LivroLido }) {
-  const cor = Number.parseInt(livro.id.slice(-4), 16) % 6;
-  return (
-    <span className="biblioteca-capa" data-cor={cor} aria-hidden="true">
-      <span>{livro.title}</span>
-      {livro.author && <small>{livro.author}</small>}
-    </span>
-  );
-}
-
 export function LivroAtual({
   livro,
   pequeno = false,
+  detalhes = false,
   registrar,
   acaoExtra,
 }: {
   livro: LivroLido;
   acaoExtra?: ReactNode;
   pequeno?: boolean;
+  detalhes?: boolean;
   registrar: MouseEventHandler<HTMLButtonElement>;
 }) {
   const { pagina, percentual: fracao, minutos, lido } = livro.progresso;
@@ -55,14 +48,16 @@ export function LivroAtual({
         (total === null ? "" : ` de ${mostrarNumero(total)}`);
   return (
     <div className={pequeno ? "biblioteca-livro biblioteca-livro--painel" : "biblioteca-livro"}>
-      <button
-        className="biblioteca-botao-capa"
-        type="button"
-        aria-label={`Registrar leitura de ${livro.title}`}
-        onClick={registrar}
-      >
-        <Capa livro={livro} />
-      </button>
+      {(pequeno || detalhes) && (
+        <button
+          className="biblioteca-botao-capa"
+          type="button"
+          aria-label={`Registrar leitura de ${livro.title}`}
+          onClick={registrar}
+        >
+          <CapaImpressa livro={livro} />
+        </button>
+      )}
       <div className="biblioteca-livro-dados">
         <p className="biblioteca-livro-titulo">{livro.title}</p>
         {livro.author && <p className="biblioteca-livro-autor">{livro.author}</p>}
@@ -84,16 +79,18 @@ export function LivroAtual({
             </p>
           )}
         </div>
-        <div className="biblioteca-acoes-leitura">
-          <Botao
-            variante={pequeno ? "suave" : "horizonte"}
-            className="biblioteca-registrar"
-            onClick={registrar}
-          >
-            <Icone nome={pequeno ? "biblioteca" : "mais"} tamanho={16} /> Registrar leitura
-          </Botao>
-          {acaoExtra}
-        </div>
+        {!detalhes && (
+          <div className="biblioteca-acoes-leitura">
+            <Botao
+              variante={pequeno ? "suave" : "contorno"}
+              className="biblioteca-registrar"
+              onClick={registrar}
+            >
+              <Icone nome={pequeno ? "biblioteca" : "mais"} tamanho={16} /> Registrar leitura
+            </Botao>
+            {acaoExtra}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -63,7 +63,7 @@ it.skipIf(!appDeEnsaio || !pasta || !medidor)(
       await app.ate(
         "location.protocol === 'pacote:' && location.host === 'app' && document.readyState === 'complete'",
       );
-      if ((await janela("estado")).opaca) await app.menu("Transparência da barra do título");
+      if ((await janela("estado")).opaca) await app.menu("Transparência da janela");
       expect((await janela("estado")).opaca).toBe(false);
 
       for (const tema of ["claro", "grafite"]) {

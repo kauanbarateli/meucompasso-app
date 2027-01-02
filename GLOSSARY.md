@@ -34,7 +34,7 @@ O registro de que a **Conta do Meu Compasso** marcou que leu uma versão dos ter
 _Evitar_: consentimento
 
 **Perfil do Painel**:
-A seleção e a posição dos resumos na Home, como Visão geral, Trabalho ou Faculdade. Trocar de perfil preserva os registros e seus vínculos.
+A seleção e a posição dos resumos na Home, como Visão geral, Trabalho ou Faculdade. Trocar de perfil preserva os registros e seus vínculos. O desenho novo usa uma cópia reservada para manter intacta a arrumação em colunas.
 _Evitar_: perfil
 
 **Bloco do Painel**:
@@ -53,7 +53,7 @@ Um conjunto de entregas e materiais ligados a um objetivo. Sua pasta é uma repr
 A troca confirmada de responsáveis por uma tarefa no serviço de origem. Se a pessoa deixar de ser responsável, a tarefa sai da sua lista e o projeto conserva um histórico mínimo enquanto existir.
 
 **Capa do Painel**:
-A imagem do topo do Painel: a gravura 1, a gravura 2, nenhuma imagem ou uma foto própria. Quem nunca escolheu vê a foto que já tinha ou, sem foto, a gravura 1. Trocar não apaga a foto guardada: apagar é outra ação. É independente da foto de perfil, da capa de cada **Projeto** e das fotos de **Convidados**.
+A imagem do topo do Painel: uma das dez gravuras, nenhuma imagem ou uma foto própria. Quem nunca escolheu vê a foto que já tinha ou, sem foto, a gravura 1. Trocar não apaga a foto guardada: apagar é outra ação. É independente da foto de perfil, da capa de cada **Projeto** e das fotos de **Convidados**.
 
 **Preferência do menu**:
 Como a conta quer o menu: o formato (Índice, Cápsula, Veleiro ou Borda), os **Atalhos do menu**, os grupos recolhidos e se os resumos aparecem. Vale na web e no Mac; sem escolha, vale a Cápsula.
@@ -84,7 +84,7 @@ Tarefa em aberto cujo prazo é anterior ao dia de hoje da pessoa.
 _Evitar_: vencida
 
 **Hábito**:
-Algo que a pessoa quer repetir, com um nome e uma meta de vezes por semana. Não se exclui: pode ser pausado e arquivado.
+Algo que a pessoa quer repetir, com um nome e uma meta semanal: um número de vezes ou dias da semana escolhidos. Não se exclui: pode ser pausado e arquivado.
 
 **Marca**:
 O registro de que um hábito foi feito num dia. Há no máximo uma por hábito e dia.
@@ -222,6 +222,9 @@ Um horário na Agenda ligado a uma tarefa, com duração própria. Excluir a tar
 
 **Biblioteca**:
 Área para cadastrar livros e registrar página, tempo ou ambos. Leitura atual é o livro do último registro ativo.
+
+**Capa de livro**:
+A foto que a pessoa enviou, a capa que escolheu na Open Library ou a gravura do aplicativo. A gravura também aparece se a outra imagem não abrir.
 
 **Registro de leitura**:
 Página em que a pessoa parou, minutos que leu ou as duas medidas, em um dia civil. A página inicial informada no cadastro vira um registro. Corrigir ou excluir recalcula a posição e o tempo.

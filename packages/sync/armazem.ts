@@ -55,12 +55,20 @@ export function transacaoSobre(
   estado: EstadoDoArmazem,
   anotar: (alteracao: AlteracaoDoArmazem) => void = () => {},
 ): Transacao {
-  const chaveDoRegistro = (registro: RegistroLocal) =>
+  const chaveDoRegistro = (registro: Pick<RegistroLocal, "type" | "entity_id">) =>
     `${encodeURIComponent(registro.type)}~${registro.entity_id}`;
+  // Com o tipo, a chave é a atual ou a antiga, sem ele: procura só nas duas. Percorrer a cópia a
+  // cada gravação fica caro quando um pedido grava milhares.
+  const chavesDe = (parte: "copia" | "carga", entityId: string, type?: string) =>
+    (type === undefined
+      ? Object.keys(estado[parte])
+      : [chaveDoRegistro({ type, entity_id: entityId }), entityId]
+    ).filter((chave) => {
+      const registro = estado[parte][chave];
+      return registro?.entity_id === entityId && (type === undefined || registro.type === type);
+    });
   const apagarRegistro = (parte: "copia" | "carga") => (entityId: string, type?: string) => {
-    for (const [chave, registro] of Object.entries(estado[parte])) {
-      if (registro.entity_id !== entityId || (type !== undefined && registro.type !== type))
-        continue;
+    for (const chave of chavesDe(parte, entityId, type)) {
       delete estado[parte][chave];
       anotar({ tipo: "apagar", id: `${parte}.${chave}` });
     }
@@ -80,12 +88,9 @@ export function transacaoSobre(
   }
   return {
     registro: (entityId, type) => {
-      const encontrados = Object.values(estado.copia).filter(
-        (registro) =>
-          registro.entity_id === entityId && (type === undefined || registro.type === type),
-      );
-      if (encontrados.length > 1) throw new Error("Identificador ambíguo: informe o tipo.");
-      return encontrados[0];
+      const chaves = chavesDe("copia", entityId, type);
+      if (chaves.length > 1) throw new Error("Identificador ambíguo: informe o tipo.");
+      return chaves[0] === undefined ? undefined : estado.copia[chaves[0]];
     },
     registros: () => Object.values(estado.copia),
     gravar: gravarRegistro("copia"),
@@ -128,8 +133,24 @@ export function transacaoSobre(
   };
 }
 
-/** O armazém nativo aplica o conjunto de mudanças em uma única transação e confirma a revisão. */
-export function armazemPersistente(titular: string, porta: PortaDoArmazem): Armazem {
+/**
+ * O armazém nativo aplica o conjunto de mudanças em uma única transação e confirma a revisão.
+ *
+ * Por padrão cada transação trabalha sobre uma cópia inteira do que está salvo. Com `copiaRasa`,
+ * copia só as listas, para não percorrer a cada pedido o que ele nem lê: a transação entrega o
+ * próprio registro salvo, e quem a usa grava um novo, sem nunca mudar o que leu.
+ */
+export function armazemPersistente(
+  titular: string,
+  porta: PortaDoArmazem,
+  { copiaRasa = false } = {},
+): Armazem {
+  const rascunhar = ({ copia, carga, fila, marcos }: EstadoDoArmazem): EstadoDoArmazem => ({
+    copia: { ...copia },
+    carga: { ...carga },
+    fila: { ...fila },
+    marcos,
+  });
   let salvo: { estado: EstadoDoArmazem; revisao: string } | undefined;
   let anterior: Promise<unknown> = Promise.resolve();
   return {
@@ -140,7 +161,7 @@ export function armazemPersistente(titular: string, porta: PortaDoArmazem): Arma
           const { revisao, linhas } = await porta.carregar();
           salvo = { estado: restaurar(linhas), revisao };
         }
-        const rascunho = structuredClone(salvo.estado);
+        const rascunho = (copiaRasa ? rascunhar : structuredClone)(salvo.estado);
         const alteracoes: AlteracaoDoArmazem[] = [];
         const valor = trabalho(transacaoSobre(rascunho, (alteracao) => alteracoes.push(alteracao)));
         if (alteracoes.length) {

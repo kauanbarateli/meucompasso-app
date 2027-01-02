@@ -1,5 +1,6 @@
 /** O registro dos tipos que um projeto pode reunir. Projetos não conhece nenhum deles. */
 import type { ModuloNoServidor, TipoVinculavel } from "@app/servidor/modulo";
+import { recusaDoTipoVinculavel } from "../dominio.ts";
 
 export interface Vinculavel extends TipoVinculavel {
   modulo: ModuloNoServidor;
@@ -11,15 +12,10 @@ export function reunirVinculaveis(
 ): ReadonlyMap<string, Vinculavel> {
   const tipos = new Map<string, Vinculavel>();
   for (const modulo of modulos) {
-    if (modulo.id === "cofre" && modulo.vinculaveis?.length) {
-      throw new Error("O Cofre nunca é vinculável.");
-    }
     for (const declarado of modulo.vinculaveis ?? []) {
       const { tipo } = declarado;
-      if (!/^[a-z][a-z_]{0,39}$/.test(tipo) || tipo.startsWith("cofre")) {
-        throw new Error(`Tipo vinculável recusado: ${tipo}.`);
-      }
-      if (tipos.has(tipo)) throw new Error(`Tipo vinculável repetido: ${tipo}.`);
+      const recusa = recusaDoTipoVinculavel(modulo.id, tipo, tipos.has(tipo));
+      if (recusa) throw new Error(recusa);
       tipos.set(tipo, { ...declarado, modulo });
     }
   }

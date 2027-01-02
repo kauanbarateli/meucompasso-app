@@ -18,9 +18,52 @@ test("a pasta abre e fecha pelo teclado e permite escolher e remover a capa", as
   await criacao.getByLabel("Nome do projeto").fill("Projeto sintético");
   await criacao.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("heading", { name: "Projeto sintético" })).toBeVisible();
+  const tamanho = page.viewportSize();
+  await page.setViewportSize({ width: 900, height: 600 });
+  const acoes = page.getByRole("region", { name: "Resumo do projeto" });
+  await expect(acoes.getByRole("button", { name: "Escolher capa" })).toBeVisible();
+  await expect
+    .poll(() =>
+      acoes.getByRole("button").evaluateAll((botoes) =>
+        botoes
+          .filter((botao) => {
+            const caixa = botao.getBoundingClientRect();
+            return (
+              caixa.bottom > innerHeight ||
+              !botao.contains(
+                document.elementFromPoint(
+                  caixa.left + caixa.width / 2,
+                  caixa.top + caixa.height / 2,
+                ),
+              )
+            );
+          })
+          .map((botao) => botao.textContent),
+      ),
+    )
+    .toEqual([]);
+  if (tamanho) await page.setViewportSize(tamanho);
   await page.getByRole("button", { name: "‹ Todos os projetos" }).click();
   const pasta = page.getByRole("button", { name: /Pasta Projeto sintético/ });
-  await pasta.focus();
+  const menu = page.getByRole("button", { name: "Menu do projeto Projeto sintético" });
+  const escolher = page.getByRole("menuitem", { name: "Escolher capa" });
+  const janela = page.getByRole("dialog", { name: "Capa do projeto" });
+  await menu.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Abrir" })).toBeFocused();
+  await expect(escolher).toBeEnabled();
+  await page.keyboard.press("ArrowDown");
+  await expect(escolher).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(janela).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(janela).toBeHidden();
+  await expect(menu).toBeFocused();
+  await pasta.click({ button: "right" });
+  await escolher.click();
+  await expect(janela).toBeVisible();
+  await janela.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(janela).toBeHidden();
+  await expect(pasta).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(pasta).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("button", { name: "Abrir projeto Projeto sintético" })).toBeVisible();
@@ -182,6 +225,17 @@ test.describe("pastas de Projetos em memória", () => {
     await expect(page.getByRole("button", { name: /^Pasta Aurora/ })).toBeVisible();
   });
 
+  test("a segunda pasta recebe o clique ao lado do assistente e a leitura vazia é válida", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByText("Nenhum material ligado a projetos.")).toBeVisible();
+    await page.getByRole("checkbox", { name: "Selecionar Aurora" }).check();
+    const segundo = page.getByRole("button", { name: /^Menu do projeto Encontro/ });
+    await segundo.click();
+    await expect(page.getByRole("menuitem", { name: "Abrir", exact: true })).toBeVisible();
+  });
+
   test("a prévia deixa a linha inteira acima da próxima folha em Projetos e no Painel", async ({
     page,
   }) => {
@@ -241,6 +295,33 @@ test.describe("pastas de Projetos em memória", () => {
     await pasta.press("Enter");
     await tarefa.click();
     await expect(page).toHaveURL(new RegExp(`/tarefas\\?tarefa=${abertas[1]?.id}$`));
+  });
+
+  test("a caixa e o menu ficam alinhados dentro da capa", async ({ page }) => {
+    await page.getByLabel("Selecionar Aurora").press("Space");
+    await expect(page.getByRole("status").filter({ hasText: "1 projeto selecionado" })).toHaveText(
+      "1 projeto selecionado",
+    );
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const medidas = await page.locator(".projetos-cartoes .menu-contexto").evaluateAll((pastas) =>
+        pastas.map((pasta) => {
+          const caixa = pasta.querySelector("input")?.getBoundingClientRect();
+          const menu = pasta.querySelector('[aria-haspopup="menu"]')?.getBoundingClientRect();
+          const capa = pasta.querySelector(".projetos-pasta-capa")?.getBoundingClientRect();
+          if (!caixa || !menu || !capa) throw new Error("Falta um controle da pasta.");
+          return {
+            folga: caixa.top - capa.top - capa.height * 0.12,
+            desvio: Math.abs(caixa.top + caixa.height / 2 - menu.top - menu.height / 2),
+          };
+        }),
+      );
+      expect(medidas.length).toBeGreaterThan(0);
+      for (const medida of medidas) {
+        expect(medida.folga).toBeGreaterThanOrEqual(8);
+        expect(medida.desvio).toBeLessThan(1);
+      }
+    }
   });
 
   test("seleciona por intervalo e mantém vazios, concluídos e arquivados sem folhas", async ({

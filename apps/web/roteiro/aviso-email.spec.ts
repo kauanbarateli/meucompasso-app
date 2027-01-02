@@ -7,7 +7,7 @@ const SEM_ENVIO = "O envio de e-mail ainda não está disponível.";
 const semEnvio = (page: Page) =>
   page
     .locator("section, div")
-    .filter({ hasText: "Desligar cancela os próximos avisos do tipo" })
+    .filter({ hasText: "Desligar cancela os próximos avisos" })
     .last()
     .getByText(SEM_ENVIO);
 
@@ -41,6 +41,19 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   const email = page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" });
   await expect(central).toBeChecked();
   await expect(email).not.toBeChecked();
+  // As áreas clicáveis incluem os textos. As caixas sozinhas não acusam rótulos colados.
+  const tasks = page.getByRole("checkbox", { name: "Avisos de tarefas", exact: true });
+  const options = page.locator("label").filter({ has: tasks.or(central).or(email) });
+  await expect(options).toHaveCount(3);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const gap = await options.evaluateAll((labels) => {
+      const [first, second, third] = labels.map((label) => label.getBoundingClientRect());
+      if (!first || !second || !third) return 0;
+      return Math.min(second.top - first.bottom, third.top - second.bottom);
+    });
+    expect(gap).toBeGreaterThanOrEqual(8);
+  }
   await expect(page.getByText("Confirme seu e-mail para receber avisos por ele.")).toBeVisible();
   await capturarVariantes(page, {
     ticket: "MC28-03",

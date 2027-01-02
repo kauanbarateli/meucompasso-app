@@ -23,6 +23,7 @@ import {
   Selecao,
   TelaEstado,
 } from "@app/ui";
+import { BarraDeLote } from "@app/ui/selecao-multipla";
 import {
   Component,
   type ComponentType,
@@ -41,6 +42,7 @@ import {
   escolherCapa,
   type ItemDoDia,
   montarCabecalho,
+  ordemDoPanorama,
   selecionarPrioridadesDoDia,
 } from "./dominio.ts";
 import { AreasDoMenu, useAreas } from "./lib/areas.tsx";
@@ -48,7 +50,7 @@ import { LinhaDoPerfilDoPainel, ProvedorDePerfis, usePerfisDoPainel } from "./li
 
 export { LinhaDoPerfilDoPainel, ProvedorDePerfis };
 
-import { type CapaDoTopo, EditorDoTopo, tipoDeGravura } from "./lib/topo.tsx";
+import { type CapaDoTopo, EditorDoTopo, gravuraDoTopo } from "./lib/topo.tsx";
 import "./lib/painel.css";
 import "./lib/panorama.css";
 
@@ -119,9 +121,9 @@ export function CabecalhoDoPainel({
         <img
           ref={fotoRef}
           className="painel-foto"
-          src={foto ?? tipoDeGravura(escolha)}
+          src={foto ?? gravuraDoTopo(capa, escolha)}
           alt=""
-          style={{ "--foco-capa-x": posicao.x, "--foco-capa-y": posicao.y }}
+          style={{ "--foco-capa-x": foto ? posicao.x : 50, "--foco-capa-y": foto ? posicao.y : 50 }}
         />
       )}
       {perfis && (
@@ -166,7 +168,7 @@ export interface BlocoDoPainel {
       fuso: Fuso | null;
       demorado: boolean;
       atualizadoEm: number | null;
-      /** Quando a casca informa a origem, o horário do cache deixa de valer como referência. */
+      /** A casca do Mac informa quando está mostrando a cópia sem internet. */
       referencia?: ReferenciaDaLeitura | null;
       tentarDeNovo: () => void;
     };
@@ -240,10 +242,7 @@ function CabecalhoDosAjustes() {
   const perfis = usePerfisDoPainel();
   return (
     <div className="ajustes-cabecalho">
-      <div>
-        <h1 tabIndex={-1}>Ajustes</h1>
-        <p>Conta e preferências</p>
-      </div>
+      <h1 tabIndex={-1}>Ajustes</h1>
       <div className="ajustes-acoes">
         {/* O sino ao lado de "Personalizar", como nas outras telas (20-854). */}
         <AcaoDoCabecalho />
@@ -253,51 +252,128 @@ function CabecalhoDosAjustes() {
   );
 }
 
+const ordemDosAjustes = [
+  "perfil",
+  "aparencia",
+  "menu",
+  "areas",
+  "atalhos",
+  "avisos",
+  "alertas",
+  "widget-mac",
+  "captura-mac",
+  "conexoes",
+  "timbro",
+  "dispositivos",
+  "inteligencia-artificial",
+  "agentes",
+  "baixar-dados",
+  "suporte",
+];
+
+const detalhesDosAjustes: Record<string, string> = {
+  perfil: "Links e segurança",
+  aparencia: "Tema e imagem do Painel",
+  areas: "Visibilidade e acesso",
+  timbro: "Transcrições automáticas",
+  dispositivos: "Aparelhos de transcrição",
+  "excluir-conta": "Baixe seus dados antes de excluir",
+};
+
+function ordemDaSecao({ id }: SecaoDeAjustes) {
+  if (id === "excluir-conta") return ordemDosAjustes.length + 1;
+  const ordem = ordemDosAjustes.indexOf(id);
+  return ordem < 0 ? ordemDosAjustes.length : ordem;
+}
+
 function Ajustes({
   secoes,
+  atual,
+  navegar,
   semInternet,
   blocos,
 }: {
   secoes: readonly SecaoDeAjustes[];
+  atual: SecaoDeAjustes | undefined;
+  navegar: (evento: MouseEvent<HTMLAnchorElement>, destino: string) => void;
   semInternet: boolean;
   blocos: readonly BlocoDoPainel[] | undefined;
 }) {
-  const colunas = (["estreita", "larga"] as const).map((coluna) => ({
-    coluna,
-    secoes: secoes
-      .filter(({ lugar }) => (lugar?.coluna ?? "estreita") === coluna)
-      .sort((a, b) => (a.lugar?.ordem ?? 1) - (b.lugar?.ordem ?? 1)),
-  }));
-
+  const lista = [...secoes].sort((a, b) => ordemDaSecao(a) - ordemDaSecao(b));
+  // Mantém a identificação e os controles rápidos da janela ao lado da lista.
+  const visiveis = atual
+    ? [atual]
+    : lista.filter(({ id, endereco }) => !endereco || id === "perfil" || id === "aparencia");
   const pagina = (
-    <div className="ajustes">
+    <div className="ajustes" data-secao={atual?.id}>
       <CabecalhoDosAjustes />
       <div className="ajustes-grade">
-        {colunas.map(({ coluna, secoes: secoesDaColuna }) =>
-          secoesDaColuna.length > 0 ? (
-            <div key={coluna} className="ajustes-coluna">
-              {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
-                <div key={id} id={`ajustes-${id}`}>
-                  {semInternet && precisaDeInternet ? (
-                    <TelaEstado
-                      titulo={titulo}
-                      descricao={avisoSemServico("Esta seção precisa de internet.")}
-                      icone="offline"
-                    />
-                  ) : (
-                    <ProvedorDeConsultasDoBloco>
-                      {(reler) => (
-                        <FronteiraDoBloco titulo={titulo} reler={reler}>
-                          <Secao />
-                        </FronteiraDoBloco>
-                      )}
-                    </ProvedorDeConsultasDoBloco>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : null,
+        {!atual && (
+          <nav className="bloco ajustes-lista" aria-label="Seções de Ajustes">
+            {lista.map(
+              ({ id, titulo, endereco, icone }) =>
+                endereco && (
+                  <a
+                    key={id}
+                    href={endereco}
+                    className="ajustes-destino"
+                    id={`abrir-ajustes-${id}`}
+                    aria-label={id === "excluir-conta" ? "Excluir conta" : titulo}
+                    onClick={(evento) => navegar(evento, endereco)}
+                    data-perigo={id === "excluir-conta" || undefined}
+                  >
+                    <Icone nome={id === "excluir-conta" ? "excluir" : icone} tamanho={20} />
+                    <span>
+                      {id === "excluir-conta" ? "Excluir conta" : titulo}
+                      {detalhesDosAjustes[id] && <small>{detalhesDosAjustes[id]}</small>}
+                    </span>
+                    <Icone nome="avancar" tamanho={16} />
+                  </a>
+                ),
+            )}
+          </nav>
         )}
+        <div className="ajustes-coluna">
+          {atual && (
+            <a
+              className="ajustes-voltar"
+              href="/ajustes"
+              onClick={(evento) => navegar(evento, "/ajustes")}
+            >
+              <Icone nome="voltar" tamanho={18} />
+              Voltar aos Ajustes
+            </a>
+          )}
+          {visiveis.map(({ id, titulo, precisaDeInternet, Secao }) => (
+            <div key={id} id={`ajustes-${id}`}>
+              {/* Este controle nativo só aparece quando o Mac confirma a disponibilidade. */}
+              {id === "widget-mac" && (
+                <div className="ajustes-ausente">
+                  <TelaEstado
+                    titulo={titulo}
+                    icone="aparencia"
+                    descricao="O ajuste do widget não está disponível neste Mac."
+                  />
+                </div>
+              )}
+              {semInternet && precisaDeInternet ? (
+                <TelaEstado
+                  titulo={titulo}
+                  descricao={avisoSemServico("Esta seção precisa de internet.")}
+                  icone="offline"
+                />
+              ) : (
+                <ProvedorDeConsultasDoBloco>
+                  {(reler) => (
+                    <FronteiraDoBloco titulo={titulo} reler={reler}>
+                      <Secao />
+                    </FronteiraDoBloco>
+                  )}
+                </ProvedorDeConsultasDoBloco>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -421,22 +497,15 @@ function ComAcompanhamento({
 }) {
   useRegistrarConsultaDoBloco(acompanhamento.consulta);
   const leitura = acompanhamento.useLeitura();
-  const { relogio } = useCliente();
-  const { referencia, atualizadoEm } = leitura;
-  let horaDosDados: number | null = null;
-  if (referencia) horaDosDados = Date.parse(referencia.hora);
-  else if (referencia === undefined && atualizadoEm) {
-    horaDosDados = Date.parse(relogio.agora()) - (Date.now() - atualizadoEm);
-  }
-  const atualizacao =
-    leitura.disponivel && leitura.fuso && horaDosDados !== null
+  const { referencia, fuso } = leitura;
+  const horaDaCopia =
+    referencia?.origem === "copia" && leitura.disponivel && fuso
       ? new Intl.DateTimeFormat("pt-BR", {
-          timeZone: leitura.fuso,
+          timeZone: fuso,
           hour: "2-digit",
           minute: "2-digit",
-        }).format(horaDosDados)
+        }).format(new Date(referencia.hora))
       : null;
-  const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
   const Bloco = bloco;
   // Área desligada: o Painel segue sem o bloco. Ele fica montado e volta quando ela voltar.
   const desligado = useConsultaDesligada(acompanhamento.consulta);
@@ -451,15 +520,7 @@ function ComAcompanhamento({
           </Botao>
         </div>
       )}
-      {atualizacao ? (
-        <p className="bloco-atualizacao">
-          {rotulo} {atualizacao}
-        </p>
-      ) : (
-        <p className="bloco-atualizacao bloco-atualizacao--reserva" aria-hidden="true">
-          Atualizado às 00:00
-        </p>
-      )}
+      {horaDaCopia && <p className="bloco-atualizacao">Dados de {horaDaCopia}</p>}
     </div>
   );
 }
@@ -740,10 +801,9 @@ export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fus
               </ul>
             )}
             {desfazer && (
-              <p role="status">
-                Tarefa concluída.{" "}
+              <BarraDeLote texto="Tarefa concluída.">
                 <Botao
-                  variante="texto"
+                  variante="contorno"
                   className="seu-dia-desfazer"
                   onClick={() => {
                     desfazer.concluir?.(false);
@@ -758,7 +818,7 @@ export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fus
                 >
                   Desfazer
                 </Botao>
-              </p>
+              </BarraDeLote>
             )}
           </Bloco>
         </div>
@@ -841,25 +901,26 @@ function Colunas({
   }
   const ativos = blocosDeAreasAtivas(blocos, desativadas);
   if (panorama) {
-    // A sequência de tabulação acompanha as seções. Os demais registros continuam acessíveis.
-    const principais = ["projetos", "financas", "leitura-atual", "habitos", "agenda"];
-    function montar(registro: BlocoDoPainel) {
-      return (
-        <div key={registro.id} data-bloco={registro.id}>
-          <BlocoRegistrado
-            registro={registro}
-            aoAbrir={registro.id === "tarefas" ? abrirTarefas : undefined}
-          />
-        </div>
-      );
-    }
     return (
       <div className="painel panorama">
+        {ativos.length === 0 && <p role="status">Nenhum bloco está visível neste perfil.</p>}
         <div className="painel-blocos">
-          {ativos.filter((b) => b.id === "projetos").map(montar)}
-          {seuDia && <div data-bloco="dia">{seuDia}</div>}
-          {principais.slice(1).flatMap((id) => ativos.filter((b) => b.id === id).map(montar))}
-          {ativos.filter((b) => !principais.includes(b.id)).map(montar)}
+          {ordemDoPanorama(ativos).map((registro) =>
+            registro ? (
+              <div key={registro.id} data-bloco={registro.id}>
+                <BlocoRegistrado
+                  registro={registro}
+                  aoAbrir={registro.id === "tarefas" ? abrirTarefas : undefined}
+                />
+              </div>
+            ) : (
+              seuDia && (
+                <div key="dia" data-bloco="dia">
+                  {seuDia}
+                </div>
+              )
+            ),
+          )}
         </div>
       </div>
     );
@@ -978,19 +1039,25 @@ export function Estrutura({
 }) {
   const { endereco } = navegacao;
   const conteudo = useRef<HTMLElement>(null);
-  const idDaSecao = secoes.find((secao) => secao.endereco === endereco)?.id;
+  const secaoAtual = secoes.find((secao) => secao.endereco === endereco);
+  const idDaSecao = secaoAtual?.id;
   const raiz = useRef<HTMLDivElement>(null);
   const anterior = useRef(endereco);
   useEffect(() => {
     if (idDaSecao) {
       const secao = document.getElementById(`ajustes-${idDaSecao}`);
-      const alvo = secao?.querySelector<HTMLElement>("h2, h3") ?? secao;
+      const alvo =
+        idDaSecao === "widget-mac" ? secao : (secao?.querySelector<HTMLElement>("h2, h3") ?? secao);
       if (alvo) {
         alvo.tabIndex = -1;
         alvo.focus();
       }
     } else if (anterior.current !== endereco) {
-      conteudo.current?.querySelector("h1")?.focus();
+      const anteriorDaLista =
+        endereco === "/ajustes" && anterior.current.startsWith("/ajustes/")
+          ? document.getElementById(`abrir-ajustes-${anterior.current.slice("/ajustes/".length)}`)
+          : null;
+      (anteriorDaLista ?? conteudo.current?.querySelector("h1"))?.focus();
     }
     anterior.current = endereco;
   }, [endereco, idDaSecao]);
@@ -1127,10 +1194,6 @@ export function Estrutura({
         </FronteiraDaParte>
       </ContextoDoMenu.Provider>
       <main id="conteudo" className="conteudo" ref={conteudo}>
-        <div className="aviso-estreito" role="status">
-          <Icone nome="aviso" tamanho={20} />
-          <span>Esta janela é estreita. Você pode continuar.</span>
-        </div>
         <AvisosDeDesligamento />
         {atualDesativada && !ajustes && (
           <p className="aviso-desligado" role="status">
@@ -1145,7 +1208,13 @@ export function Estrutura({
           primeiroAcesso
         ) : ajustes ? (
           <AreasDoMenu.Provider value={areasDoMenu}>
-            <Ajustes secoes={secoes} semInternet={semInternet} blocos={blocosDosAjustes} />
+            <Ajustes
+              atual={secaoAtual}
+              navegar={navegar}
+              secoes={secoes}
+              semInternet={semInternet}
+              blocos={blocosDosAjustes}
+            />
           </AreasDoMenu.Provider>
         ) : atual ? (
           <FronteiraDaTela

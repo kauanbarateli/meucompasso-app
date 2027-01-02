@@ -4,11 +4,14 @@ import { useCliente, useConsulta } from "@app/cliente/interface";
 import {
   alterarBloco,
   blocosVisiveis,
+  type EstadoDosPerfis,
   ID_DO_ESTADO_DO_PAINEL,
+  panoramaInicial,
   type RegistroDeBloco,
+  usarDesenhoNovo,
   visaoGeral,
 } from "../dominio.ts";
-import { type EstadoDosPerfis, escreverPerfis, lerPerfis } from "./perfis-gravados.ts";
+import { escreverPerfis, lerPerfis } from "./perfis-gravados.ts";
 
 type Dados = { version: number; state: string | null };
 
@@ -35,14 +38,17 @@ export function useBlocosDoPainel(registros: readonly RegistroDeBloco[]) {
     if (!dados) throw new Error("Os blocos ainda estão carregando. Tente de novo.");
     const antes = estado(dados);
     if (!antes) throw new Error("Não foi possível ler os blocos do seu Painel.");
+    // As escolhas do primeiro acesso também conservam o panorama e a Visão geral.
+    const base = dados.state === null ? usarDesenhoNovo(antes) : antes;
+    if (!base) throw new Error("Não foi possível abrir o desenho novo.");
     const depois: EstadoDosPerfis = {
-      ...antes,
-      perfis: antes.perfis.map((item) =>
-        item.id !== antes.selecionado
+      ...base,
+      perfis: base.perfis.map((item) =>
+        item.id !== base.selecionado
           ? item
           : [...escolhas].reduce(
               (perfil, [id, visivel]) => alterarBloco(perfil, registros, id, { visivel }),
-              item,
+              dados.state === null ? { ...item, blocos: panoramaInicial(item).blocos } : item,
             ),
       ),
     };

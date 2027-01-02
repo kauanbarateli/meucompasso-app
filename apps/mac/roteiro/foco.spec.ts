@@ -44,7 +44,7 @@ for (const tema of ["claro", "grafite"]) {
 
     test("entrar, esperar o navegador e cancelar", async ({ page }) => {
       await page.goto("/?acesso=entrada");
-      await noTitulo(page, "Que bom ter você aqui");
+      await noTitulo(page, "Entrar");
 
       await pressionar(page, "Entrar pelo navegador");
       await noTitulo(page, "Continue no navegador", true);
@@ -54,12 +54,12 @@ for (const tema of ["claro", "grafite"]) {
       expect(await foco(page)).toMatchObject({ marcado: "BUTTON", aVista: true });
 
       await pressionar(page, "Cancelar");
-      await noTitulo(page, "Que bom ter você aqui", true);
+      await noTitulo(page, "Entrar", true);
     });
 
     test("com o mouse o título não ganha contorno, e o Tab mostra o do botão", async ({ page }) => {
       await page.goto("/?acesso=entrada");
-      await noTitulo(page, "Que bom ter você aqui");
+      await noTitulo(page, "Entrar");
 
       await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
       await noTitulo(page, "Continue no navegador");

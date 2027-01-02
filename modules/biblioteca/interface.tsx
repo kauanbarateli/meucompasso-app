@@ -19,6 +19,7 @@ import {
   type ComponentType,
   type MouseEventHandler,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -40,7 +41,9 @@ import {
   useLeituraAtual,
   useNotasDasObras,
 } from "./lib/cliente.ts";
+import { Prateleira, prateleiras, VoltarAEstante } from "./lib/estante.tsx";
 import { type AcaoDeLeitura, JanelaBiblioteca } from "./lib/janela.tsx";
+import { LeituraCronometrada } from "./lib/leitura-cronometrada.tsx";
 import { LivroAtual, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./lib/livro.tsx";
 import {
   type AcaoDeVideo,
@@ -62,6 +65,9 @@ import {
   type ObraComNotas,
   type TrechoDaNota,
 } from "./lib/notas-da-obra.tsx";
+
+// A leitura em andamento exige o aceite da política de privacidade 3.
+const CRONOMETRO_DE_LEITURA = true;
 
 const diaCurto = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short" });
 const dataCompleta = new Intl.DateTimeFormat("pt-BR", {
@@ -200,7 +206,6 @@ function LeituraAtual() {
       ) : (
         <div className="biblioteca-vazio">
           <p>Qual livro você está lendo?</p>
-          <p>Você pode registrar só o tempo.</p>
           <Botao ref={retorno} variante="suave" onClick={abrir}>
             <Icone nome="mais" tamanho={16} /> Adicionar livro
           </Botao>
@@ -392,14 +397,19 @@ export function Biblioteca({
   const [desfazivel, setDesfazivel] = useState<Desfazivel>();
   const retorno = useRef<HTMLButtonElement>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [ficha, setFicha] = useState(false);
+  const abrirLivro = useCallback((id: string) => {
+    setEscolhido(id);
+    setFicha(true);
+  }, []);
   useEffect(() => {
     const endereco = new URL(location.href);
     const pedido = endereco.searchParams.get("livro");
     if (!pedido) return;
     endereco.searchParams.delete("livro");
     substituirEndereco(navegacaoAtual.current, endereco);
-    setEscolhido(pedido);
-  }, []);
+    abrirLivro(pedido);
+  }, [abrirLivro]);
   const tela = useRef<HTMLDivElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   // A busca pede uma obra por `?obra=`. O parâmetro é usado uma vez.
@@ -431,7 +441,26 @@ export function Biblioteca({
     }
   }, [acao, excluido]);
   const dados = leitura.dados;
-  const livro = dados?.livros.find(({ id }) => id === (escolhido ?? dados.leituraAtual));
+  const selecionado = dados?.livros.find(({ id }) => id === escolhido);
+  const livro = selecionado ?? dados?.livros.find(({ id }) => id === dados.leituraAtual);
+  const detalhes = ficha && selecionado;
+  const semLivro = Boolean(dados && escolhido && !selecionado);
+  useEffect(() => {
+    if (semLivro && !ficha) setEscolhido(null);
+  }, [semLivro, ficha]);
+  const { emLeitura, restantes } = prateleiras(dados?.livros ?? [], estante.dados);
+  const fichaAnterior = useRef<string | null>(null);
+  const livroAberto = ficha ? escolhido : null;
+  useEffect(() => {
+    const anterior = fichaAnterior.current;
+    fichaAnterior.current = livroAberto;
+    if (livroAberto) titulo.current?.focus();
+    else if (anterior) {
+      const exemplares = tela.current?.querySelectorAll<HTMLButtonElement>("[data-livro]") ?? [];
+      const origem = [...exemplares].find((botao) => botao.dataset.livro === anterior);
+      (origem ?? retorno.current ?? titulo.current)?.focus();
+    }
+  }, [livroAberto]);
   const historico = useHistorico(livro?.id ?? null);
   const { enviar, enviando } = useEnvioDeLeitura();
   const avisar = (texto: string, tipo: Aviso["tipo"] = "sucesso") =>
@@ -446,8 +475,11 @@ export function Biblioteca({
     if (!pedida || !dados || !estante.dados) return;
     if (estante.dados.livros.some(({ id }) => id === pedida)) {
       setPedida(null);
-      setEscolhido(pedida);
-      titulo.current?.focus();
+      abrirLivro(pedida);
+      return;
+    }
+    if (ficha) {
+      setFicha(false);
       return;
     }
     const obras = tela.current?.querySelectorAll<HTMLElement>("[data-obra]") ?? [];
@@ -456,7 +488,7 @@ export function Biblioteca({
     if (!alvo) return;
     setPedida(null);
     alvo.focus();
-  }, [pedida, dados, estante.dados]);
+  }, [pedida, dados, estante.dados, ficha, abrirLivro]);
   const videos = estante.dados?.obras ?? [];
   const doLivro = estante.dados?.livros.find(({ id }) => id === livro?.id);
   const relerTudo = () =>
@@ -491,7 +523,8 @@ export function Biblioteca({
   };
   // A nota do livro aberto; sem nenhuma, a ligada por último a qualquer obra.
   const ligacoes = notas.dados?.ligacoes ?? [];
-  const emFoco = ligacoes.find(({ obra }) => obra.id === livro?.id) ?? ligacoes[0];
+  const emFoco =
+    ligacoes.find(({ obra }) => obra.id === livro?.id) ?? (detalhes ? undefined : ligacoes[0]);
 
   /** O que acontece depois de um comando de série, filme ou obra ser aplicado. */
   function guardouVideo(recibo: Recibo, comando: Comando) {
@@ -598,28 +631,75 @@ export function Biblioteca({
     }
   }
 
+  const novaNotaDoLivro = livro && CriarNota && (
+    <Botao
+      variante="suave"
+      onClick={({ currentTarget }) => {
+        const obra = comNotas(livro.id);
+        if (obra) setNovaNota({ obra, acionador: currentTarget, componente: CriarNota });
+      }}
+    >
+      Nova nota
+    </Botao>
+  );
+  const registrar: MouseEventHandler<HTMLButtonElement> = ({ currentTarget }) => {
+    if (livro) abrirJanela({ tipo: "leitura", livro, acionador: currentTarget });
+  };
+  const quantidade = dados?.livros.length ?? 0;
+  const resumo = quantidade
+    ? `${mostrarNumero(quantidade)} ${quantidade === 1 ? "livro" : "livros"}${estante.dados ? ` · ${mostrarNumero(emLeitura.length)} em leitura` : ""}`
+    : null;
+
   return (
     <div className="biblioteca-tela" ref={tela}>
-      <header className="biblioteca-titulo" data-sem-acoes={leitura.erro ? "" : undefined}>
+      <header
+        className="biblioteca-titulo"
+        data-sem-acoes={leitura.erro && !detalhes ? "" : undefined}
+      >
         <div>
+          {ficha && dados && (
+            <VoltarAEstante
+              voltar={() => setFicha(false)}
+              livroRemovido={semLivro && !acaoDeVideo && !acao && !janelaDeNotas && !novaNota}
+            />
+          )}
           <h1 ref={titulo} tabIndex={-1}>
-            Biblioteca
+            {detalhes ? "Detalhes do livro" : "Biblioteca"}
           </h1>
-          <p>Livros, filmes e séries</p>
+          {!detalhes && resumo && <p>{resumo}</p>}
         </div>
         <AcaoDoCabecalho />
-        <Botao onClick={abrir} disabled={!dados || Boolean(leitura.erro)}>
-          <Icone nome="mais" tamanho={16} /> Adicionar livro
-        </Botao>
-        <Botao
-          variante="suave"
-          disabled={!dados || Boolean(leitura.erro)}
-          onClick={({ currentTarget }) =>
-            abrirVideo({ tipo: "cadastrar", acionador: currentTarget })
-          }
-        >
-          <Icone nome="mais" tamanho={16} /> Adicionar filme ou série
-        </Botao>
+        {CRONOMETRO_DE_LEITURA && dados && quantidade > 0 && (
+          <LeituraCronometrada
+            livros={dados.livros}
+            inicial={livro?.id ?? dados.livros[0]?.id ?? ""}
+            aoRegistrar={(id) => {
+              if (!detalhes) setEscolhido(id);
+              void relerTudo();
+              avisar("Leitura salva.");
+            }}
+          />
+        )}
+        {detalhes ? (
+          <Botao ref={retorno} onClick={registrar}>
+            <Icone nome="mais" tamanho={16} /> Registrar leitura
+          </Botao>
+        ) : (
+          <>
+            <Botao ref={retorno} onClick={abrir} disabled={!dados || Boolean(leitura.erro)}>
+              <Icone nome="mais" tamanho={16} /> Adicionar livro
+            </Botao>
+            <Botao
+              variante="contorno"
+              disabled={!dados || Boolean(leitura.erro)}
+              onClick={({ currentTarget }) =>
+                abrirVideo({ tipo: "cadastrar", acionador: currentTarget })
+              }
+            >
+              <Icone nome="mais" tamanho={16} /> Adicionar filme ou série
+            </Botao>
+          </>
+        )}
       </header>
       {dados && leitura.erro && (
         <AvisoDeReleitura origem="A Biblioteca" erro={leitura.erro} reler={leitura.tentarDeNovo} />
@@ -630,198 +710,6 @@ export function Biblioteca({
         <Esqueleto rotulo="Carregando Biblioteca" />
       ) : (
         <div className="biblioteca-grade">
-          <Bloco
-            titulo="Leitura atual"
-            icone="biblioteca"
-            className="biblioteca-atual"
-            acao={livro ? <Adicionar alvo={retorno} abrir={abrir} /> : undefined}
-          >
-            {livro && doLivro && (
-              <p className="biblioteca-situacao">
-                <span>{nomeDaSituacao(doLivro.situacao, "book")}</span>
-                <Botao
-                  variante="texto"
-                  aria-label={`Editar ${livro.title}`}
-                  onClick={({ currentTarget }) =>
-                    abrirVideo({
-                      tipo: "editar",
-                      obra: { ...doLivro, kind: "book", title: livro.title },
-                      acionador: currentTarget,
-                    })
-                  }
-                >
-                  Editar
-                </Botao>
-                {notas.dados && (
-                  <Botao
-                    variante="texto"
-                    aria-label={`Notas de ${livro.title}`}
-                    onClick={({ currentTarget }) => abrirNotas(livro.id, currentTarget)}
-                  >
-                    Notas
-                  </Botao>
-                )}
-              </p>
-            )}
-            {livro ? (
-              <>
-                <LivroAtual
-                  livro={livro}
-                  acaoExtra={
-                    CriarNota && (
-                      <Botao
-                        variante="suave"
-                        onClick={({ currentTarget }) => {
-                          const obra = comNotas(livro.id);
-                          if (obra)
-                            setNovaNota({ obra, acionador: currentTarget, componente: CriarNota });
-                        }}
-                      >
-                        Nova nota
-                      </Botao>
-                    )
-                  }
-                  registrar={({ currentTarget }) =>
-                    abrirJanela({ tipo: "leitura", livro, acionador: currentTarget })
-                  }
-                />
-                {NoLivro && <NoLivro key={livro.id} livro={{ id: livro.id }} />}
-              </>
-            ) : (
-              <div className="biblioteca-vazio">
-                <p>Adicione um livro para acompanhar sua leitura.</p>
-                <Botao
-                  ref={retorno}
-                  variante="horizonte"
-                  aria-label={ADICIONAR_A_LEITURA}
-                  onClick={abrir}
-                >
-                  <Icone nome="mais" tamanho={16} /> Adicionar livro
-                </Botao>
-              </div>
-            )}
-          </Bloco>
-          <RitmoDeLeitura semana={dados.semana} />
-          {!estante.dados && Boolean(estante.erro) && (
-            <Bloco titulo="Filmes e séries" className="biblioteca-largura-toda">
-              <FalhaNaBiblioteca erro={estante.erro} reler={estante.tentarDeNovo} />
-            </Bloco>
-          )}
-          {videos.length > 0 && (
-            <FilmesESeries
-              obras={videos}
-              noVideo={NoVideo}
-              ocupado={enviando}
-              abrirNotas={notas.dados ? abrirNotas : undefined}
-              abrir={abrirVideo}
-              marcar={(obra, acionador) => void marcar(obra, acionador)}
-              concluir={(obra) => void mandarVideo(mudarSituacao(obra, "concluido"))}
-              className={emFoco ? "" : "biblioteca-largura-toda"}
-            />
-          )}
-          {emFoco && (
-            <div className={videos.length ? "" : "biblioteca-largura-toda"}>
-              <BlocoDaNota
-                ligacao={emFoco}
-                total={ligacoes.filter(({ obra }) => obra.id === emFoco.obra.id).length}
-                trecho={Trecho}
-                abrirTodas={(acionador) => abrirNotas(emFoco.obra.id, acionador)}
-              />
-            </div>
-          )}
-          {livro && (
-            <Bloco
-              titulo="Histórico de leitura"
-              className="biblioteca-largura-toda"
-              icone="biblioteca"
-            >
-              {excluido && (
-                <div className="biblioteca-desfazer">
-                  <span role="status">Registro excluído.</span>
-                  <Botao
-                    ref={botaoDesfazer}
-                    className="biblioteca-acao-historico"
-                    variante="contorno"
-                    carregando={enviando}
-                    onClick={() => void desfazer()}
-                  >
-                    Desfazer
-                  </Botao>
-                </div>
-              )}
-              {historico.disponivel && Boolean(historico.erro) && (
-                <AvisoDeReleitura
-                  origem="O histórico"
-                  erro={historico.erro}
-                  reler={() => void historico.reler()}
-                />
-              )}
-              {!historico.disponivel && historico.erro ? (
-                <FalhaNaBiblioteca erro={historico.erro} reler={() => void historico.reler()} />
-              ) : !historico.disponivel && historico.carregando ? (
-                <Esqueleto rotulo="Carregando histórico" />
-              ) : historico.registros.length ? (
-                <Lista role="list" aria-label="Registros de leitura" className="biblioteca-lista">
-                  {historico.registros.map((registro) => (
-                    <li key={registro.id}>
-                      <time dateTime={registro.read_on}>
-                        {mostrarDiaDoRegistro(registro.read_on)}
-                      </time>
-                      <span>
-                        {registro.page === null
-                          ? "Sem página anotada"
-                          : `Página ${mostrarNumero(registro.page)}`}
-                      </span>
-                      <span>
-                        {registro.minutes === null
-                          ? "Sem tempo anotado"
-                          : mostrarMinutos(registro.minutes)}
-                      </span>
-                      <div>
-                        <Botao
-                          variante="texto"
-                          onClick={({ currentTarget }) =>
-                            abrirJanela({
-                              tipo: "corrigir",
-                              livro,
-                              registro,
-                              acionador: currentTarget,
-                            })
-                          }
-                        >
-                          Corrigir
-                        </Botao>
-                        <Botao
-                          variante="texto"
-                          onClick={({ currentTarget }) =>
-                            abrirJanela({
-                              tipo: "excluir",
-                              livro,
-                              registro,
-                              acionador: currentTarget,
-                            })
-                          }
-                        >
-                          Excluir
-                        </Botao>
-                      </div>
-                    </li>
-                  ))}
-                </Lista>
-              ) : (
-                <p>Nenhum registro de leitura para este livro.</p>
-              )}
-              {historico.mais && !historico.erro && (
-                <Botao
-                  variante="contorno"
-                  carregando={historico.carregando}
-                  onClick={() => void historico.verMais()}
-                >
-                  Ver mais
-                </Botao>
-              )}
-            </Bloco>
-          )}
           {desfazivel && (
             <div className="biblioteca-desfazer biblioteca-largura-toda">
               <span role="status">{DESFAZER[desfazivel.tipo].pergunta}</span>
@@ -834,26 +722,202 @@ export function Biblioteca({
               </Botao>
             </div>
           )}
-          {dados.livros.length > 1 && (
-            <Bloco titulo="Livros" className="biblioteca-largura-toda">
-              <Lista role="list" className="biblioteca-lista" aria-label="Livros">
-                {dados.livros.map((item) => (
-                  <li key={item.id}>
+
+          <div className="biblioteca-coluna-estante">
+            {detalhes ? (
+              <LivroAtual livro={detalhes} detalhes registrar={registrar} />
+            ) : quantidade ? (
+              <>
+                <Prateleira titulo="Continue lendo" itens={emLeitura} abrir={abrirLivro} destaque />
+                <Prateleira
+                  titulo={emLeitura.length ? "Próximos na estante" : "Livros"}
+                  itens={restantes}
+                  abrir={abrirLivro}
+                />
+              </>
+            ) : (
+              <div className="biblioteca-vazio">
+                <Icone nome="biblioteca" />
+                <p>Nenhum livro na estante.</p>
+                <Botao variante="contorno" aria-label={ADICIONAR_A_LEITURA} onClick={abrir}>
+                  <Icone nome="mais" tamanho={16} /> Adicionar livro
+                </Botao>
+              </div>
+            )}
+            {livro && (
+              <Bloco titulo="Histórico de leitura" className="biblioteca-historico">
+                {excluido && (
+                  <div className="biblioteca-desfazer">
+                    <span role="status">Registro excluído.</span>
                     <Botao
-                      variante="texto"
-                      aria-pressed={livro?.id === item.id}
-                      onClick={() => setEscolhido(item.id)}
+                      ref={botaoDesfazer}
+                      className="biblioteca-acao-historico"
+                      variante="contorno"
+                      carregando={enviando}
+                      onClick={() => void desfazer()}
                     >
-                      {item.title}
+                      Desfazer
                     </Botao>
-                    {item.author && <span>{item.author}</span>}
-                    {item.progresso.pagina !== null && (
-                      <span>{`Página ${mostrarNumero(item.progresso.pagina)}`}</span>
-                    )}
-                  </li>
-                ))}
-              </Lista>
-            </Bloco>
+                  </div>
+                )}
+                {historico.disponivel && Boolean(historico.erro) && (
+                  <AvisoDeReleitura
+                    origem="O histórico"
+                    erro={historico.erro}
+                    reler={() => void historico.reler()}
+                  />
+                )}
+                {!historico.disponivel && historico.erro ? (
+                  <FalhaNaBiblioteca erro={historico.erro} reler={() => void historico.reler()} />
+                ) : !historico.disponivel && historico.carregando ? (
+                  <Esqueleto rotulo="Carregando histórico" />
+                ) : historico.registros.length ? (
+                  <Lista role="list" aria-label="Registros de leitura" className="biblioteca-lista">
+                    {historico.registros.map((registro) => (
+                      <li key={registro.id}>
+                        <time dateTime={registro.read_on}>
+                          {mostrarDiaDoRegistro(registro.read_on)}
+                        </time>
+                        <span>
+                          {registro.page === null
+                            ? "Sem página anotada"
+                            : `Página ${mostrarNumero(registro.page)}`}
+                        </span>
+                        <span>
+                          {registro.minutes === null
+                            ? "Sem tempo anotado"
+                            : mostrarMinutos(registro.minutes)}
+                        </span>
+                        <div>
+                          <Botao
+                            variante="texto"
+                            onClick={({ currentTarget }) =>
+                              abrirJanela({
+                                tipo: "corrigir",
+                                livro,
+                                registro,
+                                acionador: currentTarget,
+                              })
+                            }
+                          >
+                            Corrigir
+                          </Botao>
+                          <Botao
+                            variante="texto"
+                            onClick={({ currentTarget }) =>
+                              abrirJanela({
+                                tipo: "excluir",
+                                livro,
+                                registro,
+                                acionador: currentTarget,
+                              })
+                            }
+                          >
+                            Excluir
+                          </Botao>
+                        </div>
+                      </li>
+                    ))}
+                  </Lista>
+                ) : (
+                  <p>Nenhum registro de leitura para este livro.</p>
+                )}
+                {historico.mais && !historico.erro && (
+                  <Botao
+                    variante="contorno"
+                    carregando={historico.carregando}
+                    onClick={() => void historico.verMais()}
+                  >
+                    Ver mais
+                  </Botao>
+                )}
+              </Bloco>
+            )}
+          </div>
+          <div className="biblioteca-coluna-estante">
+            {livro && (
+              <section className="biblioteca-atual">
+                <h2>
+                  {detalhes
+                    ? "Organização"
+                    : livro.id === dados.leituraAtual
+                      ? "Última leitura"
+                      : "Livro selecionado"}
+                </h2>
+                <div className="biblioteca-resumo">
+                  {detalhes ? (
+                    novaNotaDoLivro
+                  ) : (
+                    <LivroAtual livro={livro} acaoExtra={novaNotaDoLivro} registrar={registrar} />
+                  )}
+                  {doLivro && (
+                    <p className="biblioteca-situacao">
+                      <span>{nomeDaSituacao(doLivro.situacao, "book")}</span>
+                      <Botao
+                        variante="texto"
+                        aria-label={`Editar ${livro.title}`}
+                        onClick={({ currentTarget }) =>
+                          abrirVideo({
+                            tipo: "editar",
+                            obra: {
+                              ...doLivro,
+                              kind: "book",
+                              title: livro.title,
+                              livro,
+                              buscaDeCapas: dados.busca_de_capas === true,
+                            },
+                            acionador: currentTarget,
+                          })
+                        }
+                      >
+                        Editar
+                      </Botao>
+                      {notas.dados && (
+                        <Botao
+                          variante="texto"
+                          aria-label={`Notas de ${livro.title}`}
+                          onClick={({ currentTarget }) => abrirNotas(livro.id, currentTarget)}
+                        >
+                          Notas
+                        </Botao>
+                      )}
+                    </p>
+                  )}
+
+                  {NoLivro && <NoLivro key={livro.id} livro={{ id: livro.id }} />}
+                </div>
+              </section>
+            )}
+            {emFoco && (
+              <BlocoDaNota
+                ligacao={emFoco}
+                total={ligacoes.filter(({ obra }) => obra.id === emFoco.obra.id).length}
+                trecho={Trecho}
+                abrirTodas={(acionador) => abrirNotas(emFoco.obra.id, acionador)}
+              />
+            )}
+            {!detalhes && <RitmoDeLeitura semana={dados.semana} />}
+          </div>
+          {!detalhes && (
+            <>
+              {!estante.dados && Boolean(estante.erro) && (
+                <Bloco titulo="Filmes e séries" className="biblioteca-largura-toda">
+                  <FalhaNaBiblioteca erro={estante.erro} reler={estante.tentarDeNovo} />
+                </Bloco>
+              )}
+              {videos.length > 0 && (
+                <FilmesESeries
+                  obras={videos}
+                  noVideo={NoVideo}
+                  ocupado={enviando}
+                  abrirNotas={notas.dados ? abrirNotas : undefined}
+                  abrir={abrirVideo}
+                  marcar={(obra, acionador) => void marcar(obra, acionador)}
+                  concluir={(obra) => void mandarVideo(mudarSituacao(obra, "concluido"))}
+                  className="biblioteca-largura-toda"
+                />
+              )}
+            </>
           )}
         </div>
       )}
@@ -901,6 +965,7 @@ export function Biblioteca({
           retorno={retorno}
           fechou={() => setAcaoDeVideo((atual) => (atual === acaoDeVideo ? undefined : atual))}
           salvou={guardouVideo}
+          conferirFoto={() => void relerTudo()}
         />
       )}
       {acao && (
@@ -911,11 +976,13 @@ export function Biblioteca({
           fechou={(conferir) => {
             setAcao((atual) => (atual === acao ? null : atual));
             if (conferir) {
+              if (acao.tipo === "livro") void estante.revalidar();
               void leitura.revalidar();
               void historico.reler();
             }
           }}
           conferirEnvio={() => Promise.all([leitura.revalidar(), historico.reler()])}
+          buscaDeCapas={dados?.busca_de_capas === true}
           atualizeRegistro={historico.lerRegistro}
           salvou={(recibo, feita) => {
             if (feita.tipo === "excluir" && recibo.version !== null) {
@@ -947,4 +1014,9 @@ export function Biblioteca({
   );
 }
 
+export {
+  type PortaDeCapaDeLivro,
+  type PortaNativaDeCapaDeLivro,
+  ProvedorDeCapaDeLivro,
+} from "./lib/foto-livro.tsx";
 export { primeiroLivro } from "./lib/primeiro-acesso.ts";

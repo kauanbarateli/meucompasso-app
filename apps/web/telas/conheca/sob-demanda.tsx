@@ -14,6 +14,10 @@ export function ImagemSobDemanda(props: { de: Recorte; alt: string }) {
   useEffect(() => {
     let observador: IntersectionObserver | undefined;
     const observar = () => {
+      if (!("IntersectionObserver" in window)) {
+        setBuscar(true);
+        return;
+      }
       observador = new IntersectionObserver(
         ([entrada]) => {
           if (!entrada?.isIntersecting) return;

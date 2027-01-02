@@ -24,3 +24,21 @@ export function quando(momento: string, fuso: string, agora: string): string {
 
 /** Para o título de um item que saiu, ou que este pedido não pode ler. */
 export const SEM_TITULO = "Item que não está mais disponível";
+
+/**
+ * A Central recebe o nome, nunca o valor. Uma quantia escrita no próprio nome também não
+ * deve aparecer nem ser lida por tecnologia assistiva com os valores ocultos: sem a
+ * confirmação de que estão à mostra, vale o genérico. A prévia do fuso não traz tipo.
+ */
+export function tituloDoAviso(titulo: string | null, tipo?: string, valoresAVista?: boolean) {
+  if (!titulo) return SEM_TITULO;
+  const conta = tipo === "contaapagar";
+  if (conta && valoresAVista) return titulo;
+  if (
+    ((conta || !tipo) && /\p{N}/u.test(titulo)) ||
+    /\p{Sc}|\bBRL\b|\p{N}\s*(?:real|reais|centavos?)\b/iu.test(titulo)
+  ) {
+    return conta ? "Conta a pagar" : "Aviso";
+  }
+  return titulo;
+}

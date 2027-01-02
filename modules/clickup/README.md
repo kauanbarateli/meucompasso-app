@@ -2,6 +2,8 @@
 
 Traz, por uma conexão autorizada, tarefas atribuídas à pessoa. O estado continua no ClickUp: situação, prazo e descrição só mudam lá por uma operação que a pessoa confirma ([ADR 0109](../../docs/adr/0109-alteracao-de-tarefa-no-clickup.md)), com a permissão `alterar_tarefas`. A montagem fornece as portas de autorização e o transporte; nesta etapa, a aplicação registra apenas o simulador. Como origem de tarefas, lê a cópia local na transação do pedido, atrás de um ponto de volta, com prazo de 2 s.
 
+Quem conecta, ou pede "Trazer minhas tarefas", escolhe tudo o que a chave alcança: a busca de espaços leva o pedido `trazer` e, ao terminar, marca os espaços e listas e põe as cargas na fila. Escolher é filtro opcional ([ADR 0145](../../docs/adr/0145-chave-do-clickup-dentro-do-aplicativo.md)).
+
 - `dominio.ts`: regras puras de carga, deduplicação e agrupamento inicial das situações.
 - `contrato.ts`: formatos de consulta e da tarefa recebida.
 - `servidor.ts`: descoberta, escolha, fila e projeção de origem. Uma página é gravada por transação; a última substitui a cópia confirmada. Geração, conexão e identificador da carga são conferidos antes de publicar. Uma espera do provedor agenda a próxima tentativa sem consumir as tentativas de erro.

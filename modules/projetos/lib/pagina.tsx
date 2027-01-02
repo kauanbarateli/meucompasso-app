@@ -19,11 +19,12 @@ import {
   useProjeto,
 } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
-import { usePortaDaCapa } from "./imagem.tsx";
+import { useArmazenamentoDaCapa, usePortaDaCapa } from "./imagem.tsx";
 import { ItensLigados } from "./itens.tsx";
 import { JanelaDaCapa } from "./janela-da-capa.tsx";
 import { JanelaDeExclusao, JanelaDeLigar, JanelaDeNovaTarefa, JanelaDoNome } from "./janelas.tsx";
 import { LinhaDeTarefa } from "./linhas.tsx";
+import { useProjetosNoMac } from "./no-mac.tsx";
 import { AvisoDeFalha, classeDaCor, FrenteDaPasta } from "./pecas.tsx";
 import { diaPorExtenso } from "./textos.ts";
 import { useAcoesDaTarefa } from "./usar-tarefas.ts";
@@ -50,9 +51,11 @@ export function PaginaDoProjeto({
   const exibido = lido ?? (janelaAberta && ultimo.current?.id === id ? ultimo.current.lido : lido);
   const titulo = useRef<HTMLHeadingElement>(null);
   const carregado = Boolean(lido);
+  const foco = useProjetosNoMac()?.foco;
   useEffect(() => {
-    if (carregado) titulo.current?.focus();
-  }, [carregado]);
+    if (carregado && (!foco || !document.activeElement?.closest(".projetos")))
+      titulo.current?.focus();
+  }, [carregado, foco]);
   if (!janelaAberta && (erro === "ausente" || lido === null))
     return (
       <TelaEstado
@@ -108,15 +111,7 @@ function Aberto({
   proporCurso?: ((id: string, nome: string) => void) | undefined;
 }) {
   const { projeto, tarefas, semProjeto, hoje } = lido;
-  const perfil = useConsulta<{ name: string }>("perfilDaConta", {
-    validade: 60_000,
-    mudaComDia: false,
-  });
-  const conta = useConsulta<{ nome: string }>("minhaConta", {
-    validade: 60_000,
-    mudaComDia: false,
-  });
-  const responsavel = perfil.dados?.name ?? conta.dados?.nome;
+  const local = useProjetosNoMac();
   const janela = useJanelaAberta<{ de: Janela; acionador: HTMLElement }>();
   const abrir = (de: Janela) => (evento: { currentTarget: HTMLElement }) => {
     aoMudarJanela(true);
@@ -125,6 +120,7 @@ function Aberto({
   const { concluir, desligar, enviando, falha } = useAcoesDaTarefa(reler);
   const arquivo = useEnvio();
   const portaDaCapa = usePortaDaCapa();
+  const haArmazenamento = useArmazenamentoDaCapa();
   async function removerCapa() {
     const mudancas = {
       cover_id: { seen: projeto.capa_id, next: null },
@@ -157,9 +153,14 @@ function Aberto({
           <h1 ref={titulo} tabIndex={-1}>
             {projeto.nome}
           </h1>
-          <p>Projetos</p>
+          {!local && <p>Projetos</p>}
         </div>
         <AcaoDoCabecalho />
+        {local?.retorno && (
+          <Botao variante="texto" onClick={local.retorno.voltar}>
+            {local.retorno.rotulo}
+          </Botao>
+        )}
         {!projeto.arquivado && (
           <Botao onClick={abrir("nova")}>
             <Icone nome="mais" tamanho={16} />
@@ -171,7 +172,7 @@ function Aberto({
       <div className="projetos-pagina">
         <section className="bloco projetos-resumo" aria-label="Resumo do projeto">
           <Botao variante="texto" className="projetos-voltar" onClick={voltar}>
-            ‹ Todos os projetos
+            {local ? "Todos os projetos" : "‹ Todos os projetos"}
           </Botao>
           <div
             className={`projetos-pasta projetos-pasta--resumo ${classeDaCor(projeto.id)}`}
@@ -179,42 +180,39 @@ function Aberto({
           >
             <FrenteDaPasta projeto={projeto} />
           </div>
-          {projeto.descricao && <p className="projetos-descricao">{projeto.descricao}</p>}
-          {canceladas && <p className="projetos-nota">{canceladas}</p>}
-          {projeto.arquivado && <p role="status">Arquivado. As tarefas continuam onde estão.</p>}
-          <dl className="projetos-datas">
-            <dt>Início</dt>
-            <dd>{diaPorExtenso(projeto.inicio)}</dd>
-            <dt>Próxima entrega</dt>
-            <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
-            {responsavel && (
-              <>
-                <dt>Responsável</dt>
-                <dd>{responsavel}</dd>
-              </>
-            )}
-          </dl>
+          <div className="projetos-detalhes">
+            {projeto.descricao && <p className="projetos-descricao">{projeto.descricao}</p>}
+            {canceladas && <p className="projetos-nota">{canceladas}</p>}
+            {projeto.arquivado && <p role="status">Arquivado. As tarefas continuam onde estão.</p>}
+            <dl className="projetos-datas">
+              <dt>Início</dt>
+              <dd>{diaPorExtenso(projeto.inicio)}</dd>
+              <dt>Próxima entrega</dt>
+              <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
+              {!local && <Responsavel />}
+            </dl>
+          </div>
           <div className="projetos-acoes">
-            {!projeto.arquivado && (
+            {!projeto.arquivado && (local || haArmazenamento) && (
               <Botao
                 variante="suave"
                 onClick={abrir("capa")}
-                disabled={!portaDaCapa || arquivo.enviando}
+                disabled={(!local && !portaDaCapa) || arquivo.enviando}
               >
                 Escolher capa
               </Botao>
             )}
-            {!projeto.arquivado && projeto.capa_id && (
+            {!local && !projeto.arquivado && projeto.capa_id && (
               <Botao
                 variante="texto"
                 onClick={() => void removerCapa()}
                 disabled={arquivo.enviando}
               >
-                Remover capa
+                {projeto.cena ? "Remover foto guardada" : "Remover capa"}
               </Botao>
             )}
             <Botao variante="suave" onClick={abrir("nome")}>
-              Renomear
+              Editar projeto
             </Botao>
             <Botao variante="suave" disabled={arquivo.enviando} onClick={() => void arquivar()}>
               {projeto.arquivado ? "Desarquivar" : "Arquivar"}
@@ -268,8 +266,10 @@ function Aberto({
         </div>
       </div>
 
-      {lido.indisponiveis?.includes("clickup") && <p role="status">ClickUp indisponível</p>}
-      <HistoricoDeDelegacoes key={projeto.id} projeto={projeto.id} Retorno={Retorno} />
+      {!local && lido.indisponiveis?.includes("clickup") && (
+        <p role="status">ClickUp indisponível</p>
+      )}
+      {!local && <HistoricoDeDelegacoes key={projeto.id} projeto={projeto.id} Retorno={Retorno} />}
       {janela.montar((aberta, fechar) => {
         const encerrar = () => {
           fechar();
@@ -392,4 +392,22 @@ function HistoricoDeDelegacoes({
       )}
     </Bloco>
   );
+}
+
+function Responsavel() {
+  const perfil = useConsulta<{ name: string }>("perfilDaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+  });
+  const conta = useConsulta<{ nome: string }>("minhaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+  });
+  const responsavel = perfil.dados?.name ?? conta.dados?.nome;
+  return responsavel ? (
+    <>
+      <dt>Responsável</dt>
+      <dd>{responsavel}</dd>
+    </>
+  ) : null;
 }

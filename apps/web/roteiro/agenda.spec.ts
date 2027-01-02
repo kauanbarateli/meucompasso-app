@@ -175,13 +175,25 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   }
 
   await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible();
+  // MS-34: o espaço que antes era só da grade agora inclui a coluna de calendários.
+  const lateral = await page.getByRole("complementary", { name: "Calendários" }).boundingBox();
   const caixaDaGrade = await grade.boundingBox();
-  expect(Math.abs((caixaDaGrade?.x ?? 0) - (96 + 34))).toBeLessThanOrEqual(1);
-  expect(Math.abs((caixaDaGrade?.width ?? 0) - (1440 - 96 - 2 * 34))).toBeLessThanOrEqual(1);
+  if (!lateral || !caixaDaGrade) throw new Error("Calendários ou grade sem dimensões.");
+  const margem = 32;
+  const recuo = 16 + 1; // preenchimento e borda do painel
+  const inicio = 96 + margem;
+  const coluna = 278;
+  const espaco = 16;
+  const largura = 1440 - inicio - margem - coluna - espaco - 2 * recuo;
+  expect(Math.abs(lateral.x - inicio)).toBeLessThanOrEqual(1);
+  expect(Math.abs(lateral.width - coluna)).toBeLessThanOrEqual(1);
+  expect(Math.abs(caixaDaGrade.x - (inicio + coluna + espaco + recuo))).toBeLessThanOrEqual(1);
+  expect(Math.abs(caixaDaGrade.width - largura)).toBeLessThanOrEqual(1);
+  expect(lateral.x + lateral.width).toBeLessThanOrEqual(caixaDaGrade.x);
   const novoEvento = await page
     .getByRole("button", { name: "Novo evento", exact: true })
     .boundingBox();
-  expect(novoEvento?.width).toBe(177);
+  expect(novoEvento?.width).toBe(142);
   await capturar("semana-vazia");
   const compromissos = [
     { titulo: "Planejamento", hora: "09:00", categoria: "meetings" },
@@ -249,7 +261,14 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
     await expect(grade).toBeHidden();
     const dias = page.getByRole("region", { name: "Compromissos por dia" });
     await expect(dias).toBeVisible();
-    await dias.getByRole("button", { name: /^Segunda-feira/ }).click();
+    await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
+    await expect(dias.getByRole("button", { name: /Oficina tipográfica/ })).toHaveCount(2);
+    const calendarios = page.getByRole("button", { name: "Calendários" });
+    await calendarios.click();
+    const segunda = page.getByRole("button", { name: /^Segunda-feira/ });
+    await segunda.click();
+    await expect(segunda).toHaveAttribute("aria-pressed", "true");
+    await calendarios.click();
     await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       largura,
@@ -465,6 +484,9 @@ test("após conflito, a semana relê o horário antes de a pessoa reabrir o comp
   );
   await editar.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(editar.getByRole("alert")).toContainText("mudou em outro aparelho");
+  const comparar = editar.getByRole("region", { name: "Comparar alterações" });
+  await expect(comparar.locator("dd")).toHaveText([/10:00/, /15:00/, /11:00/]);
+  await expect(editar.getByLabel("Horário", { exact: true })).toHaveValue("11:00");
   await esperarBotoesLivres(editar);
   await capturarVariantes(
     page,
@@ -591,6 +613,8 @@ test("mover pela grade antiga preserva o horário do outro aparelho e mostra o h
   await mover.getByRole("button", { name: "Mover compromisso" }).click();
   await expect(mover.getByRole("alert")).toContainText("O horário mudou");
   await expect(horario).toHaveValue("15:00");
+  const comparar = mover.getByRole("region", { name: "Comparar alterações" });
+  await expect(comparar.locator("dd")).toHaveText([/10:00/, /15:00/, /10:15/]);
   await mover.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Ronda compartilhada, 15:00/ })).toBeVisible();
   await expect(antigo).toHaveCount(0);
@@ -721,6 +745,7 @@ test("após conflito e falha ao reler o detalhe, Escape fecha a janela", async (
   await page.route("**/api/v1/consultas/detalheDoEvento*", (rota) => rota.abort());
   await mover.getByRole("button", { name: "Mover compromisso" }).click();
   await expect(mover.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+  await expect(mover.getByRole("region", { name: "Comparar alterações" })).toContainText("11:30");
   await page.keyboard.press("Escape");
   await expect(mover).toBeHidden();
 });
@@ -820,4 +845,95 @@ test("a leitura da semana não desloca o sino nem o botão de novo evento", asyn
     liberar();
     await page.unrouteAll({ behavior: "wait" });
   }
+});
+
+test("o mês acompanha a criação, mudança de semana e exclusão pelo serviço", async ({
+  app,
+  page,
+  casca,
+}) => {
+  test.skip(casca !== "next", "o mês inteiro é uma consulta do serviço");
+  await app.abrir("America/Sao_Paulo");
+  await page.goto("/agenda?semana=2026-04-20");
+  const botao = (name: string) => page.getByRole("button", { name, exact: true });
+  const mes = page.getByRole("region", { name: "Calendário mensal" });
+  const dia = (data: string) => mes.locator(`button:has(time[datetime="${data}"])`);
+  const lista = page.locator(".agenda-resumo-do-mes");
+  await botao("Mês").click();
+  await expect(dia("2026-04-08")).toHaveAccessibleName(/0 compromissos/);
+  await botao("Novo evento").click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Oficina de desenho");
+  await nova.getByLabel("Data", { exact: true }).fill("2026-04-08");
+  await botao("Salvar compromisso").click();
+  await expect(dia("2026-04-08")).toContainText("Oficina de desenho");
+  await dia("2026-04-08").click();
+  await lista.getByRole("button", { name: /^Oficina de desenho/ }).click();
+  const editar = page.getByRole("dialog", { name: "Editar evento" });
+  await editar.getByLabel("Título", { exact: true }).fill("Oficina de pintura");
+  await editar.getByLabel("Data", { exact: true }).fill("2026-04-27");
+  await botao("Salvar compromisso").click();
+  await expect(dia("2026-04-27")).toContainText("Oficina de pintura");
+  await expect(dia("2026-04-08")).toHaveAccessibleName(/0 compromissos/);
+  await botao("Próximo mês").click();
+  await expect(dia("2026-05-25")).toHaveAccessibleName(/0 compromissos/);
+  await botao("Mês anterior").click();
+  await expect(dia("2026-04-27")).toContainText("Oficina de pintura");
+  await dia("2026-04-27").click();
+  await lista.getByRole("button", { name: /^Oficina de pintura/ }).click();
+  await editar.getByRole("button", { name: "Excluir", exact: true }).click();
+  await botao("Excluir compromisso").click();
+  await expect(editar).toBeHidden();
+  await expect(dia("2026-04-27")).toHaveAccessibleName(/0 compromissos/);
+  await dia("2026-04-08").click();
+  await expect(dia("2026-04-08")).toHaveAttribute("aria-pressed", "true");
+  await expect(dia("2026-04-27")).toHaveAccessibleName(/0 compromissos/);
+});
+
+test("durante a leitura do mês não presume dias livres e ignora blocos restritos", async ({
+  app,
+  page,
+  casca,
+}) => {
+  test.skip(casca !== "next", "o mês inteiro é uma consulta do serviço");
+  await app.abrir();
+  const ocupado = (data: string) => ({
+    busy: true,
+    starts_at: `${data}T12:00:00.000Z`,
+    ends_at: `${data}T12:30:00.000Z`,
+  });
+  await page.route("**/api/v1/consultas/semanaDaAgenda*", async (rota) => {
+    const response = await rota.fetch();
+    const json = await response.json();
+    json.data.occurrences.push(ocupado("2026-04-20"));
+    await rota.fulfill({ response, json });
+  });
+  let liberar!: () => void;
+  const espera = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  await page.route("**/api/v1/consultas/mesDaAgenda*", async (rota) => {
+    const response = await rota.fetch();
+    const json = await response.json();
+    json.data.mes.occurrences.push(ocupado("2026-04-08"));
+    await espera;
+    await rota.fulfill({ response, json });
+  });
+  const mes = page.getByRole("region", { name: "Calendário mensal" });
+  const outroDia = mes.getByRole("button", { name: /, 8 de abril/ });
+  try {
+    await page.goto("/agenda?semana=2026-04-20");
+    await page.getByRole("button", { name: "Mês", exact: true }).click();
+    await expect(outroDia).toHaveAccessibleName(/Sem dados/);
+    await expect(outroDia).not.toHaveAccessibleName(/0 compromissos/);
+    await expect(outroDia).toContainText("—");
+  } finally {
+    liberar();
+  }
+  await expect(outroDia).toHaveAccessibleName(/0 compromissos/);
+  await expect(mes.getByRole("button", { name: /, 20 de abril/ })).toHaveAccessibleName(
+    /0 compromissos/,
+  );
+  await expect(mes).not.toContainText("Ocupado");
+  await expect(page.locator(".agenda-resumo-do-mes")).not.toContainText("Ocupado");
 });

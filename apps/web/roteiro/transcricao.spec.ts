@@ -734,11 +734,26 @@ test("o detalhe da tarefa mostra o dia da reunião no fuso da conta", async ({
   ).toBeVisible();
 });
 
-test("desfaz uma tarefa da regra e a sugestão volta à reunião", async ({ app, casca, page }) => {
+test("Ajustes não consulta nem oferece regras pessoais", async ({ app, page }) => {
+  let consultas = 0;
+  page.on("request", (pedido) => {
+    if (pedido.url().includes("/consultas/regrasPessoais")) consultas++;
+  });
   await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
+  await expect(page.getByRole("heading", { name: "Ações propostas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Regras pessoais" })).toHaveCount(0);
+  expect(consultas).toBe(0);
+});
+
+test("desfaz uma tarefa da regra e a sugestão volta à reunião", async ({ casca, page }) => {
+  test.skip(casca !== "memoria", "O editor só existe na montagem de prova.");
+  await page.goto("/?secoesDeProva=1");
   await preparar(page, casca);
   const servico = await prepararSugestoes(page, casca);
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/regras-de-prova"]').click();
   await expect(page.getByRole("heading", { name: "Regras pessoais" })).toBeVisible();
   await page.getByText("Histórico", { exact: true }).click();
   await page.getByRole("button", { name: "Desfazer", exact: true }).click();
@@ -823,12 +838,15 @@ test("rascunho da fala resiste à virtualização na reunião longa", async ({ a
   await expect(fala.getByLabel("Título da tarefa")).toHaveValue("Título após a rolagem");
 });
 
-test("regra pessoal conserva a escrita quando a consulta falha", async ({ app, casca, page }) => {
-  test.skip(casca !== "next", "A falha da consulta é simulada pelo serviço de prova.");
-  const regras = {
-    daily_limit: 5,
-    rules: [],
-    models: [
+test("regra pessoal conserva a escrita quando a consulta falha", async ({ casca, page }) => {
+  test.skip(casca !== "memoria", "O editor só existe na montagem de prova.");
+  await page.goto("/?secoesDeProva=1");
+  await prepararSugestoes(page, casca);
+  await page.evaluate(() => {
+    const regras = window.memoria.sugestoesDeProva?.regras;
+    if (!regras) throw new Error("Falta a regra de prova.");
+    regras.rules = [];
+    regras.models = [
       {
         name: "reuniao",
         title: "Registrar promessas",
@@ -837,27 +855,23 @@ test("regra pessoal conserva a escrita quando a consulta falha", async ({ app, c
         calendars: [{ id: "calendario-sintetico", name: "Calendário sintético" }],
         examples: [],
       },
-    ],
-  };
-  let falhar = false;
-  await page.route("**/api/v1/consultas/regrasPessoais", (rota) =>
-    falhar
-      ? rota.fulfill({
-          status: 503,
-          json: { error: { code: "indisponivel", message: "Indisponível." } },
-        })
-      : rota.fulfill({ json: { data: regras } }),
-  );
-  await app.abrir();
+    ];
+  });
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/regras-de-prova"]').click();
   await page.getByLabel("Calendário", { exact: true }).selectOption("calendario-sintetico");
   await page.getByLabel("Como seu nome aparece nas reuniões").fill("Pessoa sintética");
   await page.getByRole("checkbox", { name: "Só o que tiver prazo" }).check();
   await page.getByRole("link", { name: "Tarefas", exact: true }).first().click();
-  falhar = true;
+  await page.evaluate(() => {
+    window.memoria.falhaDasRegras = true;
+  });
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/regras-de-prova"]').click();
   await expect(page.getByText("Não foi possível carregar as regras.")).toBeVisible();
-  falhar = false;
+  await page.evaluate(() => {
+    window.memoria.falhaDasRegras = false;
+  });
   await page.getByRole("button", { name: "Tentar de novo" }).last().click();
   await expect(page.getByLabel("Calendário", { exact: true })).toHaveValue("calendario-sintetico");
   await expect(page.getByLabel("Como seu nome aparece nas reuniões")).toHaveValue(

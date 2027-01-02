@@ -262,7 +262,7 @@ test("mantém o livro visível enquanto atualiza após o segundo cadastro", asyn
     await cadastro.getByRole("button", { name: "Adicionar ao painel" }).click();
     await expect(cadastro).toBeHidden();
     await expect(page.getByText("Página 84 de 240")).toBeVisible();
-    await expect(page.getByText("Adicione um livro para acompanhar sua leitura.")).toHaveCount(0);
+    await expect(page.getByText("Nenhum livro na estante.")).toHaveCount(0);
   } finally {
     liberar();
   }

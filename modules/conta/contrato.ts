@@ -1,6 +1,7 @@
 /** O que o cadastro e a consulta aceitam. A regra da senha é do domínio: aqui só o tamanho. */
 import { z } from "zod";
 import {
+  cenasDoTopo,
   destinosDoMenu,
   enderecoDoAtalho,
   escolhasDoTopo,
@@ -90,9 +91,14 @@ export const respostaFusoDaConta = z
 
 /** A resposta da própria conta é validada antes de chegar à interface. */
 export const respostaMinhaConta = z.object({
+  // Vazio só no app local, antes de a pessoa escrever o nome: o serviço sempre tem um.
   nome: z
     .string()
-    .refine((nome) => nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
+    .refine(
+      (nome) =>
+        nome === "" ||
+        (nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
+    ),
   email: z.email().max(LIMITES.email).nullable(),
   emailConfirmado: z.boolean(),
   trocaEmailPendente: z.boolean(),
@@ -178,7 +184,8 @@ export const alteracaoDoPerfil = z
 export const respostaDoPerfil = z.strictObject({
   id: z.uuid(),
   version: z.number().int().positive(),
-  name: nomeDoPerfil,
+  // Vazio só no app local, antes de a pessoa escrever o nome.
+  name: nomeDoPerfil.or(z.literal("")),
   preferred_name: nomeDoPerfil.nullable(),
   email: z.email().max(LIMITES.email).nullable(),
   fuso: z.string().min(1),
@@ -213,15 +220,16 @@ export const respostaDaCapaDeAntes = z.strictObject({
 export const respostaDaCapa = respostaDaCapaDeAntes
   .extend({
     choice: z.enum(escolhasDoTopo).optional(),
+    scene: z.enum(cenasDoTopo).optional(),
     photo: capaDoPainel.extend({ image_id: z.uuid() }).nullable().optional(),
     photo_available: z.boolean().optional(),
   })
-  .transform(({ choice, photo, photo_available, ...resto }) => {
+  .transform(({ choice, scene, photo, photo_available, ...resto }) => {
     const { image_id, focus_x, focus_y } = resto.cover;
     const foto = photo !== undefined ? photo : image_id ? { image_id, focus_x, focus_y } : null;
     return {
       ...resto,
-      choice: choice ?? (foto ? ("foto_propria" as const) : ("gravura_1" as const)),
+      choice: scene ?? choice ?? (foto ? ("foto_propria" as const) : ("gravura_1" as const)),
       photo: foto,
       photo_available: photo_available ?? foto !== null,
     };
@@ -242,6 +250,23 @@ export const respostaDosAgentes = z.strictObject({
   ),
 });
 export type AgenteNaTela = z.infer<typeof respostaDosAgentes>["agents"][number];
+
+/** Os aparelhos com o app instalado, o atual primeiro (MS-60). */
+export const respostaDosAparelhos = z.strictObject({
+  devices: z.array(
+    z.strictObject({
+      id: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      client_id: z.string(),
+      name: z.string(),
+      app_version: z.string(),
+      created_at: z.string(),
+      last_contact_at: z.string(),
+      access_expired: z.boolean(),
+      current: z.boolean(),
+    }),
+  ),
+});
+export type AparelhoNaTela = z.infer<typeof respostaDosAparelhos>["devices"][number];
 
 /** Progresso pertence à conta e usa os mesmos identificadores em todas as cascas. */
 export const etapaDoOnboarding = z.enum([

@@ -1,14 +1,26 @@
 import Foundation
 
-/// O projeto que recebe a capa, como a tela o via: o app troca por comando, e conflito recusa.
-public struct CapaDoProjeto: Sendable, Equatable {
+/// O projeto ou o livro que recebe a capa, como a tela o via: o app troca pelo comando dele, e
+/// conflito recusa.
+public struct DonoDaCapa: Sendable, Equatable {
+    public enum Tipo: Sendable, Equatable {
+        case projeto, livro
+
+        public var finalidade: String { self == .projeto ? "capa_projeto" : "capa_livro" }
+        /// Onde o pedido da página leva o dono, e os nomes das duas colunas dele.
+        var chave: String { self == .projeto ? "project" : "book" }
+        public var campoDaCapa: String { self == .projeto ? "cover_id" : "photo_id" }
+        public var campoDaPendencia: String { self == .projeto ? "pending_cover_id" : "pending_photo_id" }
+    }
+
+    public let tipo: Tipo
     public let id: UUID
     public let versao: Int
     public let capa: UUID?
     public let pendente: UUID?
 
-    public init(id: UUID, versao: Int, capa: UUID?, pendente: UUID?) {
-        (self.id, self.versao, self.capa, self.pendente) = (id, versao, capa, pendente)
+    public init(tipo: Tipo, id: UUID, versao: Int, capa: UUID?, pendente: UUID?) {
+        (self.tipo, self.id, self.versao, self.capa, self.pendente) = (tipo, id, versao, capa, pendente)
     }
 }
 
@@ -18,23 +30,24 @@ public enum PedidoDoDrive: Sendable, Equatable {
     case lerImagem(UUID)
     case descartarImagem(UUID)
     case recortarImagem(selecao: UUID, x: Double, y: Double, largura: Double, altura: Double, finalidade: String,
-        projeto: CapaDoProjeto? = nil)
+        dono: DonoDaCapa? = nil)
     case iniciar(selecao: UUID, pasta: UUID?, item: UUID?, nome: String?)
     case repetir(transferencia: UUID, nome: String?)
     case estado(UUID)
     case cancelar(UUID)
     case abrir(UUID)
 
-    private static func capaDoProjeto(_ valor: Any?) -> CapaDoProjeto? {
-        guard let campos = valor as? [String: Any], Set(campos.keys) == ["id", "version", "cover_id", "pending_cover_id"],
-            let projeto = id(campos["id"]),
+    private static func donoDaCapa(_ valor: Any?, _ tipo: DonoDaCapa.Tipo) -> DonoDaCapa? {
+        let (capa, pendencia) = (tipo.campoDaCapa, tipo.campoDaPendencia)
+        guard let campos = valor as? [String: Any], Set(campos.keys) == ["id", "version", capa, pendencia],
+            let dono = id(campos["id"]),
             let versao = campos["version"] as? NSNumber, CFGetTypeID(versao) != CFBooleanGetTypeID(),
             versao.doubleValue == Double(versao.intValue), versao.intValue >= 1,
-            campos["cover_id"] is NSNull || id(campos["cover_id"]) != nil,
-            campos["pending_cover_id"] is NSNull || id(campos["pending_cover_id"]) != nil
+            campos[capa] is NSNull || id(campos[capa]) != nil,
+            campos[pendencia] is NSNull || id(campos[pendencia]) != nil
         else { return nil }
-        return CapaDoProjeto(id: projeto, versao: versao.intValue, capa: id(campos["cover_id"]),
-            pendente: id(campos["pending_cover_id"]))
+        return DonoDaCapa(tipo: tipo, id: dono, versao: versao.intValue, capa: id(campos[capa]),
+            pendente: id(campos[pendencia]))
     }
 
     static let tipos: Set<String> = [
@@ -69,21 +82,22 @@ public enum PedidoDoDrive: Sendable, Equatable {
                     n.doubleValue.isFinite else { return nil }
                 return n.doubleValue
             }
-            guard so("selection_id", "x", "y", "width", "height", "purpose", "project"),
+            guard so("selection_id", "x", "y", "width", "height", "purpose", "project", "book"),
                 let selecao = id(corpo["selection_id"]),
                 let x = numero("x"), let y = numero("y"), let largura = numero("width"),
                 let altura = numero("height"), x >= 0, y >= 0, largura > 0, altura > 0,
                 x + largura <= 1, y + altura <= 1,
-                let finalidade = corpo["purpose"] as? String, ["foto_perfil", "capa_painel", "capa_projeto"].contains(finalidade),
-                (finalidade == "capa_projeto") == (corpo["project"] != nil)
+                let finalidade = corpo["purpose"] as? String,
+                ["foto_perfil", "capa_painel", "capa_projeto", "capa_livro"].contains(finalidade),
+                [DonoDaCapa.Tipo.projeto, .livro].allSatisfy({ (finalidade == $0.finalidade) == (corpo[$0.chave] != nil) })
             else { throw recusa }
-            var projeto: CapaDoProjeto?
-            if finalidade == "capa_projeto" {
-                projeto = capaDoProjeto(corpo["project"])
-                guard projeto != nil else { throw recusa }
+            var dono: DonoDaCapa?
+            if let tipo = [DonoDaCapa.Tipo.projeto, .livro].first(where: { $0.finalidade == finalidade }) {
+                dono = donoDaCapa(corpo[tipo.chave], tipo)
+                guard dono != nil else { throw recusa }
             }
             return .recortarImagem(selecao: selecao, x: x, y: y, largura: largura, altura: altura, finalidade: finalidade,
-                projeto: projeto)
+                dono: dono)
         case "escolherArquivos":
             guard so("multiple"), let varias = corpo["multiple"] as? NSNumber,
                 CFGetTypeID(varias) == CFBooleanGetTypeID()

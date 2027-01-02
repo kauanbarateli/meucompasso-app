@@ -53,19 +53,33 @@
   max-width: 334px;
   min-width: 0;
 }
-.projetos-cartoes > li > .selecao {
+/* A borda esquerda da capa começa a 12%. Os controles ficam nas laterais,
+   fora das folhas e do desenho central, mesmo com descrição abaixo da pasta. */
+.projetos-cartoes .menu-contexto > :is(.selecao, .botao) {
   position: absolute;
   z-index: 4;
-  inset-block-start: var(--mc-space-8);
-  inset-inline-start: var(--mc-space-8);
-}
-.projetos-cartoes > li > .menu-contexto > .botao {
-  position: absolute;
+  inset-block-start: calc(12% + var(--mc-space-8));
+  display: grid;
+  place-items: center;
+  width: var(--mc-size-40);
+  min-height: var(--mc-size-40);
   background: var(--mc-superficie-painel);
   color: var(--mc-texto-principal);
-  z-index: 4;
-  inset-block-start: var(--mc-space-8);
+  border-radius: var(--mc-radius-10);
+  cursor: pointer;
+}
+.projetos-cartoes .menu-contexto > .selecao {
+  inset-inline-start: var(--mc-space-8);
+}
+.projetos-cartoes .menu-contexto > .botao {
   inset-inline-end: var(--mc-space-8);
+}
+.projetos-cartoes .menu-contexto-lista {
+  inset-block-start: calc(12% + var(--mc-size-40) + var(--mc-space-12));
+  inset-inline-end: var(--mc-space-8);
+}
+.projetos-cartoes .menu-contexto-lista .botao {
+  justify-content: flex-start;
 }
 /* Botão, folhas e seta são controles irmãos, sem um botão dentro de outro. */
 .projetos-cartao {
@@ -190,6 +204,13 @@
   gap: var(--mc-space-12);
 }
 
+/* A ação Restaurar fica antes da faixa que Capturar ocupa no canto da janela. */
+@media (width > 1000px) {
+  body:has(.captura-flutuante) .projetos-restauraveis {
+    padding-inline-end: calc(var(--mc-space-64) + var(--mc-space-32));
+  }
+}
+
 .projetos-arquivados li > .botao--texto {
   min-width: 0;
   max-width: 100%;
@@ -212,6 +233,13 @@
   display: grid;
   justify-items: center;
   gap: var(--mc-space-12);
+}
+.projetos-detalhes {
+  display: grid;
+  gap: var(--mc-space-12);
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .projetos-resumo .projetos-voltar {
   justify-self: start;
@@ -308,6 +336,25 @@
 .projetos-item a.projetos-linha-titulo {
   text-decoration: none;
 }
+.projetos-material {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  align-items: center;
+  gap: inherit;
+  padding-block: var(--mc-space-8);
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-texto-principal);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.projetos-material:is(:hover, :focus-visible) {
+  background: var(--mc-superficie-botao);
+}
+.projetos-material:active {
+  background: var(--mc-acao-suave);
+}
 .projetos-item-ausente {
   color: var(--mc-texto-apoio);
   font: var(--mc-type-linha-forte);
@@ -358,6 +405,25 @@
 @media (max-width: 1199px) {
   .projetos-pagina {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Abaixo da navegação lateral, a barra inferior ocupa parte da janela baixa.
+   Encosta a ficha na pasta e reserva a largura inteira para as ações. */
+@media (720px <= width < 1200px) and (height <= 740px) {
+  .projetos-resumo {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+    align-items: center;
+    column-gap: var(--mc-space-24);
+  }
+  .projetos-resumo .projetos-pasta {
+    max-width: 184px;
+  }
+  .projetos-resumo :is(.projetos-voltar, .projetos-acoes, .erro) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .projetos-resumo .projetos-acoes button {
+    scroll-margin-block-end: calc(var(--mc-space-64) + var(--mc-space-32));
   }
 }
 @media (width < 900px) {
@@ -699,4 +765,9 @@
   font: var(--mc-type-legenda);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.projetos-cartoes .menu-contexto:has(> .selecao input:checked) .projetos-pasta-frente::before {
+  background: var(--mc-superficie-selecao);
+  border-color: var(--mc-acao-horizonte);
 }

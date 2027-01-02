@@ -59,11 +59,9 @@ for (const largura of [320, 390, 719]) {
   test(`barra inferior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
-    // O nome no rodapé e o aviso são o que se mede, e chegam depois da primeira pintura.
+    // O nome no rodapé chega depois da primeira pintura.
     await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
-    ).toBeVisible();
+    await expect(page.locator(".aviso-estreito")).toHaveCount(0);
     const menu = page.locator("aside.menu");
     const principal = page.locator("main");
     const painel = page.getByRole("link", { name: "Painel", exact: true });
@@ -82,30 +80,28 @@ for (const largura of [320, 390, 719]) {
     expect(p).not.toBeNull();
     expect(t).not.toBeNull();
     expect(c).not.toBeNull();
-    expect(faixa?.width).toBe(Math.min(450, largura - 20));
+    const assistente = await page.locator(".assistente-flutuante").boundingBox();
+    expect(assistente).not.toBeNull();
+    // A Cápsula reserva 52 px para o assistente e 8 px de intervalo.
+    expect(faixa?.width).toBe(Math.min(450, largura - 20 - 52 - 8));
+    expect(assistente?.x).toBeCloseTo((faixa?.x ?? 0) + (faixa?.width ?? 0) + 8, 0);
+    await page.locator(".assistente-flutuante").click({ trial: true });
     expect(conteudo?.y).toBe(0);
     expect(faixa?.y).toBeGreaterThan(780);
     expect(t?.x).toBeGreaterThan(p?.x ?? largura);
     expect(c?.x).toBeLessThan(p?.x ?? 0);
     const dimensoes = await page.evaluate(() => {
       const main = document.querySelector("main");
-      const aviso = [...document.querySelectorAll<HTMLElement>('[role="status"]')].find((el) =>
-        el.textContent?.includes("Esta janela é estreita"),
-      );
-      const texto = aviso?.querySelector("span");
-      if (!main || !texto) throw new Error("Conteúdo ou aviso ausente.");
+      if (!main) throw new Error("Conteúdo ausente.");
       return {
         janela: innerWidth,
         documento: document.documentElement.scrollWidth,
         largura: main.clientWidth,
         conteudo: main.scrollWidth,
-        alturaTexto: texto.getBoundingClientRect().height,
-        linha: parseFloat(getComputedStyle(texto).lineHeight),
       };
     });
     expect(dimensoes.documento).toBeLessThanOrEqual(dimensoes.janela);
     expect(dimensoes.conteudo).toBeLessThanOrEqual(dimensoes.largura);
-    expect(dimensoes.alturaTexto).toBeLessThanOrEqual(dimensoes.linha * 2 + 1);
     // O panorama usa margens de 16 px e, a 719 px, duas colunas separadas por 20 px.
     const cartao = page.locator(".panorama .tarefas-de-hoje");
     await expect(cartao).toBeVisible();
@@ -252,7 +248,7 @@ for (const tema of ["light", "dark"] as const) {
     }
     await page.keyboard.press("Escape");
     await expect(abrirMenu(page)).toBeFocused();
-    await page.goto("/ajustes");
+    await page.goto("/ajustes/areas");
     await expect(page.locator(".areas-linha").first()).toBeVisible();
     expect(await page.evaluate(larguraEQuemPassa)).toEqual({ largura: 320, passam: [] });
   });
@@ -305,7 +301,7 @@ test("bloco cheio em 320 mantém título, contador e ação dentro do cartão", 
 // Medir dos dois lados da troca de fonte, com o arquivo realmente preso na rede.
 for (const largura of [320, 390]) {
   for (const tema of ["light", "dark"] as const) {
-    test(`a fonte não move o aviso nem a página em ${largura} px · ${tema}`, async ({
+    test(`a fonte não move o cabeçalho do Painel em ${largura} px · ${tema}`, async ({
       page: primeira,
       app,
       casca,
@@ -334,16 +330,12 @@ for (const largura of [320, 390]) {
       });
       const medir = () =>
         page.evaluate(() => {
-          const aviso = document.querySelector(".aviso-estreito")?.getBoundingClientRect();
           const topo = document.querySelector(".painel-cabecalho")?.getBoundingClientRect();
-          if (!aviso || !topo) throw new Error("Falta o aviso ou o cabeçalho do Painel.");
-          return { altura: aviso.height, fim: aviso.bottom, inicio: topo.top };
+          if (!topo) throw new Error("Falta o cabeçalho do Painel.");
+          return { altura: topo.height, inicio: topo.top };
         });
       try {
         await page.goto("/", { waitUntil: "domcontentloaded" });
-        await expect(
-          page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
-        ).toBeVisible();
         await expect(page.locator(".painel-cabecalho")).toBeVisible();
         await expect.poll(() => fontes).toBeGreaterThan(0);
         await page.waitForFunction(() => document.fonts.status === "loading");
@@ -363,3 +355,28 @@ for (const largura of [320, 390]) {
     });
   }
 }
+
+test("a lista e as subpáginas de Ajustes rolam acima da Cápsula", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /Minha conta/i }).click();
+  const lista = page.locator(".ajustes-lista");
+  await expect(lista).toBeVisible();
+  for (const [width, height] of [
+    [900, 600],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const conferir = async () => {
+      const barra = await page.locator("aside.menu").boundingBox();
+      const conteudo = await page.locator("main").boundingBox();
+      expect((conteudo?.y ?? 0) + (conteudo?.height ?? height)).toBeLessThanOrEqual(barra?.y ?? 0);
+    };
+    await conferir();
+    const atalhos = lista.locator('a[href="/ajustes/atalhos"]');
+    await atalhos.press("Enter");
+    await expect(page.locator(".atalhos li").first()).toBeVisible();
+    await conferir();
+    await page.locator(".ajustes-voltar").press("Enter");
+    await expect(atalhos).toBeFocused();
+  }
+});

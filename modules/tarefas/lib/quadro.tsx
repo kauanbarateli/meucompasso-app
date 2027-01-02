@@ -23,6 +23,7 @@ import {
   situacaoDoMovimento,
   type Tarefa,
 } from "../dominio.ts";
+import { useSemConta } from "./sem-conta.tsx";
 import "./quadro.css";
 
 const colunas = {
@@ -569,6 +570,7 @@ function Cartao({
   acompanhar: (evento: PointerEvent<HTMLButtonElement>) => void;
   soltar: (evento: PointerEvent<HTMLButtonElement>, cancelar?: boolean) => void;
 }) {
+  const semConta = useSemConta();
   const concluida = coluna === "done";
   const motivoId = useId();
   return (
@@ -580,22 +582,25 @@ function Cartao({
         data-concluida={concluida || undefined}
         data-movendo={movendo || undefined}
       >
-        <div className="quadro-cartao-metadados">
-          {projeto ? (
-            <span>
-              <Icone nome="pasta" tamanho={16} />
-              {projeto}
-            </span>
-          ) : (
-            <span />
-          )}
-          <span>{tarefa.source?.name ?? "Pessoal"}</span>
-        </div>
+        {(!semConta || projeto) && (
+          <div className="quadro-cartao-metadados">
+            {projeto ? (
+              <span>
+                <Icone nome="pasta" tamanho={16} />
+                {projeto}
+              </span>
+            ) : (
+              <span />
+            )}
+            {!semConta && <span>{tarefa.source?.name ?? "Pessoal"}</span>}
+          </div>
+        )}
         <div className="quadro-cartao-topo">
           <span className="tarefas-selecionar">
             <Selecao
               somenteCaixa
               superficie="janela"
+              data-selecao-lote=""
               rotulo={`Selecionar ${tarefa.title}`}
               checked={selecao.escolhidos.has(tarefa.id)}
               onChange={() => {}}

@@ -18,7 +18,7 @@ test("abre o Cofre na casca e informa o tempo até a tela", async ({ page }, inf
       },
     });
   });
-  await page.goto("/");
+  await page.goto("/?cofre=vazio");
   await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
   const entrada = page.getByRole("link", { name: "Cofre", exact: true });
   await expect(entrada).toBeVisible();
@@ -30,6 +30,43 @@ test("abre o Cofre na casca e informa o tempo até a tela", async ({ page }, inf
   console.log(`Abertura do Cofre na casca: ${duracao} ms`);
   await expect(page).toHaveURL(/\/cofre$/);
 });
+
+for (const [caso, endereco] of [
+  ["fora da conta", "/"],
+  ["desativado pela pessoa", "/?desativado=cofre"],
+] as const) {
+  test(`com o Cofre ${caso}, o app não pede a situação dele`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const pedidos: string[] = [];
+      Object.assign(window, { pedidosDaPonte: pedidos });
+      let webkit: unknown;
+      Object.defineProperty(window, "webkit", {
+        configurable: true,
+        get: () => webkit,
+        set: (valor) => {
+          const ponte = valor.messageHandlers.ponte;
+          const enviar = ponte.postMessage.bind(ponte);
+          ponte.postMessage = (mensagem: unknown) => {
+            pedidos.push(JSON.stringify(mensagem));
+            return enviar(mensagem);
+          };
+          webkit = valor;
+        },
+      });
+    });
+    await page.goto(endereco);
+    await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+    await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Cofre", exact: true })).toHaveCount(0);
+    // Um pedido atrasado sairia depois de as áreas chegarem: dá tempo a ele.
+    await page.waitForTimeout(500);
+    const pedidos = await page.evaluate(
+      () => (window as unknown as { pedidosDaPonte: string[] }).pedidosDaPonte,
+    );
+    expect(pedidos.some((pedido) => pedido.includes("escolhasDeModulos"))).toBe(true);
+    expect(pedidos.filter((pedido) => pedido.includes("situacaoDoCofre"))).toEqual([]);
+  });
+}
 
 for (const [caso, local] of [
   ["com o serviço neste Mac", true],

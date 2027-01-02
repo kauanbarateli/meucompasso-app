@@ -51,6 +51,10 @@ const ATENDIDOS: {
     usos: {
       // O Drive usa a escolha nativa; os campos só existem no navegador.
       "modules/arquivos/interface.tsx": 2,
+      // Só a web monta o campo. No Mac, a porta da capa de livro abre o NSOpenPanel do Drive.
+      "modules/biblioteca/lib/escolha-de-capa.tsx": 1,
+      // Não é campo: o seletor dos controles do vídeo deixa de fora os de arquivo.
+      "modules/biblioteca/lib/video.tsx": 1,
       // Painel do sistema.
       "modules/financas/lib/janela-de-extrato.tsx": 1,
       // Só a web monta o campo. No Mac, recorteNativo.escolher chama o NSOpenPanel do Drive.
@@ -95,6 +99,8 @@ const ATENDIDOS: {
       "modules/agenda/lib/detalhe-externo.tsx": 1,
       "modules/arquivos/lib/pesquisa-gmail.tsx": 1,
       "modules/biblioteca/lib/janela.tsx": 1,
+      // Open Library, https: navegador padrão.
+      "modules/biblioteca/lib/escolha-de-capa.tsx": 1,
       // A página da chave, https: navegador padrão. No app o formulário da chave nem aparece.
       "modules/clickup/lib/ajuda-da-chave.tsx": 1,
       "modules/clickup/lib/busca-tela.tsx": 1,

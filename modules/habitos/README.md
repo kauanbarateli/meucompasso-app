@@ -30,10 +30,10 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 - Limite conhecido ([ADR 0031](../../docs/adr/0031-marca-de-habito-vale-o-ultimo-pedido.md)): um envio antigo que chegue depois da releitura ainda é aceito se o dia voltou ao valor que ele viu. A pessoa vê a marca e a desfaz com um clique.
   Saída estudada e não adotada: gastar o identificador antigo com outro conteúdo, para o atrasado cair em `conflito_de_recibo`.
 - "Novo hábito" e "Editar hábito" perguntam antes de descartar o que mudou; editar também pergunta ao pausar e arquivar.
-- No Painel só o dia de hoje muda. Os dias passados se marcam na tela Hábitos.
-- A marca se vê pela forma: marcado tem o check; hoje, o anel e o mais; passado sem marca, o menos; pausado, a pausa; o que não chegou fica vazio.
+- No Painel só o dia de hoje muda. Os quatro primeiros cartões ilustram a meta em quatro estágios. Um toque alterna a marca manual. Com origem exclusiva nos Estudos, apenas informa a origem. Os dias passados se marcam na tela Hábitos.
+- A marca se vê pela forma: marcado tem o check; hoje, o anel e o mais; passado sem marca, o menos; pausado, a pausa; o que não chegou fica vazio; o dia fora dos escolhidos tem o contorno tracejado.
 - O mês é uma grade: cada dia diz a data e quantos registros, e se percorre pelas setas. A cor nunca é o único sinal: o dia com marca traz o número.
-- O hábito nasce com o alvo. O ícone se escolhe na edição, entre alvo, passos, livro, formatura, broto e chama.
+- Novo hábito sugere um dos seis ícones pelo nome até a primeira escolha manual. Na edição, o ícone só muda por escolha explícita.
 - A rotina se ajusta pela largura do bloco, e não pela da janela. Abaixo de 700, cada hábito vira um grupo, com os sete dias numa linha; a tabela e a leitura continuam as mesmas, por isso os papéis vêm escritos.
 
 ## No Mac, sem internet ([ADR 0079](../../docs/adr/0079-habitos-sem-internet-no-mac.md))
@@ -46,7 +46,9 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 ## Regras da semana
 
 - A semana começa na segunda, para todas as contas. O dia é o do fuso da conta. O hoje da tela vem do relógio da casca até o MC14-02.
-- A meta é de 1 a 7 vezes e tem vigência por semana. Mudar vale da semana corrente, inteira, em diante. As passadas guardam a delas.
+- A meta é "vezes por semana", de 1 a 7, ou dias da semana escolhidos, em que o número é o de dias ([ADR 0146](../../docs/adr/0146-habitos-por-dia-da-semana.md)). Ela tem vigência por semana: mudar vale da semana corrente, inteira, em diante. As passadas guardam a delas.
+- Com dias escolhidos, a semana se cumpre com todos eles marcados. Marcar fora deles é permitido e conta como extra: não cumpre, não quebra e não entra no postal.
+- Hoje conta o hábito com dias só quando hoje é um deles, ou quando foi marcado.
 - Um dia conta uma vez.
 - Marca-se do dia de hoje para trás, até a segunda da semana em que o hábito nasceu. O futuro não se marca.
 - Com um dia parado e a meta por cumprir, a semana é pausada: não é falha nem sucesso. A meta já cumprida continua cumprida. Retomada na própria semana, ela segue em andamento até acabar.

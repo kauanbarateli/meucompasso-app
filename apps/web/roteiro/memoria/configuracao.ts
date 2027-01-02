@@ -97,6 +97,15 @@ export function comConfiguracaoSintetica(porta: PortaDeDados): PortaDeDados {
             modulos: [...outros, { ...outros[0], modulo: desativado, desativado: true }],
           };
         });
+      // Com Cofre no ensaio, a conta o tem na lista das áreas, como no serviço.
+      if (nome === "escolhasDeModulos" && cofre)
+        return porta.consultar(nome, parametros).then((valor) => {
+          const { modulos } = valor as { modulos: { modulo: string }[] };
+          return {
+            ...(valor as object),
+            modulos: [...modulos, { ...modulos[0], modulo: "cofre", nome: "Cofre" }],
+          };
+        });
       return porta.consultar(nome, parametros);
     },
     async enviar(operacao) {

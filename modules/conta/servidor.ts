@@ -25,6 +25,7 @@ import {
   escolhasDoTopo,
   FUSO_DE_RESERVA,
   formatosDoMenu,
+  nomesDasCenas,
   recusaDaSenha,
   regiaoConhecida,
 } from "./dominio.ts";
@@ -35,6 +36,7 @@ import {
   criarEncerrarAgente,
 } from "./lib/agentes-servidor.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
+import { aparelhosDaConta, desconectarOutrosAparelhos } from "./lib/aparelhos-servidor.ts";
 import { mudarAparencia } from "./lib/aparencia-servidor.ts";
 import {
   alterarCapaDoPainel,
@@ -227,6 +229,7 @@ export const contaNoServidor = {
       editarPerfil,
       salvarOnboarding,
       encerrarAgente: criarEncerrarAgente(),
+      desconectarOutrosAparelhos,
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
     },
@@ -234,6 +237,7 @@ export const contaNoServidor = {
       minhaConta,
       fusoDaConta,
       agentesConectados,
+      aparelhosDaConta,
       capaDoPainel: {
         soNoAplicativo: true,
         capacidadeDoAplicativo: "conta.ler",
@@ -353,6 +357,7 @@ export const contaNoServidor = {
               rotulo: "Imagem do topo do Painel",
               codigos: [...escolhasDoTopo],
               valores: {
+                ...nomesDasCenas,
                 gravura_1: "Gravura 1",
                 gravura_2: "Gravura 2",
                 sem_imagem: "Sem imagem",

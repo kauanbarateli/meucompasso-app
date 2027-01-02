@@ -7,12 +7,15 @@ import {
   diaCivilDe,
   type Fuso,
   type Instante,
+  instante,
   somarDias,
 } from "@app/base/tempo";
 import { selecionarPrioridadesDoDia } from "@app/painel/dominio";
 
 export const SITUACOES = ["open", "in_progress", "paused", "done", "cancelled"] as const;
 export type Situacao = (typeof SITUACOES)[number];
+/** As que ainda pedem atenção. */
+export const SITUACOES_ABERTAS: readonly Situacao[] = ["open", "in_progress", "paused"];
 export type AcaoDaTarefa = "iniciar" | "pausar" | "cancelar" | "concluir" | "reabrir";
 
 /** As mudanças de situação são explícitas; uma passagem inválida não muda o registro. */
@@ -24,6 +27,30 @@ export function transicaoDaTarefa(situacao: Situacao, acao: AcaoDaTarefa): Situa
   if (acao === "concluir" && ativa) return "done";
   if (acao === "reabrir" && (situacao === "done" || situacao === "cancelled")) return "open";
   return null;
+}
+
+/** Quem já está no destino passa: repetir o pedido não é erro. */
+export function recusaDaSituacao(
+  atual: Situacao | undefined,
+  acao: AcaoDaTarefa,
+  destino: Situacao,
+) {
+  if (!atual || atual === destino || transicaoDaTarefa(atual, acao) === destino) return null;
+  return { code: "situacao_invalida", message: "Essa mudança de situação não está disponível." };
+}
+
+/** A data da conclusão é a da primeira vez que a tarefa ficou concluída, e some ao reabrir. */
+export function conclusaoDaTarefa(
+  anterior: Instante | null,
+  situacao: Situacao,
+  agora: Instante,
+): Instante | null {
+  return situacao === "done" ? (anterior ?? agora) : null;
+}
+
+/** Sem dia não há hora: tirar o prazo tira a hora junto, mesmo que o pedido não a cite. */
+export function ajusteDaHora(campos: { due_on?: unknown; due_time?: unknown }) {
+  return campos.due_on === null && campos.due_time === undefined ? { due_time: null } : {};
 }
 
 const GRUPOS = ["atrasadas", "hoje", "proximas", "sem_data", "concluidas_antes"] as const;
@@ -54,11 +81,25 @@ export function podeExcluirTarefa(excluidaEm: Instante | null): boolean {
   return excluidaEm === null;
 }
 
+/** Quantos dias a tarefa excluída fica guardada e ainda volta. */
+export const DIAS_DAS_EXCLUIDAS = 30;
+const PRAZO_DAS_EXCLUIDAS = DIAS_DAS_EXCLUIDAS * 24 * 60 * 60 * 1000;
+
 /** O prazo é contado a partir do instante da exclusão, com o relógio recebido da casca. */
 export function podeRestaurarTarefa(excluidaEm: Instante | null, agora: Instante): boolean {
   if (!excluidaEm) return false;
   const idade = Date.parse(agora) - Date.parse(excluidaEm);
-  return idade >= 0 && idade < 30 * 24 * 60 * 60 * 1000;
+  return idade >= 0 && idade < PRAZO_DAS_EXCLUIDAS;
+}
+
+/** Só vale o que foi excluído depois deste instante. */
+export function limiteDasExcluidas(agora: Instante): Instante {
+  return instante(new Date(Date.parse(agora) - PRAZO_DAS_EXCLUIDAS).toISOString());
+}
+
+/** Editar na mesma restauração só vale enquanto a tarefa segue excluída. */
+export function recusaDaRestauracaoEditada(excluida: boolean) {
+  return excluida ? null : { code: "versao_antiga", message: "A tarefa mudou. Confira novamente." };
 }
 
 export interface Tarefa {
@@ -268,6 +309,64 @@ export function planejarOrdemNoQuadro(
   ordem.splice(indice, 0, movida);
   const passo = LIMITE_DA_POSICAO / BigInt(ordem.length + 1);
   return ordem.map((id, i) => ({ id, position: escreverPosicao(BigInt(i + 1) * passo) }));
+}
+
+/** O que a tela pede ao mover um cartão. */
+export interface PedidoDeMovimento {
+  source_column: ColunaDoQuadro;
+  column: ColunaDoQuadro;
+  before_id: string | null;
+}
+
+/** Uma redistribuição toca no máximo 500 cartões da coluna de destino. */
+export const LIMITE_DA_REDISTRIBUICAO = 500;
+export const RECUSA_DO_MOVIMENTO = {
+  code: "situacao_invalida",
+  message: "Essa tarefa não pode ser movida.",
+} as const;
+
+export function recusaDaRedistribuicao(posicoes: readonly unknown[] | null) {
+  if (!posicoes || posicoes.length <= LIMITE_DA_REDISTRIBUICAO) return null;
+  return {
+    code: "limite_redistribuicao",
+    message: "Esta coluna tem cartões demais para reorganizar de uma vez.",
+  };
+}
+
+/** Na mesma coluna a situação fica como está, mesmo que o cartão já tenha mudado de coluna. */
+export function situacaoAposMovimento(
+  atual: Situacao,
+  { source_column, column }: Pick<PedidoDeMovimento, "source_column" | "column">,
+): Situacao | null {
+  return source_column === column ? atual : situacaoDoMovimento(atual, column);
+}
+
+/** O cartão saiu da coluna de onde a pessoa o puxou e também não está na de destino. */
+export function conflitoDoMovimento(
+  atual: unknown,
+  { source_column, column }: Pick<PedidoDeMovimento, "source_column" | "column">,
+): boolean {
+  if (source_column === column) return false;
+  if (atual !== "open" && atual !== "in_progress" && atual !== "paused" && atual !== "done")
+    return false;
+  const coluna = colunaDoQuadro(atual);
+  return coluna !== source_column && coluna !== column;
+}
+
+export function planejarMovimentoDoQuadro(
+  linhas: readonly TarefaNoQuadro[],
+  id: Id,
+  pedido: PedidoDeMovimento,
+) {
+  const atual = linhas.find((linha) => linha.id === id);
+  if (!atual) return null;
+  return planejarOrdemNoQuadro(linhas, id, {
+    coluna:
+      pedido.source_column === pedido.column
+        ? (colunaDoQuadro(atual.status) ?? pedido.column)
+        : pedido.column,
+    antesDe: pedido.before_id as Id | null,
+  });
 }
 
 /** Seleção comum para a consulta do serviço e a cópia local. */

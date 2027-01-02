@@ -1,7 +1,7 @@
 import type { Contexto } from "@app/servidor/modulo";
 import type { Selectable } from "kysely";
 import { sql } from "kysely";
-import type { Tarefa } from "../dominio.ts";
+import { limiteDasExcluidas, type Tarefa } from "../dominio.ts";
 import { tabelas } from "./tabelas.ts";
 
 type Linha = Selectable<Tarefa>;
@@ -26,8 +26,7 @@ export function tarefasDoTitular(
     .where("tasks.owner_id", "=", contexto.titular);
   if (conjunto === "todas") return consulta;
   if (conjunto === "visiveis") return consulta.where("deleted_at", "is", null);
-  const limite = new Date(Date.parse(contexto.agora) - 30 * 24 * 60 * 60 * 1000).toISOString();
-  return consulta.where("deleted_at", ">", limite);
+  return consulta.where("deleted_at", ">", limiteDasExcluidas(contexto.agora));
 }
 
 export function tarefasComPosicao(

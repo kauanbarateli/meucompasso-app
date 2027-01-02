@@ -1,4 +1,4 @@
-/** Entrar (quadros 102-26811 e 102-26812). */
+/** A entrada do site e a do aplicativo, inclusive com acesso pausado. */
 import { Botao, Campo, CampoSenha, Selecao, useHidratado } from "@app/ui";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { MolduraDaEntrada } from "./moldura.tsx";
@@ -125,6 +125,7 @@ export function FormularioDaEntrada({
         autoComplete="current-password"
         required
       />
+      {esqueci}
       {desafio && (
         <Campo
           id={`${prefixo}resposta-desafio`}
@@ -144,7 +145,6 @@ export function FormularioDaEntrada({
           <p className="entrada-textos">{documentos}</p>
         </div>
       )}
-      {esqueci}
       {falha && (
         <span role="alert" className="erro">
           {falha}
@@ -176,11 +176,10 @@ export function Entrada({
   irPara,
   entrar,
   criarConta = false,
-  titulo = "Que bom ter você aqui",
+  titulo = irPara ? "Que bom ter você aqui" : "Entrar",
   explicacao = "Entre com o e-mail e a senha usados no cadastro.",
   aviso,
   voltar,
-  nota,
   alternativa,
   documentos,
   apagarAoEnviar = false,
@@ -202,9 +201,7 @@ export function Entrada({
   aviso?: string | undefined;
   /** Para onde o "Voltar" leva. Sem isto, não há de onde voltar. */
   voltar?: string | undefined;
-  /** O que só o app diz sobre guardar o acesso. */
-  nota?: ReactNode;
-  /** No app, entrar pelo navegador. */
+  /** No app, volta à tela de desbloqueio. */
   alternativa?: ReactNode;
   /** Onde ler os textos quando eles mudaram e é preciso aceitar de novo. */
   documentos?: ReactNode;
@@ -248,7 +245,6 @@ export function Entrada({
         </p>
       )}
       {alternativa && <div className="entrada-outra">{alternativa}</div>}
-      {nota && <p className="moldura-nota">{nota}</p>}
     </MolduraDaEntrada>
   );
 }

@@ -124,6 +124,9 @@ test("concluir em Seu dia mantém foco em um controle utilizável", async ({ pag
   const caixa = bloco.getByRole("checkbox", { name: "Concluir Prioridade sintética" });
   await caixa.focus();
   await app.enviando(() => page.keyboard.press("Space"));
+  const aviso = bloco.getByRole("status").filter({ hasText: "Tarefa concluída." });
+  await expect(aviso).toHaveText("Tarefa concluída.");
+  await expect(aviso.getByRole("button")).toHaveCount(0);
   await expect(bloco.getByRole("button", { name: "Desfazer" })).toBeFocused();
 });
 

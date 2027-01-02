@@ -1,7 +1,7 @@
 /** A janela da busca: o campo em cima, e embaixo os recentes ou os resultados por tipo. */
 import { lerProduto } from "@app/base/produto";
 import { alvoDoComando, type ComandoDeTeclado, pedirComando } from "@app/cliente/comandos";
-import { criarOperacao } from "@app/cliente/dados";
+import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
 import {
   avisoSemServico,
@@ -138,7 +138,7 @@ export function JanelaDeBusca({
     ? resposta
       ? gruposDosResultados(resposta, grupo !== null)
       : []
-    : recentes.dados
+    : recentes.dados && !recentes.erro
       ? grupoDosRecentes(recentes.dados)
       : [];
   // Enquanto a resposta não vem, nenhum comando toma o lugar do que o Enter vai abrir.
@@ -215,6 +215,10 @@ export function JanelaDeBusca({
 
   function ativar(opcao: Opcao) {
     if (opcao.tipo === "mais") {
+      // Ao ampliar, os grupos anteriores saem da lista. A primeira novidade entra
+      // no lugar de "Ver mais" dentro do grupo escolhido, mesmo que fosse o último.
+      const indice = grupos.find((um) => um.chave === opcao.grupo)?.opcoes.indexOf(opcao);
+      setAtiva(Math.max(0, indice ?? 0));
       setGrupo(opcao.grupo);
       return;
     }
@@ -262,15 +266,30 @@ export function JanelaDeBusca({
 
   function corpo() {
     if (!termo) {
+      if (recentes.erro) {
+        const codigo = recentes.erro instanceof FalhaDeDados ? recentes.erro.codigo : null;
+        return (
+          <div role="alert" className="busca-vazio">
+            <p>
+              {codigo === "sem_permissao"
+                ? "Este acesso não permite ver os itens recentes."
+                : codigo === "sem_resposta" || codigo === "sem_internet"
+                  ? avisoSemServico("Os acessados recentemente precisam de internet.")
+                  : "Não foi possível carregar os itens recentes."}
+            </p>
+            {codigo !== "sem_permissao" && (
+              <Botao variante="contorno" onClick={recentes.tentarDeNovo}>
+                Tentar de novo
+              </Botao>
+            )}
+          </div>
+        );
+      }
       if (recentes.dados)
         return registros.length ? null : (
           <p className="busca-vazio">O que você abrir pela busca aparece aqui.</p>
         );
-      return recentes.erro ? (
-        <p className="busca-vazio">Os acessados recentemente precisam de internet.</p>
-      ) : (
-        <Esqueleto rotulo="Carregando…" anunciar={false} />
-      );
+      return <Esqueleto rotulo="Carregando…" anunciar={false} />;
     }
     if (achado.situacao === "carregando") return <Esqueleto rotulo="Procurando…" />;
     if (achado.situacao === "falhou") {
@@ -312,7 +331,12 @@ export function JanelaDeBusca({
       onClose={finalizar}
     >
       <DialogoCabecalho>
-        <h2 id={`${base}-titulo`}>Buscar no {produto.nome}</h2>
+        <div className="busca-cabecalho">
+          <h2 id={`${base}-titulo`}>
+            Buscar<span className="leitor"> no {produto.nome}</span>
+          </h2>
+          <p>Tarefas, projetos, arquivos e notas</p>
+        </div>
         <Botao
           variante="texto"
           className="botao-icone dialogo-fechar"
@@ -368,12 +392,19 @@ export function JanelaDeBusca({
             </p>
           ))}
         {corpo()}
+        {termo && resposta && itens > 0 && (
+          <h3 className="busca-quantidade">{quantidadeDeResultados(itens, haMais)}</h3>
+        )}
         {/* O foco fica no campo, que aponta a opção ativa. */}
         <div id={`${base}-lista`} className="busca-lista" role="listbox" aria-label="Resultados">
           {grupos.map((um) => (
             // biome-ignore lint/a11y/useSemanticElements: grupo de opções de uma lista, não de campos.
             <div key={um.chave} role="group" aria-labelledby={`${base}-${um.chave}`}>
-              <div id={`${base}-${um.chave}`} className="busca-grupo" role="presentation">
+              <div
+                id={`${base}-${um.chave}`}
+                className={termo && um.chave !== "comandos" ? "leitor" : "busca-grupo"}
+                role="presentation"
+              >
                 {um.titulo}
               </div>
               {um.opcoes.map((opcao) => (
@@ -385,7 +416,11 @@ export function JanelaDeBusca({
                   tabIndex={-1}
                   aria-selected={idDaOpcao(opcao) === idAtivo}
                   className={opcao.tipo === "mais" ? "busca-linha busca-mais" : "busca-linha"}
-                  onPointerMove={() => setAtiva(opcoes.indexOf(opcao))}
+                  onPointerMove={(evento) => {
+                    if (evento.pointerType === "mouse" && (evento.movementX || evento.movementY)) {
+                      setAtiva(opcoes.indexOf(opcao));
+                    }
+                  }}
                   // O campo não perde o foco quando a pessoa aperta o ponteiro numa linha.
                   onPointerDown={(evento) => evento.preventDefault()}
                   onClick={() => ativar(opcao)}
@@ -412,13 +447,11 @@ export function JanelaDeBusca({
                         <span className="busca-titulo">
                           <Trecho partes={opcao.titulo} />
                         </span>
-                        {(opcao.trecho.length > 0 || opcao.origem) && (
-                          <span className="busca-detalhe">
-                            {opcao.origem}
-                            {opcao.origem && opcao.trecho.length > 0 && " · "}
-                            <Trecho partes={opcao.trecho} />
-                          </span>
-                        )}
+                        <span className="busca-detalhe">
+                          {opcao.origem ?? um.titulo}
+                          {opcao.trecho.length > 0 && " · "}
+                          <Trecho partes={opcao.trecho} />
+                        </span>
                       </span>
                       <Icone nome="avancar" tamanho={17} />
                     </>

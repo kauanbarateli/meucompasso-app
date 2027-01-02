@@ -1020,6 +1020,11 @@
       "excluirRegistroDeLeitura",
       "desfazerExclusaoDeLeitura",
       "desfazerCadastroDeLivro",
+      "iniciarSessaoDeLeitura",
+      "pausarSessaoDeLeitura",
+      "retomarSessaoDeLeitura",
+      "encerrarSessaoDeLeitura",
+      "descartarSessaoDeLeitura",
       "criarCaptura",
       "editarCaptura",
       "converterCaptura",
@@ -1507,6 +1512,135 @@
     "pagina": {
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "Agenda do mês com as semanas inteiras e o dia de hoje",
+    "consulta": "mesDaAgenda",
+    "status": 200,
+    "servico": {
+      "data": {
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "mes": {
+          "starts_on": "2026-11-30",
+          "ends_before": "2027-01-04",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        },
+        "hoje": {
+          "starts_on": "2026-12-28",
+          "ends_before": "2026-12-29",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "mes": {
+          "starts_on": "2026-11-30",
+          "ends_before": "2027-01-04",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        },
+        "hoje": {
+          "starts_on": "2026-12-28",
+          "ends_before": "2026-12-29",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        }
+      }
     }
   },
   {
@@ -2502,6 +2636,7 @@
           "author": "Autoria fictícia",
           "edition": null,
           "page_count": 240,
+          "photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a51",
           "progresso": {
             "pagina": 90,
             "percentual": 37.5,
@@ -2523,6 +2658,7 @@
           "author": "Autoria fictícia",
           "edition": null,
           "page_count": 240,
+          "photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a51",
           "progresso": {
             "pagina": 90,
             "percentual": 37.5,
@@ -2531,6 +2667,345 @@
           }
         },
         "fuso": "America/Sao_Paulo"
+      }
+    }
+  },
+  {
+    "caso": "leitura em andamento leva só os campos dela",
+    "consulta": "sessaoDeLeitura",
+    "status": 200,
+    "servico": {
+      "data": {
+        "sessao": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+          "version": 2,
+          "work_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "page_count": 240,
+          "page": 90,
+          "cover_id": 12345,
+          "photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a51",
+          "capa": "/api/v1/capas/12345",
+          "status": "pausada",
+          "accumulated_ms": 750000,
+          "started_at": null,
+          "owner_id": "texto-do-servico"
+        },
+        "agora": "2026-12-26T13:04:05.000Z"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "sessao": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+          "version": 2,
+          "work_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "page_count": 240,
+          "page": 90,
+          "cover_id": 12345,
+          "photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a51",
+          "capa": "/api/v1/capas/12345",
+          "status": "pausada",
+          "accumulated_ms": 750000,
+          "started_at": null
+        },
+        "agora": "2026-12-26T13:04:05.000Z"
+      }
+    }
+  },
+  {
+    "caso": "sem leitura em andamento",
+    "consulta": "sessaoDeLeitura",
+    "status": 200,
+    "servico": {
+      "data": {
+        "sessao": null,
+        "agora": "2026-12-26T13:04:05.000Z"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "sessao": null,
+        "agora": "2026-12-26T13:04:05.000Z"
+      }
+    }
+  },
+  {
+    "caso": "resumo leva a capa escolhida e a busca ligada",
+    "consulta": "resumoDaBiblioteca",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "version": 2,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "edition": null,
+            "page_count": 240,
+            "progresso": {
+              "pagina": 90,
+              "percentual": 37.5,
+              "minutos": 25,
+              "lido": false
+            },
+            "cover_id": 12345,
+            "photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a51",
+            "pending_photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a52",
+            "capa": "/api/v1/capas/12345"
+          }
+        ],
+        "leituraAtual": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "semana": {
+          "hoje": "2026-12-26",
+          "inicio": "2026-12-21",
+          "fim": "2026-12-27",
+          "minutos": 25,
+          "diasDeLeitura": 1,
+          "dias": [
+            {
+              "dia": "2026-12-21",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-22",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-23",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-24",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-25",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-26",
+              "minutos": 25,
+              "temRegistro": true
+            },
+            {
+              "dia": "2026-12-27",
+              "minutos": 0,
+              "temRegistro": false
+            }
+          ],
+          "ultimaSessao": 25
+        },
+        "busca_de_capas": true
+      }
+    },
+    "pagina": {
+      "dados": {
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "version": 2,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "edition": null,
+            "page_count": 240,
+            "progresso": {
+              "pagina": 90,
+              "percentual": 37.5,
+              "minutos": 25,
+              "lido": false
+            },
+            "cover_id": 12345,
+            "photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a51",
+            "pending_photo_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a52",
+            "capa": "/api/v1/capas/12345"
+          }
+        ],
+        "leituraAtual": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "semana": {
+          "hoje": "2026-12-26",
+          "inicio": "2026-12-21",
+          "fim": "2026-12-27",
+          "minutos": 25,
+          "diasDeLeitura": 1,
+          "dias": [
+            {
+              "dia": "2026-12-21",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-22",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-23",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-24",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-25",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-26",
+              "minutos": 25,
+              "temRegistro": true
+            },
+            {
+              "dia": "2026-12-27",
+              "minutos": 0,
+              "temRegistro": false
+            }
+          ],
+          "ultimaSessao": 25
+        },
+        "busca_de_capas": true
+      }
+    }
+  },
+  {
+    "caso": "capa com endereço de fora é recusada",
+    "consulta": "resumoDaBiblioteca",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "version": 2,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "edition": null,
+            "page_count": 240,
+            "progresso": {
+              "pagina": 90,
+              "percentual": 37.5,
+              "minutos": 25,
+              "lido": false
+            },
+            "cover_id": 12345,
+            "capa": "https://exemplo.invalid/capa.jpg"
+          }
+        ],
+        "leituraAtual": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "semana": {
+          "hoje": "2026-12-26",
+          "inicio": "2026-12-21",
+          "fim": "2026-12-27",
+          "minutos": 25,
+          "diasDeLeitura": 1,
+          "dias": [
+            {
+              "dia": "2026-12-21",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-22",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-23",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-24",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-25",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-26",
+              "minutos": 25,
+              "temRegistro": true
+            },
+            {
+              "dia": "2026-12-27",
+              "minutos": 0,
+              "temRegistro": false
+            }
+          ],
+          "ultimaSessao": 25
+        },
+        "busca_de_capas": true
+      }
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "capas achadas levam só os campos delas",
+    "consulta": "procurarCapas",
+    "status": 200,
+    "servico": {
+      "data": {
+        "situacao": "ok",
+        "capas": [
+          {
+            "cover_id": 12345,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "year": 1999,
+            "preview": "/api/v1/capas/12345",
+            "segredo": "texto-do-servico"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "situacao": "ok",
+        "capas": [
+          {
+            "cover_id": 12345,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "year": 1999,
+            "preview": "/api/v1/capas/12345"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "busca de capas desligada",
+    "consulta": "procurarCapas",
+    "status": 200,
+    "servico": {
+      "data": {
+        "situacao": "desligada",
+        "capas": []
+      }
+    },
+    "pagina": {
+      "dados": {
+        "situacao": "desligada",
+        "capas": []
       }
     }
   },
@@ -2906,6 +3381,40 @@
         "result": "rejected",
         "code": "pagina_acima_do_total",
         "message": "A página não pode passar do total do livro.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo leitura_em_andamento leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "leitura_em_andamento",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "leitura_em_andamento",
+        "message": "Já há uma leitura em andamento. Termine ou descarte antes de começar outra.",
         "version": null,
         "change_number": null,
         "recorded_at": "2026-12-26T13:04:05.000Z",
@@ -4379,6 +4888,78 @@
         "weekly_target": 3,
         "paused": false,
         "archived": false
+      }
+    }
+  },
+  {
+    "caso": "o detalhe do hábito com dias escolhidos os leva",
+    "consulta": "detalheDoHabito",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "version": 4,
+        "name": "Hábito sintético",
+        "icon": "target",
+        "weekly_target": 3,
+        "week_days": 21,
+        "paused": false,
+        "archived": false
+      }
+    },
+    "pagina": {
+      "dados": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "version": 4,
+        "name": "Hábito sintético",
+        "icon": "target",
+        "weekly_target": 3,
+        "week_days": 21,
+        "paused": false,
+        "archived": false
+      }
+    }
+  },
+  {
+    "caso": "a rotina leva os dias escolhidos da meta",
+    "consulta": "rotinaDeHabitos",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "hoje": "2026-12-26",
+        "fuso": "America/Sao_Paulo",
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 4,
+            "nome": "Hábito sintético",
+            "icone": "target",
+            "inicio": "2026-12-21",
+            "metas": [{ "desde": "2026-12-21", "vezes": 3, "escolhidos": 21 }],
+            "paradas": [],
+            "marcas": ["2026-12-21"]
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "hoje": "2026-12-26",
+        "fuso": "America/Sao_Paulo",
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 4,
+            "nome": "Hábito sintético",
+            "icone": "target",
+            "inicio": "2026-12-21",
+            "metas": [{ "desde": "2026-12-21", "vezes": 3, "escolhidos": 21 }],
+            "paradas": [],
+            "marcas": ["2026-12-21"]
+          }
+        ]
       }
     }
   },
@@ -6198,7 +6779,8 @@
             "devido": "2026-12-28T12:00:00.000Z",
             "adiado": false,
             "atrasado": false,
-            "visto": false
+            "visto": false,
+            "valoresAVista": true
           },
           {
             "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
@@ -6241,7 +6823,8 @@
             "devido": "2026-12-28T12:00:00.000Z",
             "adiado": false,
             "atrasado": false,
-            "visto": false
+            "visto": false,
+            "valoresAVista": true
           },
           {
             "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
@@ -7323,6 +7906,44 @@
     }
   },
   {
+    "caso": "a ponte entrega os aparelhos da conta sem campos extras",
+    "consulta": "aparelhosDaConta",
+    "status": 200,
+    "servico": {
+      "data": {
+        "devices": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "client_id": "app-mac",
+            "name": "Aparelho sintético",
+            "app_version": "0.1.0",
+            "created_at": "2026-03-16T13:00:00Z",
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "access_expired": false,
+            "current": true,
+            "extra": "descartar"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "devices": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "client_id": "app-mac",
+            "name": "Aparelho sintético",
+            "app_version": "0.1.0",
+            "created_at": "2026-03-16T13:00:00Z",
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "access_expired": false,
+            "current": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "caso": "a ponte entrega a conexão de transcrição sem campos extras",
     "consulta": "conexoesDeTranscricao",
     "status": 200,
@@ -7358,7 +7979,7 @@
   },
   {
     "caso": "o Mac aceita o recibo de encerramento da conexão de transcrição",
-    "comandos": ["encerrarConexaoDeTranscricao", "encerrarAgente"],
+    "comandos": ["encerrarConexaoDeTranscricao", "encerrarAgente", "desconectarOutrosAparelhos"],
     "status": 200,
     "servico": {
       "receipt": {
@@ -9449,6 +10070,7 @@
       "registrarAssistido",
       "desfazerAssistido",
       "alterarObra",
+      "alterarCapaDoLivro",
       "excluirObra",
       "desfazerExclusaoDeObra"
     ],
@@ -10479,7 +11101,8 @@
         "descobrindo": false,
         "esperando": false,
         "semResposta": false,
-        "falhou": false
+        "falhou": false,
+        "tarefas": 12
       }
     },
     "pagina": {
@@ -10517,7 +11140,8 @@
         "descobrindo": false,
         "esperando": false,
         "semResposta": false,
-        "falhou": false
+        "falhou": false,
+        "tarefas": 12
       }
     }
   },
@@ -16293,6 +16917,68 @@
         "concluidas": 0,
         "indisponiveis": ["clickup"]
       }
+    }
+  },
+  {
+    "caso": "a chave colada no app volta só como conexão",
+    "rota": "chave",
+    "status": 200,
+    "servico": {
+      "situacao": "conectada",
+      "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+      "rotulo": "Ensaio",
+      "chave": "pk_1_CHAVESINTETICA000"
+    },
+    "pagina": {
+      "dados": {
+        "situacao": "conectada",
+        "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+        "rotulo": "Ensaio"
+      }
+    }
+  },
+  {
+    "caso": "a chave recusada chega com a frase do app, sem o texto do serviço",
+    "rota": "chave",
+    "status": 422,
+    "servico": {
+      "error": {
+        "code": "chave_recusada",
+        "message": "pk_1_CHAVESINTETICA000"
+      }
+    },
+    "pagina": {
+      "codigo": "chave_recusada",
+      "mensagem": "O serviço não aceitou esta chave. Gere outra e tente de novo."
+    }
+  },
+  {
+    "caso": "o serviço de origem que não responde à conferência da chave",
+    "rota": "chave",
+    "status": 503,
+    "servico": {
+      "error": {
+        "code": "servico_indisponivel",
+        "message": "texto do serviço"
+      }
+    },
+    "pagina": {
+      "codigo": "servico_indisponivel",
+      "mensagem": "O serviço não respondeu. Tente de novo em instantes."
+    }
+  },
+  {
+    "caso": "uma situação desconhecida na conexão por chave não passa",
+    "rota": "chave",
+    "status": 200,
+    "servico": {
+      "situacao": "outra",
+      "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+      "rotulo": "Ensaio"
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
     }
   }
 ]

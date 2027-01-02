@@ -1,44 +1,36 @@
-/** Geradas por gerar-imagens.ts, com o dobro dos pontos em que aparecem. */
-import atrasoEstreitoClaro from "./atraso-estreito-claro.webp";
-import atrasoEstreitoGrafite from "./atraso-estreito-grafite.webp";
-import atrasoLargoClaro from "./atraso-largo-claro.webp";
-import atrasoLargoGrafite from "./atraso-largo-grafite.webp";
-import blocoEstreitoClaro from "./bloco-estreito-claro.webp";
-import blocoEstreitoGrafite from "./bloco-estreito-grafite.webp";
-import blocoLargoClaro from "./bloco-largo-claro.webp";
-import blocoLargoGrafite from "./bloco-largo-grafite.webp";
-import feitaEstreitoClaro from "./feita-estreito-claro.webp";
-import feitaEstreitoGrafite from "./feita-estreito-grafite.webp";
-import feitaLargoClaro from "./feita-largo-claro.webp";
-import feitaLargoGrafite from "./feita-largo-grafite.webp";
-import janelaEstreitoClaro from "./janela-estreito-claro.webp";
-import janelaEstreitoGrafite from "./janela-estreito-grafite.webp";
-import janelaLargoClaro from "./janela-largo-claro.webp";
-import janelaLargoGrafite from "./janela-largo-grafite.webp";
-import reabertaEstreitoClaro from "./reaberta-estreito-claro.webp";
-import reabertaEstreitoGrafite from "./reaberta-estreito-grafite.webp";
-import reabertaLargoClaro from "./reaberta-largo-claro.webp";
-import reabertaLargoGrafite from "./reaberta-largo-grafite.webp";
+/** Arquivos novos e obrigatórios. Gerar com conheca:imagens antes da compilação. */
+import habitosEstreitoClaro from "./habitos-estreito-claro.webp";
+import habitosEstreitoGrafite from "./habitos-estreito-grafite.webp";
+import habitosLargoClaro from "./habitos-largo-claro.webp";
+import habitosLargoGrafite from "./habitos-largo-grafite.webp";
+import painelEstreitoClaro from "./painel-estreito-claro.webp";
+import painelEstreitoGrafite from "./painel-estreito-grafite.webp";
+import painelLargoClaro from "./painel-largo-claro.webp";
+import painelLargoGrafite from "./painel-largo-grafite.webp";
+import projetosEstreitoClaro from "./projetos-estreito-claro.webp";
+import projetosEstreitoGrafite from "./projetos-estreito-grafite.webp";
+import projetosLargoClaro from "./projetos-largo-claro.webp";
+import projetosLargoGrafite from "./projetos-largo-grafite.webp";
+import tarefasEstreitoClaro from "./tarefas-estreito-claro.webp";
+import tarefasEstreitoGrafite from "./tarefas-estreito-grafite.webp";
+import tarefasLargoClaro from "./tarefas-largo-claro.webp";
+import tarefasLargoGrafite from "./tarefas-largo-grafite.webp";
 
 export const imagens = {
-  bloco: {
-    largo: { claro: blocoLargoClaro, grafite: blocoLargoGrafite },
-    estreito: { claro: blocoEstreitoClaro, grafite: blocoEstreitoGrafite },
+  habitos: {
+    largo: { claro: habitosLargoClaro, grafite: habitosLargoGrafite },
+    estreito: { claro: habitosEstreitoClaro, grafite: habitosEstreitoGrafite },
   },
-  atraso: {
-    largo: { claro: atrasoLargoClaro, grafite: atrasoLargoGrafite },
-    estreito: { claro: atrasoEstreitoClaro, grafite: atrasoEstreitoGrafite },
+  painel: {
+    largo: { claro: painelLargoClaro, grafite: painelLargoGrafite },
+    estreito: { claro: painelEstreitoClaro, grafite: painelEstreitoGrafite },
   },
-  janela: {
-    largo: { claro: janelaLargoClaro, grafite: janelaLargoGrafite },
-    estreito: { claro: janelaEstreitoClaro, grafite: janelaEstreitoGrafite },
+  projetos: {
+    largo: { claro: projetosLargoClaro, grafite: projetosLargoGrafite },
+    estreito: { claro: projetosEstreitoClaro, grafite: projetosEstreitoGrafite },
   },
-  feita: {
-    largo: { claro: feitaLargoClaro, grafite: feitaLargoGrafite },
-    estreito: { claro: feitaEstreitoClaro, grafite: feitaEstreitoGrafite },
-  },
-  reaberta: {
-    largo: { claro: reabertaLargoClaro, grafite: reabertaLargoGrafite },
-    estreito: { claro: reabertaEstreitoClaro, grafite: reabertaEstreitoGrafite },
+  tarefas: {
+    largo: { claro: tarefasLargoClaro, grafite: tarefasLargoGrafite },
+    estreito: { claro: tarefasEstreitoClaro, grafite: tarefasEstreitoGrafite },
   },
 };

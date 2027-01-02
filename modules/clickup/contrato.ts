@@ -44,6 +44,8 @@ export const respostaCatalogo = z.object({
   semResposta: z.boolean(),
   /** A última busca de espaços acabou sem sucesso; o que já veio continua na lista. */
   falhou: z.boolean(),
+  /** Quantas tarefas desta conexão estão aqui. Zero depois da carga não é falha: a tela diz. */
+  tarefas: z.number().int().nonnegative().optional(),
 });
 
 export const semEntrada = z.strictObject({});

@@ -9,8 +9,11 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  Grupo,
   Icone,
   PerguntaDeDescarte,
+  Radio,
+  Selecao,
 } from "@app/ui";
 import {
   type FormEvent,
@@ -22,8 +25,14 @@ import {
   useState,
 } from "react";
 import { LIMITES } from "../contrato.ts";
-import { type HabitoNaRotina, ICONES, type IconeDoHabito } from "../dominio.ts";
-import { ICONE, vezesPorSemana } from "./textos.ts";
+import {
+  type HabitoNaRotina,
+  ICONES,
+  type IconeDoHabito,
+  quantosDias,
+  temODia,
+} from "../dominio.ts";
+import { DIAS, DIAS_POR_EXTENSO, ICONE } from "./textos.ts";
 
 const METAS = Array.from(
   { length: LIMITES.metaMaxima - LIMITES.metaMinima + 1 },
@@ -183,20 +192,131 @@ function recusaDoNome(nome: string) {
   return [...nome].length > LIMITES.nome ? `Use até ${LIMITES.nome} caracteres.` : null;
 }
 
+/** O que a janela mostra da meta. Trocar de forma não apaga o que a outra tinha. */
+interface MetaDaJanela {
+  forma: "vezes" | "dias";
+  vezes: number;
+  escolhidos: number;
+}
+
+/** O que a forma escolhida manda ao serviço: com dias, a quantidade é a deles. */
+const pedida = ({ forma, vezes, escolhidos }: MetaDaJanela) =>
+  forma === "dias"
+    ? { weekly_target: quantosDias(escolhidos), week_days: escolhidos }
+    : { weekly_target: vezes, week_days: 0 };
+
+const recusaDaMeta = ({ forma, escolhidos }: MetaDaJanela) =>
+  forma === "dias" && !escolhidos ? "Escolha pelo menos um dia." : null;
+
+/** O que está nos controles agora, mesmo o que ainda não passou pelo estado. */
+function lerMeta(janela: HTMLDialogElement | null, atual: MetaDaJanela): MetaDaJanela {
+  const forma = janela?.querySelector<HTMLInputElement>('input[name$="-forma"]:checked')?.value;
+  const vezes = janela?.querySelector<HTMLSelectElement>('select[id$="-meta"]')?.value;
+  const dias = [...(janela?.querySelectorAll<HTMLInputElement>('input[name$="-dia"]') ?? [])];
+  return {
+    forma: (forma as MetaDaJanela["forma"] | undefined) ?? atual.forma,
+    vezes: Number(vezes ?? atual.vezes),
+    escolhidos: dias.length
+      ? dias.reduce((soma, dia) => soma + (dia.checked ? Number(dia.value) : 0), 0)
+      : atual.escolhidos,
+  };
+}
+
+const FORMAS = [
+  ["vezes", "Vezes por semana"],
+  ["dias", "Dias da semana"],
+] as const;
+
+function CamposDaMeta({
+  base,
+  meta,
+  erro,
+  aoMudar,
+}: {
+  base: string;
+  meta: MetaDaJanela;
+  erro: string | null;
+  aoMudar: (meta: MetaDaJanela) => void;
+}) {
+  const idDoErro = `${base}-dias-erro`;
+  return (
+    <>
+      <Grupo className="habito-forma">
+        <legend>Meta semanal</legend>
+        {FORMAS.map(([forma, rotulo]) => (
+          <Radio
+            key={forma}
+            superficie="janela"
+            name={`${base}-forma`}
+            value={forma}
+            rotulo={rotulo}
+            checked={meta.forma === forma}
+            onChange={() => aoMudar({ ...meta, forma })}
+          />
+        ))}
+      </Grupo>
+      {meta.forma === "vezes" ? (
+        <CampoEscolha
+          id={`${base}-meta`}
+          rotulo="Quantas vezes"
+          value={meta.vezes}
+          onChange={(evento) => aoMudar({ ...meta, vezes: Number(evento.currentTarget.value) })}
+        >
+          {METAS.map((vezes) => (
+            <option key={vezes} value={vezes}>
+              {vezes === 1 ? "1 vez" : `${vezes} vezes`}
+            </option>
+          ))}
+        </CampoEscolha>
+      ) : (
+        <>
+          <Grupo className="habito-dias" aria-describedby={erro ? idDoErro : undefined}>
+            <legend className="leitor">Dias</legend>
+            {DIAS.map((curto, posicao) => (
+              <Selecao
+                key={curto}
+                className="habito-dia-caixa"
+                rotulo={curto}
+                aria-label={DIAS_POR_EXTENSO[posicao]}
+                conteudo={
+                  <span className="habito-dia-rotulo" aria-hidden="true">
+                    {curto}
+                  </span>
+                }
+                name={`${base}-dia`}
+                value={1 << posicao}
+                checked={temODia(meta.escolhidos, posicao)}
+                onChange={() => aoMudar({ ...meta, escolhidos: meta.escolhidos ^ (1 << posicao) })}
+              />
+            ))}
+          </Grupo>
+          {erro && (
+            <span id={idDoErro} role="alert" className="erro">
+              {erro}
+            </span>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 function CamposDoHabito({
   base,
   nome,
   meta,
   erro,
+  erroDaMeta,
   aoMudarNome,
   aoMudarMeta,
 }: {
   base: string;
   nome: string;
-  meta: number;
+  meta: MetaDaJanela;
   erro: string | null;
+  erroDaMeta: string | null;
   aoMudarNome: (nome: string) => void;
-  aoMudarMeta: (meta: number) => void;
+  aoMudarMeta: (meta: MetaDaJanela) => void;
 }) {
   return (
     <>
@@ -209,18 +329,7 @@ function CamposDoHabito({
         value={nome}
         onChange={(evento) => aoMudarNome(evento.currentTarget.value)}
       />
-      <CampoEscolha
-        id={`${base}-meta`}
-        rotulo="Meta semanal"
-        value={meta}
-        onChange={(evento) => aoMudarMeta(Number(evento.currentTarget.value))}
-      >
-        {METAS.map((vezes) => (
-          <option key={vezes} value={vezes}>
-            {vezesPorSemana(vezes)}
-          </option>
-        ))}
-      </CampoEscolha>
+      <CamposDaMeta base={base} meta={meta} erro={erroDaMeta} aoMudar={aoMudarMeta} />
     </>
   );
 }
@@ -245,6 +354,9 @@ function Icones({
             name={`${base}-icone`}
             value={opcao}
             checked={icone === opcao}
+            onClick={() => {
+              if (icone === opcao) setIcone(opcao);
+            }}
             onChange={() => setIcone(opcao)}
           />
           <span className="habito-desenho">
@@ -255,6 +367,17 @@ function Icones({
       ))}
     </fieldset>
   );
+}
+
+/** Só como sugestão. Uma escolha explícita vale até o fim do cadastro. */
+function sugerirIcone(nome: string): IconeDoHabito {
+  const palavras = nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/\b(ler|leitura|livros?)\b/.test(palavras)) return "book";
+  if (/\b(estudar|estudos?|aulas?|cursos?)\b/.test(palavras)) return "graduation";
+  if (/\b(academia|treino|treinar|musculacao)\b/.test(palavras)) return "flame";
+  if (/\b(caminhar|caminhada|correr|corrida|passos)\b/.test(palavras)) return "steps";
+  if (/\b(meditar|meditacao|plantas?|regar|jardim)\b/.test(palavras)) return "sprout";
+  return "target";
 }
 
 export function NovoHabito({
@@ -270,9 +393,11 @@ export function NovoHabito({
   // O mesmo identificador em toda tentativa desta janela: um envio perdido não vira dois.
   const [id] = useState(() => ids.novo());
   const [nome, setNome] = useState("");
-  const [meta, setMeta] = useState(3);
-  const [icone, setIcone] = useState<IconeDoHabito>("target");
+  const [meta, setMeta] = useState<MetaDaJanela>({ forma: "vezes", vezes: 3, escolhidos: 0 });
+  const [escolha, setIcone] = useState<IconeDoHabito | null>(null);
+  const icone = escolha ?? sugerirIcone(nome);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroDaMeta, setErroDaMeta] = useState<string | null>(null);
   const { enviar, enviando, falha, noAr, aplicado } = useEnvio();
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const janela = useJanela(
@@ -284,10 +409,14 @@ export function NovoHabito({
     },
     () => {
       const campo = dialogoRef.current?.querySelector<HTMLInputElement>('input[id$="-nome"]');
-      const alvo = dialogoRef.current?.querySelector<HTMLSelectElement>('select[id$="-meta"]');
+      const { forma, vezes, escolhidos } = lerMeta(dialogoRef.current, meta);
       return (
         !aplicado.current &&
-        ((campo?.value ?? nome) !== "" || Number(alvo?.value ?? meta) !== 3 || icone !== "target")
+        ((campo?.value ?? nome) !== "" ||
+          forma !== "vezes" ||
+          vezes !== 3 ||
+          escolhidos !== 0 ||
+          icone !== "target")
       );
     },
     dialogoRef,
@@ -296,13 +425,21 @@ export function NovoHabito({
   function salvar() {
     const recusa = recusaDoNome(nome);
     setErro(recusa);
-    if (recusa) return;
+    setErroDaMeta(recusaDaMeta(meta));
+    if (recusa || recusaDaMeta(meta)) return;
+    const { weekly_target, week_days } = pedida(meta);
     void enviar(
       {
         command: "criarHabito",
         entity_id: id,
         observed_version: null,
-        changes: { name: { next: nome }, weekly_target: { next: meta }, icon: { next: icone } },
+        changes: {
+          name: { next: nome },
+          weekly_target: { next: weekly_target },
+          // Só quando há dias: o serviço que não os conhece recusaria o campo.
+          ...(week_days > 0 && { week_days: { next: week_days } }),
+          icon: { next: icone },
+        },
       },
       janela.salvo,
     );
@@ -332,11 +469,15 @@ export function NovoHabito({
             nome={nome}
             meta={meta}
             erro={erro}
+            erroDaMeta={erroDaMeta}
             aoMudarNome={(valor) => {
               setNome(valor);
               setErro(null);
             }}
-            aoMudarMeta={setMeta}
+            aoMudarMeta={(valor) => {
+              setMeta(valor);
+              setErroDaMeta(null);
+            }}
           />
           <Icones base={base} icone={icone} setIcone={setIcone} />
           {falha && (
@@ -367,15 +508,22 @@ export function EditarHabito({
   // O que a janela mostrou ao abrir: é contra isso que o serviço compara.
   const [visto] = useState(habito);
   const [nome, setNome] = useState(visto.nome);
-  const [meta, setMeta] = useState(visto.meta);
+  const [inicial] = useState<MetaDaJanela>(() => ({
+    forma: visto.escolhidos ? "dias" : "vezes",
+    vezes: visto.meta,
+    escolhidos: visto.escolhidos,
+  }));
+  const [meta, setMeta] = useState(inicial);
   const [icone, setIcone] = useState<IconeDoHabito>(visto.icone);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroDaMeta, setErroDaMeta] = useState<string | null>(null);
   const { enviar, enviando, falha, noAr, aplicado } = useEnvio();
   const changes = Object.fromEntries(
     (
       [
         ["name", visto.nome, nome],
-        ["weekly_target", visto.meta, meta],
+        ["weekly_target", visto.meta, pedida(meta).weekly_target],
+        ["week_days", visto.escolhidos, pedida(meta).week_days],
         ["icon", visto.icone, icone],
       ] as const
     )
@@ -386,14 +534,15 @@ export function EditarHabito({
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const aSalvar = () => {
     const campo = dialogoRef.current?.querySelector<HTMLInputElement>('input[id$="-nome"]');
-    const alvo = dialogoRef.current?.querySelector<HTMLSelectElement>('select[id$="-meta"]');
+    const agora = pedida(lerMeta(dialogoRef.current, meta));
     const imagem = dialogoRef.current?.querySelector<HTMLInputElement>(
-      'input[type="radio"]:checked',
+      'input[name$="-icone"]:checked',
     );
     return (
       !aplicado.current &&
       ((campo?.value ?? nome) !== visto.nome ||
-        Number(alvo?.value ?? meta) !== visto.meta ||
+        agora.weekly_target !== visto.meta ||
+        agora.week_days !== visto.escolhidos ||
         (imagem?.value ?? icone) !== visto.icone)
     );
   };
@@ -410,9 +559,10 @@ export function EditarHabito({
 
   function descartar() {
     setNome(visto.nome);
-    setMeta(visto.meta);
+    setMeta(inicial);
     setIcone(visto.icone);
     setErro(null);
+    setErroDaMeta(null);
     if (depois.current) {
       const acao = depois.current;
       depois.current = null;
@@ -437,7 +587,8 @@ export function EditarHabito({
   function salvar() {
     const recusa = recusaDoNome(nome);
     setErro(recusa);
-    if (recusa) return;
+    setErroDaMeta(recusaDaMeta(meta));
+    if (recusa || recusaDaMeta(meta)) return;
     if (!mudou) return janela.fechar();
     comandar("editarHabito", changes);
   }
@@ -469,11 +620,15 @@ export function EditarHabito({
             nome={nome}
             meta={meta}
             erro={erro}
+            erroDaMeta={erroDaMeta}
             aoMudarNome={(valor) => {
               setNome(valor);
               setErro(null);
             }}
-            aoMudarMeta={setMeta}
+            aoMudarMeta={(valor) => {
+              setMeta(valor);
+              setErroDaMeta(null);
+            }}
           />
           <p>
             {visto.resultado === "por_comecar"

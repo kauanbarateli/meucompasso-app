@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, expect, inject, it } from "vitest";
+import { textosAtuais } from "../../../apps/web/legal/textos.ts";
 import { conectar } from "../local.ts";
 import { aceitarPelasSinteticas, semear } from "../sementes.ts";
 
@@ -16,9 +17,9 @@ async function consultar<T>(banco: string, consulta: string): Promise<T[]> {
 }
 
 const aceites = () =>
-  consultar<{ email: string; documentos: string[] }>(
+  consultar<{ email: string; documentos: Record<string, number> }>(
     base,
-    `SELECT u.email, array_agg(p.document ORDER BY p.document) AS documentos
+    `SELECT u.email, jsonb_object_agg(p.document, p.text_version ORDER BY p.text_version) AS documentos
        FROM identity."user" u JOIN policy_acceptances p ON p.owner_id = u.id
       GROUP BY u.email ORDER BY u.email`,
   );
@@ -34,6 +35,10 @@ afterAll(async () => {
 // O banco de uma instalação antiga: as contas existem e nada foi aceito.
 it("num banco que já existia, só as contas sintéticas passam a ter o aceite", async () => {
   await semear({ ...inject("banco"), banco: base, usuario: "app_service" });
+  expect(await aceites()).toEqual([
+    { email: "a@exemplo.invalid", documentos: textosAtuais() },
+    { email: "b@exemplo.invalid", documentos: textosAtuais() },
+  ]);
   await consultar(base, "DELETE FROM policy_acceptances");
   await consultar(
     base,
@@ -44,7 +49,5 @@ it("num banco que já existia, só as contas sintéticas passam a ter o aceite",
   await aceitarPelasSinteticas({ ...inject("banco"), banco: base });
   await aceitarPelasSinteticas({ ...inject("banco"), banco: base });
 
-  expect(await aceites()).toEqual([
-    { email: "a@exemplo.invalid", documentos: ["privacidade", "termos"] },
-  ]);
+  expect(await aceites()).toEqual([{ email: "a@exemplo.invalid", documentos: textosAtuais() }]);
 }, 60_000);

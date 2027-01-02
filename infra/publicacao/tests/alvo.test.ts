@@ -181,6 +181,37 @@ describe("trava de alvo", () => {
     expect(servico).not.toHaveProperty("RESPONSAVEL_PELOS_DADOS");
   });
 
+  it("o armazenamento dos arquivos vai inteiro ou não vai", () => {
+    const armazenamento = {
+      ARMAZENAMENTO_ORIGEM: "https://arquivos.exemplo.invalid",
+      ARMAZENAMENTO_REGIAO: "sintetica",
+      ARMAZENAMENTO_BUCKET: "sintetico",
+      ARMAZENAMENTO_CHAVE: "chave-sintetica",
+      ARMAZENAMENTO_SEGREDO: "segredo-sintetico",
+      ARMAZENAMENTO_REMOCAO_CHAVE: "chave-de-remocao",
+      ARMAZENAMENTO_REMOCAO_SEGREDO: "segredo-de-remocao",
+    };
+    const base = variaveisDe(banco("producao"));
+
+    expect(pedir(producao, { ...base, ...armazenamento }).servico).toMatchObject(armazenamento);
+    expect(pedir(producao, base).servico).not.toHaveProperty("ARMAZENAMENTO_ORIGEM");
+    expect(() =>
+      pedir(producao, { ...base, ...armazenamento, ARMAZENAMENTO_REMOCAO_SEGREDO: "" }),
+    ).toThrow(/ARMAZENAMENTO_REMOCAO_SEGREDO/);
+  });
+
+  it("a busca de capas e o contato vão juntos ou não vão", () => {
+    const busca = { BUSCA_DE_CAPAS: "ligada", OPEN_LIBRARY_CONTATO: "contato@exemplo.invalid" };
+    const base = variaveisDe(banco("producao"));
+
+    expect(pedir(producao, { ...base, ...busca }).servico).toMatchObject(busca);
+    const { servico } = pedir(producao, { ...base, BUSCA_DE_CAPAS: "", OPEN_LIBRARY_CONTATO: "" });
+    for (const nome of Object.keys(busca)) {
+      expect(servico).not.toHaveProperty(nome);
+      expect(() => pedir(producao, { ...base, ...busca, [nome]: "" })).toThrow(nome);
+    }
+  });
+
   it("a produção não abre o cadastro sem a lista de quem pode", () => {
     const variaveis = { ...variaveisDe(banco("producao")), CADASTRO_ABERTO: "sim" };
 

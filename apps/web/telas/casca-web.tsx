@@ -1,9 +1,10 @@
 "use client";
 
-/** O adaptador do navegador: dados pela API, navegação por endereço, relógio e acaso. */
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import { instante } from "@app/base/tempo";
+/** O adaptador do navegador: dados pela API, navegação por endereço, relógio e acaso. */
+import { ProvedorDeCapaDeLivro } from "@app/biblioteca/interface";
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { criarDadosHttp } from "@app/cliente/http";
 import {
@@ -229,6 +230,9 @@ function ComConta({
   const [capas] = useState(() =>
     criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_painel"),
   );
+  const [capasDeLivro] = useState(() =>
+    criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_livro"),
+  );
   const [capasDeProjeto] = useState(() =>
     criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_projeto"),
   );
@@ -258,7 +262,9 @@ function ComConta({
         <ProvedorDeFotoDoPerfil porta={fotos}>
           <ProvedorDeCapaDoPainel porta={capas}>
             <ProvedorDeCapaDeProjeto porta={capasDeProjeto}>
-              <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+              <ProvedorDeCapaDeLivro porta={capasDeLivro}>
+                <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+              </ProvedorDeCapaDeLivro>
             </ProvedorDeCapaDeProjeto>
           </ProvedorDeCapaDoPainel>
         </ProvedorDeFotoDoPerfil>

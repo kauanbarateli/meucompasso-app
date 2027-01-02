@@ -458,6 +458,12 @@ function Janela({
         observed_version: null,
         changes: { task_id: { next: tarefa.id }, ...changes },
       });
+      if (recibo.code === "conferir_antes") {
+        // A atualização periódica trocou a cópia com a janela aberta. O que a pessoa escolheu fica.
+        const conferencia = reler();
+        definirFalha("A tarefa acabou de ser atualizada. Confira e revise a mudança de novo.");
+        return await conferencia;
+      }
       if (recibo.result !== "applied") {
         return definirFalha(recibo.message ?? "A tarefa mudou. Confira.");
       }

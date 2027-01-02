@@ -39,19 +39,31 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     papel: "Banco de dados",
     // A região é a escolhida ao criar o banco. Fonte em docs/operacao/primeira-publicacao.md.
     pais: "Brasil (São Paulo), a região escolhida para o banco. A Neon não diz de quais países a equipe dela pode acessar",
-    dados: "O que o serviço guarda, listado acima.",
+    dados: "o que o serviço guarda, listado acima, menos o conteúdo dos arquivos enviados.",
     situacao: "em uso",
     conectores: [],
     enderecos: [],
   },
   {
     id: "armazenamento",
-    nome: "Armazenamento privado de arquivos",
-    papel: "Guardar e entregar os bytes dos arquivos enviados",
-    pais: "nenhum por enquanto: o fornecedor ainda não foi escolhido",
-    dados: "Os bytes enviados e os dados da conexão necessários para enviar ou baixar.",
-    situacao: "previsto",
+    nome: "Neon: armazenamento de arquivos",
+    papel: "Guardar e entregar as fotos, as capas e os arquivos que você envia",
+    pais: "Estados Unidos (Virgínia do Norte). A Neon não diz de quais países a equipe dela pode acessar",
+    dados:
+      "o conteúdo dos arquivos, guardado num endereço interno sem nome nem sentido, e os dados da conexão de quem envia ou baixa, inclusive o endereço de rede e o navegador.",
+    situacao: "em uso",
     conectores: [],
+    enderecos: [],
+  },
+  {
+    id: "open-library",
+    nome: "Open Library (Internet Archive, organização sem fins lucrativos dos Estados Unidos)",
+    papel: "procurar e mostrar capas de livros",
+    pais: "ela não informa nas páginas que consultamos",
+    dados:
+      "o título, o autor ou o ISBN do livro procurado e o número da capa a mostrar, enviados pelo nosso servidor, com o nome do serviço e o e-mail de contato de quem o opera, sem o seu nome, e-mail, conta ou endereço de rede.",
+    situacao: "em uso",
+    conectores: ["open-library"],
     enderecos: [],
   },
   {

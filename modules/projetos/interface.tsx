@@ -10,7 +10,9 @@ export {
   campoDoProjeto,
   colunaDoProjeto,
   NomeDoProjeto,
+  useColunaLocal,
   verProjetoDaTarefa,
 } from "./lib/na-tarefa.tsx";
+export { ProjetosNoMac } from "./lib/no-mac.tsx";
 export { JanelaDoRegistro, ProjetosDoRegistro } from "./lib/no-registro.tsx";
 export { TelaProjetos } from "./lib/tela.tsx";

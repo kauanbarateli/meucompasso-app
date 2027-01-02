@@ -8,12 +8,13 @@ import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 import type { Fornecedor } from "../servidor/fornecedores.ts";
 import privacidade1 from "./privacidade-1.ts";
 import privacidade2 from "./privacidade-2.ts";
+import privacidade3 from "./privacidade-3.ts";
 import termos1 from "./termos-1.ts";
 import type { Documento, VersaoDeTexto } from "./versao.ts";
 
 /** Da mais antiga para a atual. */
 export const TEXTOS: Record<Documento, readonly VersaoDeTexto[]> = {
-  privacidade: [privacidade1, privacidade2],
+  privacidade: [privacidade1, privacidade2, privacidade3],
   termos: [termos1],
 };
 
@@ -69,7 +70,7 @@ export const dadoDoInventario = ({
   prazo,
 }: Extract<DeclaracaoDeTabela, { guarda: string }>) => ({ nome: guarda, paraQue: para, prazo });
 
-export const fraseDoFornecedor = ({ nome, papel, pais, dados, situacao }: Fornecedor) =>
-  `${nome}: ${papel.toLowerCase()}. País do processamento: ${pais}. Recebe: ${dados}${
+export const fraseDoFornecedor = ({ id, nome, papel, pais, dados, situacao }: Fornecedor) =>
+  `${id === "armazenamento" ? `${nome}. ${papel}` : `${nome}: ${papel.toLowerCase()}`}. País do processamento: ${pais}. Recebe: ${dados}${
     situacao === "previsto" ? " Previsto; ainda não está em uso." : ""
   }`;

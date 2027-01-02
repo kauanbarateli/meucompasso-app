@@ -107,3 +107,49 @@ export const COMANDOS_DOS_PROJETOS: readonly ComandoDeTeclado[] = [
     tela: "/projetos",
   },
 ];
+
+/*
+ * As regras que o serviço e o app sem conta cumprem igual.
+ */
+
+/** O projeto que ainda recebe tarefa ou registro: existe, não foi excluído e não está arquivado. */
+export const aceitaVinculo = (
+  projeto: { archived: boolean; deleted_at: Date | string | null } | undefined,
+) => Boolean(projeto && !projeto.deleted_at && !projeto.archived);
+
+export const RECUSAS_DE_VINCULO = {
+  projeto: { code: "projeto_indisponivel", message: "Este projeto não está disponível." },
+  // De outra conta, inexistente ou excluído: a mesma resposta.
+  registro: { code: "registro_indisponivel", message: "Este registro não está disponível." },
+  repetido: { code: "ja_vinculado", message: "Este registro já está no projeto." },
+} as const;
+
+/** Por que um tipo não entra no registro dos vinculáveis, ou nulo se entra. */
+export function recusaDoTipoVinculavel(
+  modulo: string,
+  tipo: string,
+  repetido: boolean,
+): string | null {
+  if (modulo === "cofre") return "O Cofre nunca é vinculável.";
+  if (!/^[a-z][a-z_]{0,39}$/.test(tipo) || tipo.startsWith("cofre"))
+    return `Tipo vinculável recusado: ${tipo}.`;
+  return repetido ? `Tipo vinculável repetido: ${tipo}.` : null;
+}
+
+/** O projeto recém-criado, antes de a pessoa mexer nele. */
+export const projetoNovo = ({
+  name,
+  description,
+  cover_scene,
+}: {
+  name: string;
+  description?: string | undefined;
+  cover_scene?: string | null | undefined;
+}) => ({
+  name,
+  description: description ?? "",
+  archived: false,
+  cover_id: null,
+  cover_scene: cover_scene ?? null,
+  pending_cover_id: null,
+});

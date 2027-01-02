@@ -115,6 +115,8 @@ it("não acrescenta armazenamento do navegador fora dos usos conhecidos", async 
       // Chave fixa, sem conta nem conteúdo: quem veio do aplicativo e conecta o Google no
       // meio da configuração volta por uma carga inteira. Some no fim, ao sair e na entrada.
       ...Array<string>(3).fill("apps/web/telas/marca-do-aplicativo.ts:sessionStorage"),
+      // Só "Mês", "Semana" ou "Dia": a visão da Agenda neste aparelho, sem conta, data nem conteúdo.
+      ...Array<string>(2).fill("modules/agenda/lib/visoes.tsx:localStorage"),
     ].sort(),
   );
 });

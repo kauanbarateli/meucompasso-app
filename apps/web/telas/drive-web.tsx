@@ -1,7 +1,12 @@
 "use client";
 
 import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
-import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arquivos/interface";
+import {
+  type LugarDoDrive,
+  type PortaDeArquivos,
+  TelaDoDrive,
+  tamanhoNoPainel,
+} from "@app/arquivos/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import {
   substituirEndereco,
@@ -251,13 +256,12 @@ function useAcompanhamentoDoDrive() {
 
 function DriveNoPainel() {
   const { dados, erro } = useUsoDoDrive();
-  const inteiro = new Intl.NumberFormat("pt-BR");
   return (
     <Bloco titulo="Drive" icone="drive">
       {dados ? (
         <p>
-          {inteiro.format(dados.total_bytes)} bytes usados, {inteiro.format(dados.trash_bytes)}{" "}
-          bytes na lixeira
+          {tamanhoNoPainel(dados.total_bytes)} usados, {tamanhoNoPainel(dados.trash_bytes)} na
+          lixeira
         </p>
       ) : (
         <p>{erro ? "O uso do Drive está indisponível." : "Carregando o uso do Drive…"}</p>

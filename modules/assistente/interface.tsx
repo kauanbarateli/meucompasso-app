@@ -8,7 +8,6 @@ import { useRef, useState } from "react";
 import { type AjustesDaIa, fonteDoFormato, respostaAjustesDaIa } from "./contrato.ts";
 import { chaveDaFonte } from "./dominio.ts";
 import "./lib/assistente.css";
-import { RegrasPessoais } from "./lib/regras-pessoais.tsx";
 
 type FonteNaTela = AjustesDaIa["sources"][number];
 const SITUACOES = {
@@ -91,104 +90,100 @@ export function AjustesDeIa() {
     erro instanceof FalhaDeDados && ["sem_sessao", "sem_permissao"].includes(erro.codigo);
   const semRede = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
   return (
-    <>
-      <Bloco titulo="Inteligência artificial" icone="permissao" className="assistente-ajustes">
-        {erro ? (
-          <div className="assistente-estado">
-            <p role="status">
-              {proibida
-                ? "Você não pode alterar estas permissões nesta sessão."
-                : semRede
-                  ? fraseDaFalha(erro)
-                  : "Não foi possível carregar as permissões."}
-            </p>
-            {!proibida && (
-              <Botao variante="contorno" onClick={consulta.tentarDeNovo}>
-                Tentar de novo
-              </Botao>
-            )}
-          </div>
-        ) : !dados ? (
-          <Esqueleto rotulo="Carregando permissões da inteligência artificial…" />
-        ) : (
-          <>
-            <p>
-              Escolha as fontes que podem ser enviadas à inteligência artificial ao pedir ajuda.
-            </p>
-            {dados.provider && dados.retention && (
-              <dl className="assistente-politica">
-                <div>
-                  <dt>Fornecedor</dt>
-                  <dd>{dados.provider}</dd>
-                </div>
-                <div>
-                  <dt>Retenção pelo fornecedor</dt>
-                  <dd>{dados.retention}</dd>
-                </div>
-              </dl>
-            )}
-            {SITUACOES[dados.status] && <p role="status">{SITUACOES[dados.status]}</p>}
-            {dados.status === "teto_atingido" && (
-              <>
-                <p>{renovacaoDoTeto(dados)}</p>
-                <p>Pedidos sem confirmação contam até a renovação.</p>
-              </>
-            )}
-            {dados.sources.length ? (
-              <Lista className="assistente-fontes">
-                {dados.sources.map((item) => {
-                  const chave = chaveDaFonte(fonteDoFormato(item.source));
-                  const id = `fonte-ia-${chave}`;
-                  return (
-                    <li key={chave} className="assistente-fonte">
-                      <div>
-                        <p id={`${id}-nome`} className="assistente-fonte-nome">
-                          {item.label}
-                        </p>
-                        <p id={`${id}-dados`}>{item.data}</p>
-                      </div>
-                      <div className="assistente-fonte-acoes">
+    <Bloco titulo="Inteligência artificial" icone="permissao" className="assistente-ajustes">
+      {erro ? (
+        <div className="assistente-estado">
+          <p role="status">
+            {proibida
+              ? "Você não pode alterar estas permissões nesta sessão."
+              : semRede
+                ? fraseDaFalha(erro)
+                : "Não foi possível carregar as permissões."}
+          </p>
+          {!proibida && (
+            <Botao variante="contorno" onClick={consulta.tentarDeNovo}>
+              Tentar de novo
+            </Botao>
+          )}
+        </div>
+      ) : !dados ? (
+        <Esqueleto rotulo="Carregando permissões da inteligência artificial…" />
+      ) : (
+        <>
+          {dados.sources.length > 0 && <p>Só as fontes autorizadas serão enviadas à IA.</p>}
+          {dados.provider && dados.retention && (
+            <dl className="assistente-politica">
+              <div>
+                <dt>Fornecedor</dt>
+                <dd>{dados.provider}</dd>
+              </div>
+              <div>
+                <dt>Retenção pelo fornecedor</dt>
+                <dd>{dados.retention}</dd>
+              </div>
+            </dl>
+          )}
+          {SITUACOES[dados.status] && <p role="status">{SITUACOES[dados.status]}</p>}
+          {dados.status === "teto_atingido" && (
+            <>
+              <p>{renovacaoDoTeto(dados)}</p>
+              <p>Pedidos sem confirmação contam até a renovação.</p>
+            </>
+          )}
+          {dados.sources.length ? (
+            <Lista className="assistente-permissoes">
+              {dados.sources.map((item) => {
+                const chave = chaveDaFonte(fonteDoFormato(item.source));
+                const id = `fonte-ia-${chave}`;
+                return (
+                  <li key={chave} className="assistente-fonte">
+                    <div>
+                      <p id={`${id}-nome`} className="assistente-fonte-nome">
+                        {item.label}
+                      </p>
+                      <p id={`${id}-dados`}>{item.data}</p>
+                    </div>
+                    <div className="assistente-fonte-acoes">
+                      <Botao
+                        role="switch"
+                        aria-checked={item.authorized}
+                        aria-labelledby={`${id}-nome`}
+                        aria-describedby={`${id}-dados`}
+                        aria-disabled={
+                          ocupada !== null ||
+                          (!item.authorized && (!dados.policy || !item.available))
+                        }
+                        variante={item.authorized ? "suave" : "contorno"}
+                        carregando={ocupada === chave}
+                        onClick={() => void definir(item, !item.authorized)}
+                      >
+                        {item.authorized ? "Ligada" : "Desligada"}
+                      </Botao>
+                      {!item.authorized && item.permission?.enabled && (
                         <Botao
-                          role="switch"
-                          aria-checked={item.authorized}
-                          aria-labelledby={`${id}-nome`}
-                          aria-describedby={`${id}-dados`}
-                          aria-disabled={
-                            ocupada !== null ||
-                            (!item.authorized && (!dados.policy || !item.available))
-                          }
-                          variante={item.authorized ? "suave" : "contorno"}
-                          carregando={ocupada === chave}
-                          onClick={() => void definir(item, !item.authorized)}
+                          variante="texto"
+                          aria-disabled={ocupada !== null}
+                          onClick={() => void definir(item, false)}
                         >
-                          {item.authorized ? "Ligada" : "Desligada"}
+                          Retirar autorização anterior
                         </Botao>
-                        {!item.authorized && item.permission?.enabled && (
-                          <Botao
-                            variante="texto"
-                            aria-disabled={ocupada !== null}
-                            onClick={() => void definir(item, false)}
-                          >
-                            Retirar autorização anterior
-                          </Botao>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </Lista>
-            ) : (
-              <p>Nenhuma fonte disponível.</p>
-            )}
-            <div aria-live="polite">{confirmacao}</div>
-            {falha && <p role="alert">{falha}</p>}
-          </>
-        )}
-      </Bloco>
-      <RegrasPessoais />
-    </>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </Lista>
+          ) : (
+            <p>Nenhuma fonte disponível.</p>
+          )}
+          <div aria-live="polite">{confirmacao}</div>
+          {falha && <p role="alert">{falha}</p>}
+        </>
+      )}
+    </Bloco>
   );
 }
 
 export { AssistenteFlutuante } from "./lib/janela-perguntar.tsx";
 export { AcoesPropostas, type JanelaDaOrigem } from "./lib/propostas-tela.tsx";
+export { RegrasPessoais } from "./lib/regras-pessoais.tsx";

@@ -1,4 +1,3 @@
-import { formatarReais } from "@app/base/dinheiro";
 import type { NomeIcone } from "@app/ui";
 import type { ResumoDasCapturas } from "../contrato.ts";
 
@@ -73,13 +72,13 @@ export function avisoDeJaConvertida(
   if (!naoGravado || !pedido.campos.length) return { texto };
   const dinheiro = pedido.campos.find((campo) => campo.tipo === "dinheiro");
   const centavos = dinheiro && naoGravado[dinheiro.nome];
-  const valor = typeof centavos === "number" ? formatarReais(centavos) : null;
+  // A captura não conhece o estado do olho de Finanças. Não repetir valores no aviso.
   // Virou outra coisa: o pedido ficou de fora. Virou o mesmo: o gravado pode ser outro.
   const falta =
     real && real !== pedido.tipo
-      ? `O que você pediu agora (${pedido.rotulo.toLowerCase()}${valor ? `, ${valor}` : ""}) não foi gravado.`
-      : valor
-        ? `Nada foi gravado agora: confira se o valor é ${valor}.`
+      ? `O que você pediu agora (${pedido.rotulo.toLowerCase()}) não foi gravado.`
+      : typeof centavos === "number"
+        ? "Nada foi gravado agora. Confira o valor em Finanças."
         : "O que foi digitado agora não foi gravado: confira.";
   return { texto: `${texto} ${falta}`, erro: true, conferir: (tipo ?? pedido).endereco };
 }

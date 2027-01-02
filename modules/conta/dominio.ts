@@ -251,7 +251,34 @@ export function enderecoDoAtalho(entrada: string, tipo: TipoDeAtalho): string | 
  * A imagem do topo do Painel (ADR 0143). A lista é fechada e o código fica gravado na conta:
  * acrescentar, renomear ou tirar um pede migração.
  */
-export const escolhasDoTopo = ["gravura_1", "gravura_2", "sem_imagem", "foto_propria"] as const;
+export const cenasDoTopo = [
+  "farol",
+  "dunas",
+  "aurora",
+  "trem",
+  "garca",
+  "baloes",
+  "casario",
+  "baleia",
+] as const;
+export type CenaDoTopo = (typeof cenasDoTopo)[number];
+export const nomesDasCenas = {
+  farol: "Farol",
+  dunas: "Dunas",
+  aurora: "Aurora",
+  trem: "Trem",
+  garca: "Garça",
+  baloes: "Balões",
+  casario: "Casario",
+  baleia: "Baleia",
+} as const satisfies Record<CenaDoTopo, string>;
+export const escolhasDoTopo = [
+  "gravura_1",
+  "gravura_2",
+  "sem_imagem",
+  "foto_propria",
+  ...cenasDoTopo,
+] as const;
 export type EscolhaDoTopo = (typeof escolhasDoTopo)[number];
 
 /** O que a conta grava. Escolha nula é a de quem nunca escolheu. */

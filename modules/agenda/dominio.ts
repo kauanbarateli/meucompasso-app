@@ -133,6 +133,31 @@ export function temOcorrencia(evento: Quando): boolean {
   return false;
 }
 
+export function recusaDaSerie(quando: Quando | undefined) {
+  return quando && !temOcorrencia(quando)
+    ? "A repetição precisa ter uma ocorrência até a data de término."
+    : null;
+}
+
+/** As recusas que o serviço e o aparelho dizem do mesmo jeito. */
+export const IDENTIFICADOR_OCUPADO = {
+  code: "invalido",
+  message: "Já existe um compromisso com esse identificador.",
+} as const;
+export const TAREFA_AUSENTE = {
+  code: "nao_encontrado",
+  message: "Tarefa não encontrada.",
+} as const;
+export const OCORRENCIA_INVALIDA = {
+  code: "invalido",
+  message: "Confira a ocorrência e tente de novo.",
+} as const;
+
+/** O horário que a pessoa via ainda é o gravado; se não é, o conflito é de `quando`. */
+export function conflitoDoHorario(atual: Horario | null | undefined, visto: Horario) {
+  return atual && mesmoHorario(atual, visto) ? null : ({ conflito: "quando" } as const);
+}
+
 export function horarioDaOcorrencia(evento: DefinicaoDeEvento, dia: DiaCivil): Horario | null {
   if (!ocorreEm(evento, dia)) return null;
   const excecao = evento.exceptions.find(({ original_date }) => original_date === dia);
@@ -256,15 +281,16 @@ export function projetarSemana(
   return projetarIntervalo(eventos, inicioDaSemana(dia), fusoDaConta, aPartirDe);
 }
 
-/** Sete dias civis a partir do início pedido, também quando começa no meio da semana. */
+/** Sete dias civis, ou os que forem pedidos, a partir do início, mesmo no meio da semana. */
 export function projetarIntervalo(
   eventos: Iterable<Evento>,
   starts_on: DiaCivil,
   fusoDaConta: Fuso,
   aPartirDe?: Instante,
   limite = LIMITE_DA_SEMANA,
+  dias = 7,
 ) {
-  const ends_before = somarDias(starts_on, 7);
+  const ends_before = somarDias(starts_on, dias);
   const inicio = limiteDoDia(starts_on, fusoDaConta);
   const fim = limiteDoDia(ends_before, fusoDaConta);
   const occurrences: Ocorrencia[] = [];

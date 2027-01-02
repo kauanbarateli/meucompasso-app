@@ -50,7 +50,7 @@ export function OrcamentoDoPainel() {
           {!orcamento ? (
             <Coberto />
           ) : orcamento.porcentagem === null ? (
-            <p>Defina um limite para acompanhar o mês.</p>
+            <p>Sem limite definido.</p>
           ) : (
             <>
               <p className="orcamento-resumo">

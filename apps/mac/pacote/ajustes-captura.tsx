@@ -19,7 +19,7 @@ export function AjustesDaCapturaNoMac() {
   }
   return (
     <Bloco titulo="Captura neste Mac" icone="lista">
-      <p>Escolha o atalho global ou desligue a captura rápida neste Mac.</p>
+      <p>Atalho global da captura rápida</p>
       {falha && <p role="alert">Não foi possível abrir os ajustes da captura. Tente de novo.</p>}
       <Botao variante="contorno" onClick={() => void abrir()}>
         Escolher atalho…

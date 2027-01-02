@@ -13,7 +13,10 @@ export const ENDERECOS = {
   capturas: "/capturas",
   notas: "/notas",
 } as const;
-export const ENDERECOS_REGISTRADOS: readonly string[] = Object.values(ENDERECOS);
+export const ENDERECOS_REGISTRADOS: readonly string[] = [
+  ...Object.values(ENDERECOS),
+  "/ajustes/menu",
+];
 
 export const ENDERECOS_DAS_SECOES = {
   perfil: "/ajustes/perfil",

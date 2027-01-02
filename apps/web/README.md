@@ -86,6 +86,8 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `DESAFIO_SIMULADO` | opcional: `sim` liga o simulador sintético para provas; ele não protege produção |
 | `EMAIL_REMETENTE` | opcional sem provedor: quem envia os e-mails da conta. Vazio ou inválido desliga só o e-mail |
 | `EMAIL_SEGREDO` | `1:` e 32 caracteres ou mais: a cifra da fila de e-mail. Exigido só com envio de verdade ([E-mail](../../docs/operacao/email.md)) |
+| `BUSCA_DE_CAPAS` | opcional: `ligada` liga a busca de capas na Open Library ([ADR 0147](../../docs/adr/0147-capas-e-leitura-em-andamento.md)), com `OPEN_LIBRARY_CONTATO`. Só depois da versão 3 da política de privacidade |
+| `OPEN_LIBRARY_CONTATO` | opcional: o e-mail que a Open Library pede no cabeçalho dos pedidos. Sem ele, a busca fica desligada |
 | `ARQUIVOS_SIMULADOS` | só no computador, com endereço e banco desta máquina: `1` liga o armazenamento de mentira, para o roteiro de navegador. A compilação de produção recusa a variável |
 | `EMAIL_SIMULADO` | só no computador, com endereço e banco desta máquina: `1` liga o e-mail de faz de conta, para o roteiro provar recuperação e confirmação. A compilação de produção recusa a variável |
 | `USO_LOCAL` | o [ambiente de uso](../../infra/uso/README.md): arquivos, e-mail e serviços simulados e o Cofre aberto, com a mesma trava e a mesma recusa |

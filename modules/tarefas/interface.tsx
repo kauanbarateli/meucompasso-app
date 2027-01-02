@@ -51,9 +51,14 @@ import {
 } from "./lib/acoes-registradas.tsx";
 import { AvisoDaOrigem } from "./lib/aviso-de-origem.tsx";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
-import { type AcoesDaOrigem, ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
+import {
+  type AcoesDaOrigem,
+  ListaDeTarefas as ListaDeTarefasInterna,
+  resumoDeHoje,
+} from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
+import { SemConta } from "./lib/sem-conta.tsx";
 import "./lib/tarefas.css";
 
 export type {
@@ -431,6 +436,7 @@ const ContextoDeTarefas = createContext<
 export function ProvedorDeTarefas({
   children,
   retomar = true,
+  semConta = false,
   somenteLeitura = false,
   motivoIndisponivel,
   acoesExtras,
@@ -441,15 +447,16 @@ export function ProvedorDeTarefas({
   children: ReactNode;
   escrita?: EscritaDeTarefasNoPainel | undefined;
   retomar?: boolean;
+  semConta?: boolean;
   somenteLeitura?: boolean;
   motivoIndisponivel?: string | undefined;
 } & AcoesExtras) {
-  const estado = useEstadoDeTarefas(retomar, somenteLeitura, escrita);
+  const estado = useEstadoDeTarefas(retomar && !semConta, somenteLeitura, escrita);
   return (
     <ContextoDeTarefas.Provider
       value={{ ...estado, acoesExtras, acoesDaBarra, colunaExtra, motivoIndisponivel }}
     >
-      {children}
+      <SemConta.Provider value={semConta}>{children}</SemConta.Provider>
     </ContextoDeTarefas.Provider>
   );
 }
@@ -576,11 +583,10 @@ export function JanelaDeTarefasDoPainel({
         </Botao>
       </DialogoCabecalho>
       <DialogoCorpo>
-        <p>Tarefas do ClickUp e próximos prazos.</p>
         {!lista.dados && !lista.erro && <Esqueleto rotulo="Carregando tarefas…" />}
         {lista.erro && (
-          <p role="status">
-            Não foi possível atualizar as tarefas.{" "}
+          <p className="tarefas-aviso">
+            <span role="status">Não foi possível atualizar as tarefas.</span>
             <Botao variante="texto" onClick={lista.tentarDeNovo}>
               Tentar de novo
             </Botao>
@@ -732,11 +738,11 @@ export function TarefasDeHoje({
         aoAbrirTitulo={aoAbrir}
         acao={botaoAdicionar}
         {...(tarefas.length > 0 && {
-          contador: `${concluidas} de ${tarefas.length} concluídas`,
+          contador: resumoDeHoje(concluidas, tarefas.length),
           progresso: {
             valor: concluidas,
             total: tarefas.length,
-            rotulo: `${concluidas} de ${tarefas.length} concluídas`,
+            rotulo: resumoDeHoje(concluidas, tarefas.length),
           },
         })}
       >
@@ -835,8 +841,7 @@ export function TarefasDeHoje({
           paraReserva &&
           reserva && (
             <div className="tarefas-sugestao-reserva">
-              <p>Quer reservar um horário para essa tarefa?</p>
-              <p>Separe 30 minutos na sua agenda pessoal.</p>
+              <p>Reservar 30 minutos na agenda pessoal?</p>
               <LimiteDaAcaoRegistrada>
                 <reserva.Acao tarefa={paraReserva} contexto="painel" />
               </LimiteDaAcaoRegistrada>
@@ -901,10 +906,14 @@ export const blocoDeTarefasDeHoje = {
 
 /** Lista e Painel usam a mesma leitura e a mesma atualização em memória. */
 export function ListaDeTarefas({
+  vinculada,
   acoesExtras,
   acoesDaBarra,
   acoesDaOrigem,
-}: AcoesExtras & { acoesDaOrigem?: AcoesDaOrigem | undefined }) {
+}: AcoesExtras & {
+  vinculada?: { id: string; aoFechar: () => void } | undefined;
+  acoesDaOrigem?: AcoesDaOrigem | undefined;
+}) {
   const {
     dados,
     hoje,
@@ -930,6 +939,7 @@ export function ListaDeTarefas({
   return (
     <>
       <ListaDeTarefasInterna
+        vinculada={vinculada}
         observarAlteracoes={escrita?.observar}
         acoesExtras={acoesExtras ?? acoesDoProvedor}
         acoesDaOrigem={acoesDaOrigem}

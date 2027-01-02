@@ -28,6 +28,7 @@ import { edicaoDeTarefa, LIMITES, tarefaPedida } from "../contrato.ts";
 import { recusaDaTarefa, type Tarefa } from "../dominio.ts";
 import { type AcaoRegistradaDaTarefa, LimiteDaAcaoRegistrada } from "./acoes-registradas.tsx";
 import { EscolhaPorCampo } from "./escolha-por-campo.tsx";
+import { useSemConta } from "./sem-conta.tsx";
 import { type Acao, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 
 const rotulos = {
@@ -81,6 +82,7 @@ export function Detalhe({
   confirmarEnvio,
   salvarLocal,
 }: Props) {
+  const semConta = useSemConta();
   const { dados, ids, relogio, segurarJanelas } = useCliente();
   const dialogo = useRef<HTMLDialogElement>(null);
   const destinoAoFechar = useRef<(() => void) | null>(null);
@@ -458,6 +460,15 @@ export function Detalhe({
       envioSemRecibo.current = operacao;
       const recibo = await dados.enviar(operacao);
       envioSemRecibo.current = null;
+      if (semConta && recibo.result !== "applied") {
+        const atualizada = await ler();
+        aoAtualizar(atualizada);
+        if (atualizada.version !== (compararCom ?? original).version) {
+          mostrarComparacao(atualizada);
+          return;
+        }
+        throw new Error("Não foi salvo. Confira os dados da tarefa.");
+      }
       if (recibo.result === "conflict") {
         mostrarComparacao(await ler());
         return;
@@ -540,7 +551,7 @@ export function Detalhe({
             )}
             {confirmarEnvio && (
               <p>
-                Não foi possível confirmar a alteração.{" "}
+                {semConta ? "Não foi salvo." : "Não foi possível confirmar a alteração."}{" "}
                 <Botao
                   variante="texto"
                   disabled={ocupada}
@@ -551,7 +562,7 @@ export function Detalhe({
                     })
                   }
                 >
-                  Confirmar alteração anterior
+                  {semConta ? "Tentar de novo" : "Confirmar alteração anterior"}
                 </Botao>
               </p>
             )}
@@ -591,9 +602,11 @@ export function Detalhe({
                     />
                   </div>
                 </div>
-                <p className="tarefa-origem-projeto">
-                  {["Pessoal", projeto].filter(Boolean).join(" · ")}
-                </p>
+                {(!semConta || projeto) && (
+                  <p className="tarefa-origem-projeto">
+                    {[!semConta && "Pessoal", projeto].filter(Boolean).join(" · ")}
+                  </p>
+                )}
                 <div className="campo">
                   <label htmlFor={`${nome}-descricao`}>Descrição</label>
                   <textarea
@@ -663,7 +676,11 @@ export function Detalhe({
                 {confirmarExclusao && (
                   <section className="tarefa-alerta" aria-labelledby={`${nome}-exclusao`}>
                     <h3 id={`${nome}-exclusao`}>Excluir tarefa?</h3>
-                    <p>Você pode restaurar a tarefa por 30 dias.</p>
+                    <p>
+                      {semConta
+                        ? "Você pode restaurar a tarefa em Excluídas."
+                        : "Você pode restaurar a tarefa por 30 dias."}
+                    </p>
                     <div className="tarefa-acoes">
                       <Botao
                         ref={manterTarefa}
@@ -677,6 +694,7 @@ export function Detalhe({
                         Manter tarefa
                       </Botao>
                       <Botao
+                        variante="perigo"
                         carregando={ocupada}
                         onClick={() =>
                           void executar(() =>
@@ -695,7 +713,9 @@ export function Detalhe({
                 {compararCom && atual && base && original && (
                   <section className="tarefa-alerta" aria-labelledby={`${nome}-mudanca`}>
                     <h3 id={`${nome}-mudanca`} ref={tituloComparacao} tabIndex={-1}>
-                      A tarefa mudou em outro lugar
+                      {semConta
+                        ? "A tarefa mudou. Confira antes de salvar."
+                        : "A tarefa mudou em outro lugar"}
                     </h3>
                     {original.status !== compararCom.status && (
                       <p>
@@ -774,7 +794,9 @@ export function Detalhe({
             {indisponivel
               ? "Salvar"
               : envioSemRecibo.current
-                ? "Tentar envio de novo"
+                ? semConta
+                  ? "Tentar de novo"
+                  : "Tentar envio de novo"
                 : compararCom
                   ? "Confirmar e salvar"
                   : "Salvar"}

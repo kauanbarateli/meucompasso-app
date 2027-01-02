@@ -12,8 +12,11 @@ import {
 } from "@app/ui";
 import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { CODIGOS, LIMITES, type LivroLido, novoLivro, type RegistroLido } from "../contrato.ts";
+import { CapaImpressa } from "./capa-impressa.tsx";
 import { medidas, useEnvioDeLeitura } from "./cliente.ts";
-import { Capa, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
+import { EscolhaDeCapa } from "./escolha-de-capa.tsx";
+import { EstadoDaFoto, useEnvioDaFoto, useEscolha } from "./foto-livro.tsx";
+import { mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
 
 export type AcaoDeLeitura = { acionador: HTMLButtonElement } & (
   | { tipo: "livro" }
@@ -73,6 +76,7 @@ export function JanelaBiblioteca({
   fechou,
   conferirEnvio,
   salvou,
+  buscaDeCapas,
   atualizeRegistro,
 }: {
   alvo: AcaoDeLeitura;
@@ -80,6 +84,7 @@ export function JanelaBiblioteca({
   fechou: (conferir: boolean) => void;
   conferirEnvio: () => Promise<unknown>;
   salvou: (recibo: Recibo, acao: AcaoDeLeitura) => void;
+  buscaDeCapas?: boolean;
   atualizeRegistro?: (id: string) => Promise<RegistroLido | undefined>;
 }) {
   const { ids, aceitesConfirmados = 0 } = useCliente();
@@ -90,6 +95,8 @@ export function JanelaBiblioteca({
   const [registro, setRegistro] = useState(registroOriginal);
   const [titulo, setTitulo] = useState("");
   const [autor, setAutor] = useState("");
+  const capa = useEscolha();
+  const foto = useEnvioDaFoto();
   const [edicao, setEdicao] = useState("");
   const [pagina, setPagina] = useState(dizer(registroOriginal?.page));
   const [total, setTotal] = useState("");
@@ -113,7 +120,7 @@ export function JanelaBiblioteca({
   const livro = "livro" in alvo ? alvo.livro : undefined;
   const novaObra = alvo.tipo === "livro";
   const apagando = alvo.tipo === "excluir";
-  const ocupado = () => pendente.current || relendo.current;
+  const ocupado = () => pendente.current || relendo.current || foto.enviando.current;
   const esperando = enviando || conferindo;
   const textoIncerto =
     alvo.tipo === "leitura"
@@ -125,21 +132,23 @@ export function JanelaBiblioteca({
     mudou: () => {
       const ler = (nome: string, alternativa: string) =>
         janela.current?.querySelector<HTMLInputElement>(`[id$="-${nome}"]`)?.value ?? alternativa;
-      if (alvo.tipo === "excluir") return false;
+      if (alvo.tipo === "excluir" || foto.tentativa) return false;
       const paginaAtual = ler("pagina", pagina);
       const minutosAtuais = ler("minutos", minutos);
       if (alvo.tipo === "corrigir")
         return paginaAtual !== dizer(registro?.page) || minutosAtuais !== dizer(registro?.minutes);
       if (alvo.tipo === "leitura") return Boolean(paginaAtual || minutosAtuais);
       return Boolean(
-        ler("titulo", titulo) ||
+        capa.escolha ||
+          ler("titulo", titulo) ||
           ler("autor", autor) ||
           ler("edicao", edicao) ||
           paginaAtual ||
           ler("total", total),
       );
     },
-    aoFechar: () => fechou(semRecibo.current !== null || houveConflito.current),
+    aoFechar: () =>
+      fechou(semRecibo.current !== null || houveConflito.current || Boolean(foto.tentativa)),
   });
   const { fechar: pedirFechamento, finalizar } = protecao;
   useEffect(() => {
@@ -196,6 +205,9 @@ export function JanelaBiblioteca({
         author: autor.trim() || null,
         edition: edicao.trim() || null,
         initial_page: page,
+        ...(capa.escolha?.tipo === "internet" && buscaDeCapas
+          ? { cover_id: capa.escolha.numero }
+          : {}),
         page_count: pageCount,
       };
       if (!novoLivro.safeParse(campos).success) {
@@ -252,7 +264,14 @@ export function JanelaBiblioteca({
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (ocupado() || conflito || protecao.perguntando || aguardaNovaLeitura.current) return;
+    if (
+      ocupado() ||
+      foto.tentativa ||
+      conflito ||
+      protecao.perguntando ||
+      aguardaNovaLeitura.current
+    )
+      return;
     const voltaConfirmada =
       confirmar &&
       confirmacao.current !== null &&
@@ -290,6 +309,23 @@ export function JanelaBiblioteca({
       semRecibo.current = null;
       if (recibo.result === "applied") {
         houveConflito.current = false;
+        if (novaObra && capa.escolha?.tipo === "foto" && recibo.version !== null) {
+          foto.iniciar(
+            capa.escolha.foto,
+            {
+              id: recibo.entity_id,
+              version: recibo.version,
+              photo_id: null,
+              pending_photo_id: null,
+            },
+            true,
+            () => {
+              salvou(recibo, alvo);
+              protecao.salvo();
+            },
+          );
+          return;
+        }
         salvou(recibo, alvo);
         if (alvo.tipo === "corrigir" && registro) {
           const { pagina: page, minutos: minutes } = medidas(pagina, minutos);
@@ -420,7 +456,12 @@ export function JanelaBiblioteca({
             />
           </DialogoCorpo>
         )}
-        <DialogoCorpo hidden={protecao.perguntando}>
+        {foto.tentativa && (
+          <DialogoCorpo>
+            <EstadoDaFoto tentativa={foto.tentativa} />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={protecao.perguntando || Boolean(foto.tentativa)}>
           {registroSalvo && <p role="status">Leitura registrada.</p>}
           {novaObra && (
             <Campo
@@ -436,7 +477,7 @@ export function JanelaBiblioteca({
           )}
           {livro && alvo.tipo === "leitura" && (
             <div className="biblioteca-dialogo-livro">
-              <Capa livro={livro} />
+              <CapaImpressa livro={livro} />
               <div>
                 <h3>{livro.title}</h3>
                 {livro.progresso.pagina !== null && (
@@ -488,6 +529,15 @@ export function JanelaBiblioteca({
               />
             </div>
           )}
+          {novaObra && (
+            <EscolhaDeCapa
+              titulo={titulo}
+              autor={autor}
+              {...capa}
+              busca={buscaDeCapas === true}
+              ocupado={esperando}
+            />
+          )}
           {apagando && registro && registroOriginal && (
             <RegistroParaExcluir visto={registroOriginal} atual={registro} />
           )}
@@ -518,7 +568,7 @@ export function JanelaBiblioteca({
             </p>
           )}
         </DialogoCorpo>
-        <DialogoRodape>
+        <DialogoRodape hidden={Boolean(foto.tentativa)}>
           <Botao
             variante="texto"
             className="dialogo-cancelar"
@@ -543,7 +593,7 @@ export function JanelaBiblioteca({
               ref={botaoDeSalvar}
               type="submit"
               className="dialogo-salvar"
-              variante={novaObra ? "principal" : "horizonte"}
+              variante={alvo.tipo === "excluir" ? "perigo" : novaObra ? "principal" : "horizonte"}
               carregando={esperando}
               disabled={conflito || protecao.perguntando || registroSalvo}
             >

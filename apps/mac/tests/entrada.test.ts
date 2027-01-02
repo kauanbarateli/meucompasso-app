@@ -163,7 +163,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
 
   it("sem conta, mostra a entrada; cancelar ou fechar o navegador não muda nada", async () => {
     app = await abrir(instalada);
-    await noTitulo("Que bom ter você aqui");
+    await noTitulo("Entrar");
     expect(temItemNoChaveiro()).toBe(false);
     expect(ouvindo()).toEqual([]);
     await fotografar("entrada");
@@ -199,7 +199,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     expect(servico.estado.instalacoes).toEqual([]);
 
     await app.js(clicar("Cancelar"));
-    await app.ate(titulo("Que bom ter você aqui"));
+    await app.ate(titulo("Entrar"));
     expect(ouvindo()).toEqual([]);
     await expect(fetch(antigo)).rejects.toThrow();
 
@@ -210,7 +210,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
       await expect.poll(() => pagina.textContent("h1")).toBe("Acesso não autorizado.");
     });
     await app.ate(comTexto("Você não autorizou o acesso."));
-    await noTitulo("Que bom ter você aqui");
+    await noTitulo("Entrar");
     await fotografar("entrada-recusada");
   });
 
@@ -808,7 +808,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
         spawnSync("/usr/bin/security", ["delete-generic-password", "-s", SERVICO_DO_CHAVEIRO]);
       }
       app = await abrir(instalada);
-      await app.ate(titulo("Que bom ter você aqui"));
+      await app.ate(titulo("Entrar"));
       await app.js(clicar("Entrar pelo navegador"));
       await app.ate(titulo("Continue no navegador"));
       await autorizar(await ultimoPedido());

@@ -89,9 +89,13 @@ export interface Provedor {
   ): Promise<PontoDoEvento | null>;
   /**
    * A autorização valeu, pela primeira vez ou de novo: o provedor remonta o que mantém para a
-   * conta, na transação dela e sem chamar o serviço.
+   * conta, na transação dela e sem chamar o serviço. `trazer`: a pessoa pediu o conteúdo no mesmo
+   * clique, e o provedor deixa a busca na fila.
    */
-  aoAutorizar?(contexto: NaConta, alvo: { conexao: Id; geracao: number }): Promise<void>;
+  aoAutorizar?(
+    contexto: NaConta,
+    alvo: { conexao: Id; geracao: number; trazer?: boolean },
+  ): Promise<void>;
   /**
    * Apaga a cópia local do conteúdo que veio desta conexão, na transação de quem pede. Com
    * `permissoes`, só o que dependia delas. Sem ele, o provedor não guarda cópia.

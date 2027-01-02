@@ -24,9 +24,9 @@ export const PRAZOS_CUMPRIDOS = {
   /** O histórico das ações terminadas, sem o texto. */
   historico: prazoCumprido(LIMITES_DE_OPERACAO.historicoDias),
 };
-/** Nada apaga arquivo por conta própria ainda: o texto não pode prometer o contrário. */
+/** Os três registros do envio acompanham o mesmo arquivo (ADRs 0061 e 0148). */
 const RETENCAO_DE_ARQUIVOS =
-  "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.";
+  "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. Fora do Drive, a foto de perfil, a foto do Painel, a capa de projeto e a foto de capa de livro ficam até você as trocar ou remover, ou até a exclusão da conta; a capa de um projeto excluído sai depois dos 30 dias em que dá para desfazer, e a foto de capa de um livro excluído, na limpeza diária depois de 30 dias. Uma imagem que chegou inteira e não foi aplicada sai, se for capa de projeto ou de livro, na limpeza diária depois de 24 horas; se for foto de perfil ou do Painel, na próxima troca daquela foto ou na exclusão da conta. O envio que não termina pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.";
 /** Para o que existe antes da conta: o acesso. */
 const COM_O_ACESSO = () =>
   `${COM_A_CONTA} Um cadastro que não chega a virar conta é apagado em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`;

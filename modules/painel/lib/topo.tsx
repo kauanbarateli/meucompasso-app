@@ -12,16 +12,25 @@ import {
   Dialogo,
   DialogoCabecalho,
   DialogoCorpo,
+  Icone,
 } from "@app/ui";
+import { tipoDeGravura } from "@app/ui/gravuras";
 import { type CoordenadasDoRecorte, calcularRecorte } from "@app/ui/recorte-de-imagem";
 import { useEffect, useRef, useState } from "react";
 import { escolherCapa } from "../dominio.ts";
-import litoral from "./gravura-1.svg";
-import serra from "./gravura-2.svg";
+import "./topo.css";
 
 const nomes = {
   gravura_1: "Gravura 1",
   gravura_2: "Gravura 2",
+  farol: "Farol",
+  dunas: "Dunas",
+  aurora: "Aurora",
+  trem: "Trem",
+  garca: "Garça",
+  baloes: "Balões",
+  casario: "Casario",
+  baleia: "Baleia",
   sem_imagem: "Sem imagem",
   foto_propria: "Foto própria",
 };
@@ -57,6 +66,7 @@ type Recorte = {
 // O Painel não importa o módulo de conta. A casca entrega o bloco já ligado à conta atual.
 export type CapaDoTopo = {
   imagem: string | null;
+  gravura?: (escolha: Escolha) => string;
   foco: Foco;
   consulta?: Consulta;
   porta?: {
@@ -72,10 +82,10 @@ export type CapaDoTopo = {
   } | null;
 };
 
-export function tipoDeGravura(escolha: Escolha) {
-  const arte = escolha === "gravura_2" ? serra : litoral;
-  return typeof arte === "string" ? arte : arte.src;
+export function gravuraDoTopo(capa: CapaDoTopo | undefined, escolha: Escolha) {
+  return capa?.gravura?.(escolha) ?? tipoDeGravura(escolha === "gravura_2" ? escolha : "gravura_1");
 }
+
 export function EditorDoTopo({ capa, consulta }: { capa: CapaDoTopo; consulta: Consulta }) {
   const janela = useJanelaAberta<{ acionador: HTMLElement; lido: Leitura }>();
   const [aviso, avisar] = useState("");
@@ -143,6 +153,20 @@ type ImagemLocal = {
   id?: string;
   arquivo?: File;
 };
+
+// O site só mostra imagem `data:` ou do armazenamento: um endereço `blob:` ficaria em branco.
+function reduzirParaPrevia(bitmap: ImageBitmap) {
+  const escala = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+  const tela = document.createElement("canvas");
+  tela.width = Math.max(1, Math.round(bitmap.width * escala));
+  tela.height = Math.max(1, Math.round(bitmap.height * escala));
+  const desenho = tela.getContext("2d");
+  if (!desenho) throw new Error("Não foi possível preparar a imagem.");
+  desenho.fillStyle = "white";
+  desenho.fillRect(0, 0, tela.width, tela.height);
+  desenho.drawImage(bitmap, 0, 0, tela.width, tela.height);
+  return tela.toDataURL("image/jpeg", 0.9);
+}
 
 // O serviço guarda foco, não ampliação. Com zoom, o recorte escolhido vira o novo arquivo.
 async function prepararArquivo(imagem: ImagemLocal, area: CoordenadasDoRecorte, zoom: number) {
@@ -285,7 +309,6 @@ function JanelaDoTopo({
   portaAtual.current = nativa;
   useEffect(
     () => () => {
-      if (amostra?.arquivo) URL.revokeObjectURL(amostra.thumbnail);
       if (amostra?.id) void portaAtual.current?.descartar(amostra.id).catch(() => {});
     },
     [amostra],
@@ -306,17 +329,19 @@ function JanelaDoTopo({
         )
           throw new Error("Escolha uma imagem JPEG ou PNG de até 10 MB.");
         const bitmap = await createImageBitmap(arquivo);
-        const { width, height } = bitmap;
-        bitmap.close();
-        if (width < 1224) throw new Error("Use uma imagem com pelo menos 1.224 px de largura.");
-        if (width > 16384 || height > 16384 || width * height > 50_000_000)
-          throw new Error("Escolha uma imagem menor.");
-        nova = { width, height, arquivo, thumbnail: URL.createObjectURL(arquivo) };
+        try {
+          const { width, height } = bitmap;
+          if (width < 1224) throw new Error("Use uma imagem com pelo menos 1.224 px de largura.");
+          if (width > 16384 || height > 16384 || width * height > 50_000_000)
+            throw new Error("Escolha uma imagem menor.");
+          nova = { width, height, arquivo, thumbnail: reduzirParaPrevia(bitmap) };
+        } finally {
+          bitmap.close();
+        }
       }
       if (!nova) return;
       if (controle.current?.signal.aborted) {
         if (nova.id) await nativa?.descartar(nova.id);
-        if (nova.arquivo) URL.revokeObjectURL(nova.thumbnail);
         return;
       }
       envio.current = null;
@@ -475,7 +500,6 @@ function JanelaDoTopo({
           </div>
         ) : (
           <div className="topo-edicao">
-            <p>Uma imagem para toda a conta.</p>
             {propria && (
               <>
                 {" "}
@@ -510,11 +534,12 @@ function JanelaDoTopo({
                       if (op === "foto_propria" && !idGuardado && !amostra) procurar();
                     }}
                   >
-                    {op.startsWith("gravura") ? (
-                      <img alt="" src={tipoDeGravura(op)} />
+                    {op !== "sem_imagem" && op !== "foto_propria" ? (
+                      <img alt="" src={gravuraDoTopo(capa, op)} />
                     ) : (
                       <span aria-hidden="true">{op === "sem_imagem" ? "∅" : "+"}</span>
                     )}
+                    {escolha === op && <Icone nome="concluido" tamanho={16} />}
                     {nomes[op]}
                   </button>
                 ))}
@@ -627,7 +652,9 @@ function JanelaDoTopo({
               </>
             ) : (
               <div className="topo-amostra">
-                {escolha !== "sem_imagem" && !foto && <img alt="" src={tipoDeGravura(escolha)} />}
+                {escolha !== "sem_imagem" && !foto && (
+                  <img alt="" src={gravuraDoTopo(capa, escolha)} />
+                )}
               </div>
             )}
             <div className="topo-acoes">
@@ -636,15 +663,11 @@ function JanelaDoTopo({
                   Apagar foto
                 </Botao>
               )}
-              <Botao
-                variante="contorno"
-                disabled={ocupado}
-                onClick={() => dialogo.current?.close()}
-              >
+              <Botao variante="texto" disabled={ocupado} onClick={() => dialogo.current?.close()}>
                 Cancelar
               </Botao>
               <Botao
-                variante="horizonte"
+                variante="principal"
                 disabled={ocupado || (foto && (!propria || (!amostra && !idGuardado)))}
                 onClick={() => void salvar()}
               >

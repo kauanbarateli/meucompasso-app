@@ -72,4 +72,7 @@ export const configuracaoDoEnsaio = (nome: "ensaio" | "producao") => ({
   CADASTRO_SO_PARA: "0".repeat(64),
   CABECALHO_DE_REDE: "x-forwarded-for",
   AGENDADOR: nome === "ensaio" ? "desligado" : "",
+  // Desligada: o ensaio não fala com a Open Library.
+  BUSCA_DE_CAPAS: "",
+  OPEN_LIBRARY_CONTATO: "",
 });

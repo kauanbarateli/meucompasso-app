@@ -4,6 +4,7 @@ import { Botao, CampoEscolha, Esqueleto, Icone } from "@app/ui";
 import { useCallback, useEffect, useId, useMemo } from "react";
 import { useProjetos, useVinculoDaTarefa, useVinculos } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
+import { useProjetosNoMac } from "./no-mac.tsx";
 import { AvisoDeFalha, classeDaCor } from "./pecas.tsx";
 
 function CampoDoProjeto({
@@ -43,7 +44,7 @@ function CampoDoProjeto({
           </option>
         ))}
       </CampoEscolha>
-      {lido.projetos.length === 0 && <p>Crie um projeto em Projetos para ligar esta tarefa.</p>}
+      {lido.projetos.length === 0 && <p>Nenhum projeto disponível.</p>}
       {falha && (
         <p role="alert" className="erro">
           {falha}
@@ -62,6 +63,7 @@ function VerProjetoDaTarefa({
   aposFechar?: ((acao: () => void) => void) | undefined;
 }) {
   const cliente = useCliente();
+  const local = useProjetosNoMac();
   const { lido, erro, reler } = useVinculoDaTarefa(tarefa.id, Boolean(tarefa.source));
   useDepoisDeEnviar(reler);
   useEffect(() => {
@@ -72,8 +74,10 @@ function VerProjetoDaTarefa({
   const projeto = lido.projeto;
   return (
     <Botao
+      variante={local ? "suave" : "principal"}
       onClick={() =>
         aposFechar(() => {
+          if (local) return local.abrir(projeto, { tarefa: tarefa.id });
           cliente.navegacao.irPara("/projetos");
           const endereco = new URL(location.href);
           endereco.searchParams.set("projeto", projeto);
@@ -121,17 +125,15 @@ function useMiniaturaDoProjeto() {
     () => new Map(dados?.vinculos.map(({ tarefa, projeto }) => [tarefa as string, projeto]) ?? []),
     [dados],
   );
-  return useCallback(
-    (tarefa: string) => {
-      const projeto = porTarefa.get(tarefa);
-      return projeto ? (
-        <span className={`projetos-miniatura ${classeDaCor(projeto)}`} aria-hidden="true">
-          <Icone nome="pasta" tamanho={14} />
-        </span>
-      ) : null;
-    },
-    [porTarefa],
-  );
+  return useCallback((tarefa: string) => miniatura(porTarefa.get(tarefa)), [porTarefa]);
+}
+
+function miniatura(projeto: string | undefined) {
+  return projeto ? (
+    <span className={`projetos-miniatura ${classeDaCor(projeto)}`} aria-hidden="true">
+      <Icone nome="pasta" tamanho={14} />
+    </span>
+  ) : null;
 }
 
 export const colunaDoProjeto = {
@@ -139,3 +141,18 @@ export const colunaDoProjeto = {
   useValor: useNomeDoProjeto,
   useMiniatura: useMiniaturaDoProjeto,
 };
+
+/** A primeira resposta dos vínculos habilita o menu. O registro da coluna pode
+ * chegar com a lista já montada, sem trocar os hooks dela nem perder o filtro. */
+export function useColunaLocal() {
+  const { dados } = useVinculos();
+  return useMemo(() => {
+    if (!dados) return undefined;
+    const porId = new Map(dados.vinculos.map((item) => [String(item.tarefa), item]));
+    return {
+      titulo: "Projeto",
+      useValor: () => (id: string) => porId.get(id)?.nome ?? "",
+      useMiniatura: () => (id: string) => miniatura(porId.get(id)?.projeto),
+    };
+  }, [dados]);
+}

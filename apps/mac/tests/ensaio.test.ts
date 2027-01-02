@@ -82,6 +82,7 @@ function atravessador(atras: number) {
     aceitePendente: false,
     tentativasDeComando: 0,
     conferenciasDoAceite: 0,
+    segurarRecusa: undefined as Promise<void> | undefined,
   };
   const servidor: Server = createServer((pedido, resposta) => {
     if (controle.fora) {
@@ -107,8 +108,11 @@ function atravessador(atras: number) {
       pedido.on("data", (parte) => {
         corpo += parte;
       });
-      pedido.on("end", () => {
-        if (leAsTarefasDeHoje(path, corpo)) controle.conferenciasDoAceite++;
+      pedido.on("end", async () => {
+        if (leAsTarefasDeHoje(path, corpo)) {
+          controle.conferenciasDoAceite++;
+          await controle.segurarRecusa;
+        }
         resposta.writeHead(403, { "content-type": "application/json" });
         resposta.end(
           JSON.stringify({
@@ -514,7 +518,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
 
     await app.ate(atalho);
     await app.js(`${atalho}.click();`);
-    await app.ate(`${titulo} && ${comTexto("Adicione um livro para acompanhar sua leitura.")}`);
+    await app.ate(`${titulo} && ${comTexto("Nenhum livro na estante.")}`);
     expect((await app.estado()).url).toBe("pacote://app/biblioteca");
 
     await app.js(clicar("Adicionar livro"));
@@ -690,8 +694,8 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await escrever();
     await app.menu(`Encerrar ${NOME}`);
     await app.ate(pergunta);
-    // O clique sai depois da resposta desta ordem: o app acaba em seguida.
-    await app.js(`setTimeout(() => { ${clicar("Descartar")} }, 100);`);
+    // O processo pode terminar antes de confirmar o clique na saída padrão.
+    await Promise.race([app.js(clicar("Descartar")), app.fim]);
     await app.fim;
   });
 
@@ -1025,7 +1029,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
 
     try {
       let app = await abrir(contaNova);
-      await app.ate(comTexto("Que bom ter você aqui"));
+      await app.ate(`document.querySelector("main h1")?.textContent === "Entrar"`);
       expect(temAcesso(), "sem conta, nada no Chaveiro").toBe(false);
 
       await app.js(`[...document.querySelectorAll("a")]
@@ -1075,7 +1079,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.menu("Sair da conta…");
       await app.ate(botaoLigado("Sair"));
       await app.js(`${botaoLigado("Sair")}.click();`);
-      await app.ate(comTexto("Que bom ter você aqui"));
+      await app.ate(`document.querySelector("main h1")?.textContent === "Entrar"`);
       expect(temAcesso(), "sair leva o acesso").toBe(false);
 
       const enviar = `document.querySelector('main button[type="submit"]:not([disabled])')`;
@@ -1103,8 +1107,21 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
   // memória, e depois de um KILL sem rede não haveria de quem abrir a cópia.
   it("cria, conclui e reabre sem rede e repete uma única vez após KILL e resposta perdida", async () => {
     const titulo = "Tarefa que sobrevive ao envio";
-    const caixa = `[...document.querySelectorAll(".tarefas-de-hoje li")].find((li) =>
-      li.textContent.includes(${JSON.stringify(titulo)})).querySelector("input[type=checkbox]")`;
+    const linhas = `[...document.querySelectorAll(".tarefas-de-hoje li")].filter((li) =>
+      li.textContent.includes(${JSON.stringify(titulo)}))`;
+    const caixa = `${linhas}[0].querySelector("input[type=checkbox]")`;
+    const conferirTarefa = async (janela: App) => {
+      // A tarefa também pode aparecer em Seu dia. Conferir cada lista no seu próprio lugar.
+      await janela.ate(`${linhas}.length === 1 && !${caixa}.checked`);
+      await janela.js(`document.querySelector('nav a[href="/tarefas"]').click();`);
+      const itens = `[...document.querySelectorAll("button[data-tarefa]")].filter((item) =>
+        item.textContent.trim() === ${JSON.stringify(titulo)})`;
+      await janela.ate(`${itens}.length === 1`);
+      const id = await janela.js<string>(`return ${itens}[0].dataset.tarefa;`);
+      await janela.js(`document.querySelector('nav a[href="/"]').click();`);
+      await janela.ate(`${linhas}.length === 1 && !${caixa}.checked`);
+      return id;
+    };
     const banco = criarBanco({ connectionString: process.env.BANCO_SERVICO_URL ?? "" });
     const { rows } = await banco.conexoes.query<{ id: Id }>(
       'SELECT id FROM identity."user" WHERE email = $1',
@@ -1160,23 +1177,34 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.matar();
       app = await abrir(contaNova);
       await app.ate(comTexto(titulo));
+      const idLocal = await conferirTarefa(app);
       const tentativas = rede.controle.tentativasDeComando;
       rede.controle.aceitePendente = true;
       rede.controle.fora = false;
       await app.js('window.dispatchEvent(new Event("focus"));');
       await app.ate(comTexto("Há um texto novo para aceitar"));
-      const conferencias = rede.controle.conferenciasDoAceite;
-      await app.js('window.dispatchEvent(new Event("focus"));');
-      await expect
-        .poll(() => rede.controle.conferenciasDoAceite, { timeout: 15_000 })
-        .toBeGreaterThan(conferencias);
-      expect(await app.js(`return ${comTexto("Há um texto novo para aceitar")}`)).toBe(true);
-      expect(rede.controle.tentativasDeComando).toBe(tentativas);
-      expect((await efeitos()).tarefas).toEqual([]);
+      // O navegador confirma o aceite enquanto a recusa anterior ainda está em trânsito.
+      const recusa = Promise.withResolvers<void>();
+      rede.controle.segurarRecusa = recusa.promise;
+      try {
+        const conferencias = rede.controle.conferenciasDoAceite;
+        await app.js('window.dispatchEvent(new Event("focus"));');
+        await expect
+          .poll(() => rede.controle.conferenciasDoAceite, { timeout: 15_000 })
+          .toBeGreaterThan(conferencias);
+        expect(await app.js(`return ${comTexto("Há um texto novo para aceitar")}`)).toBe(true);
+        expect(rede.controle.tentativasDeComando).toBe(tentativas);
+        expect((await efeitos()).tarefas).toEqual([]);
 
-      rede.controle.cortar = true;
-      rede.controle.aceitePendente = false;
-      await app.js('window.dispatchEvent(new Event("focus"));');
+        rede.controle.cortar = true;
+        rede.controle.aceitePendente = false;
+        await app.js('window.dispatchEvent(new Event("focus"));');
+        // Só a resposta de uma nova conferência pode soltar a fila.
+        expect(rede.controle.tentativasDeComando).toBe(tentativas);
+      } finally {
+        rede.controle.segurarRecusa = undefined;
+        recusa.resolve();
+      }
       await expect.poll(async () => (await efeitos()).diario.length, { timeout: 15_000 }).toBe(1);
 
       await app.matar();
@@ -1185,7 +1213,8 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.ate(comTexto(titulo));
       await expect.poll(async () => (await efeitos()).diario.length, { timeout: 15_000 }).toBe(3);
       const { tarefas, diario } = await efeitos();
-      expect(tarefas).toMatchObject([{ status: "open" }]);
+      expect(await conferirTarefa(app)).toBe(idLocal);
+      expect(tarefas).toEqual([expect.objectContaining({ id: idLocal, status: "open" })]);
       expect(Number(tarefas[0]?.version)).toBe(3);
       expect(new Set(diario.map(({ operation_id }) => operation_id)).size).toBe(3);
     } finally {

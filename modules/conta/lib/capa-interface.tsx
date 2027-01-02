@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import { respostaDaCapa } from "../contrato.ts";
+import { gravuraDaConta } from "./capa-gravuras.ts";
 import { type PortaDeRecorteNativo, RecorteNativo } from "./recorte-nativo.tsx";
 import "./capa.css";
 
@@ -52,14 +53,18 @@ export function ProvedorDeCapaDoPainel({
 }) {
   return <ContextoDaCapa.Provider value={porta}>{children}</ContextoDaCapa.Provider>;
 }
-function useCapa() {
+function useCapa(somenteServico = false) {
   return useConsulta("capaDoPainel", {
+    somenteServico,
     validade: 60_000,
     mudaComDia: false,
     validar(valor: unknown) {
       const resultado = respostaDaCapa.safeParse(valor);
       if (!resultado.success)
         throw new FalhaDeDados("formato_invalido", "Não foi possível ler a imagem do Painel.");
+      // A resposta antiga deduz a disponibilidade pela foto guardada. Isso não autoriza o envio.
+      if (somenteServico && (!valor || typeof valor !== "object" || !("photo_available" in valor)))
+        return { ...resultado.data, photo_available: false };
       return resultado.data;
     },
   });
@@ -86,6 +91,7 @@ export function useImagemDaCapa() {
   return {
     // O bloco do topo recebe a mesma leitura e a mesma porta de arquivos nas duas cascas.
     porta,
+    gravura: gravuraDaConta,
     consulta,
     imagem: imagem && imagem.id === imagemId ? imagem.dados : null,
     foco: consulta.dados?.cover ?? { image_id: null, focus_x: 5000, focus_y: 5000 },
@@ -95,7 +101,8 @@ export function useImagemDaCapa() {
 export function AjusteDaCapa() {
   const porta = useContext(ContextoDaCapa);
   const cliente = useCliente();
-  const consulta = useCapa();
+  const consulta = useCapa(true);
+  const podeTrocar = !consulta.erro && consulta.dados?.photo_available === true;
   const janela = useJanelaAberta<true>();
   const [ocupado, definirOcupado] = useState(false);
   const [enviando, definirEnviando] = useState(false);
@@ -175,25 +182,27 @@ export function AjusteDaCapa() {
       definirOcupado(false);
     }
   }
+  if (!podeTrocar && !consulta.dados?.cover.image_id && !consulta.erro) return null;
   return (
     <div className="conta-capa-ajuste">
       <h3>Imagem do Painel</h3>
-      <p>Padrão da conta</p>
-      {!porta?.enviar && !porta?.recorteNativo && (
+      {podeTrocar && !porta?.enviar && !porta?.recorteNativo && (
         <p>Para trocar a imagem, use a versão web por enquanto.</p>
       )}
       {consulta.erro && <p role="alert">Não foi possível carregar a imagem do Painel.</p>}
       {erro && <p role="alert">{erro}</p>}
       <div className="conta-recorte-acoes">
-        <Botao
-          ref={acionador}
-          type="button"
-          variante="contorno"
-          disabled={(!porta?.enviar && !porta?.recorteNativo) || !consulta.dados || ocupado}
-          onClick={() => janela.abrir(true)}
-        >
-          Escolher imagem do Painel
-        </Botao>
+        {podeTrocar && (
+          <Botao
+            ref={acionador}
+            type="button"
+            variante="contorno"
+            disabled={(!porta?.enviar && !porta?.recorteNativo) || !consulta.dados || ocupado}
+            onClick={() => janela.abrir(true)}
+          >
+            Escolher imagem do Painel
+          </Botao>
+        )}
         {consulta.dados?.cover.image_id && (
           <Botao type="button" variante="texto" disabled={ocupado} onClick={() => void restaurar()}>
             Restaurar paisagem original
@@ -205,6 +214,7 @@ export function AjusteDaCapa() {
           <Dialogo
             ref={dialogo}
             aria-label="Imagem do Painel"
+            className="conta-capa-janela"
             acionador={acionador.current}
             onClose={fechar}
             onCancel={(evento) => {

@@ -64,6 +64,63 @@ export interface OpcaoDeBloco extends BlocoNoPerfil {
 /** O identificador do perfil inicial não muda quando ele passa a ser gravado. */
 export const ID_DO_ESTADO_DO_PAINEL = "01990000-0000-7000-8000-000000000002";
 export const ID_DA_VISAO_GERAL = "01990000-0000-7000-8000-000000000001";
+export const ID_DO_DESENHO_NOVO = "01990000-0000-7000-8000-000000000003";
+export const LIMITE_DE_PERFIS = 50;
+export type EstadoDosPerfis = { selecionado: string; perfis: PerfilDoPainel[] };
+
+export function perfisDaPessoa(perfis: readonly PerfilDoPainel[]) {
+  return perfis.filter((perfil) => perfil.id !== ID_DO_DESENHO_NOVO);
+}
+
+/** Só a apresentação sem escolhas começa nessa ordem. Depois vale a ordem da pessoa. */
+export function panoramaInicial(geral: PerfilDoPainel): PerfilDoPainel {
+  const inicio = ["projetos", "financas", "leitura-atual", "habitos", "agenda"];
+  const blocos = [
+    ...inicio.flatMap((id) => geral.blocos.filter((bloco) => bloco.id === id)),
+    ...geral.blocos.filter((bloco) => !inicio.includes(bloco.id)),
+  ];
+  return { ...geral, blocos, padrao: blocos.map((bloco) => ({ ...bloco })) };
+}
+
+/** A prévia e o Painel reservam o mesmo lugar para Seu dia, que não é um bloco editável. */
+export function ordemDoPanorama<T extends { id: string }>(blocos: readonly T[]): (T | null)[] {
+  const ordem: (T | null)[] = [...blocos];
+  ordem.splice(blocos[0]?.id === "projetos" ? 1 : 0, 0, null);
+  return ordem;
+}
+
+/** O app anterior conhece apenas perfis. A referência de volta cabe nos padrões da cópia. */
+export function usarDesenhoNovo(
+  estado: EstadoDosPerfis,
+  blocos?: readonly BlocoNoPerfil[],
+): EstadoDosPerfis | null {
+  if (estado.selecionado === ID_DO_DESENHO_NOVO) return estado;
+  const perfis = perfisDaPessoa(estado.perfis);
+  const origem = perfis.find((perfil) => perfil.id === estado.selecionado);
+  if (!origem || perfis.length >= LIMITE_DE_PERFIS) return null;
+  const copia = criarPerfil(ID_DO_DESENHO_NOVO, "Desenho novo", origem);
+  const voltar: BlocoNoPerfil = { id: `voltar:${origem.id}`, visivel: false, tamanho: "larga" };
+  // Há espaço para 200 padrões. Os blocos da pessoa e os da cópia continuam completos.
+  const padrao = copia.padrao.filter(({ id }) => id !== voltar.id).slice(0, 199);
+  const desenho: PerfilDoPainel = {
+    ...copia,
+    blocos: blocos?.map((bloco) => ({ ...bloco })) ?? copia.blocos,
+    padrao: [...padrao, voltar],
+  };
+  return { selecionado: desenho.id, perfis: [...perfis, desenho] };
+}
+
+/** Sem o perfil de origem, a tela pede a escolha e não grava uma seleção arbitrária. */
+export function voltarParaArrumacao(estado: EstadoDosPerfis): EstadoDosPerfis | null {
+  const desenho = estado.perfis.find((perfil) => perfil.id === ID_DO_DESENHO_NOVO);
+  if (!desenho || estado.selecionado !== desenho.id) return null;
+  const volta = desenho.padrao.at(-1);
+  if (!volta || volta.visivel || volta.tamanho !== "larga") return null;
+  const anterior = perfisDaPessoa(estado.perfis).find(
+    (perfil) => volta.id === `voltar:${perfil.id}`,
+  );
+  return anterior ? { ...estado, selecionado: anterior.id } : null;
+}
 
 function conferirRegistros(registros: readonly RegistroDeBloco[]) {
   const ids = new Set<string>();
@@ -186,10 +243,12 @@ export function criarPerfil(id: string, nome: string, origem: PerfilDoPainel): P
 
 /** Restaura a disposição com que este perfil foi criado, preservando seu nome. */
 export function restaurarPerfil(perfil: PerfilDoPainel): PerfilDoPainel {
+  if (perfil.id === ID_DO_DESENHO_NOVO) return perfil;
   return { ...perfil, blocos: perfil.padrao.map((bloco) => ({ ...bloco })) };
 }
 
 export function renomearPerfil(perfil: PerfilDoPainel, nome: string): PerfilDoPainel {
+  if (perfil.id === ID_DO_DESENHO_NOVO) return perfil;
   const titulo = nome.trim();
   if (!titulo || [...titulo].length > 80) throw new Error("Nome de perfil inválido.");
   return { ...perfil, nome: titulo };
@@ -258,14 +317,16 @@ export function excluirPerfil(
       selecionado: string;
     }
   | { situacao: "excluido"; perfis: PerfilDoPainel[]; selecionado: string } {
-  if (!perfis.some((perfil) => perfil.id === id))
+  const pessoais = perfisDaPessoa(perfis);
+  if (!pessoais.some((perfil) => perfil.id === id))
     return { situacao: "nao_encontrado", perfis, selecionado };
-  if (perfis.length === 1) return { situacao: "ultimo", perfis, selecionado };
+  if (pessoais.length === 1) return { situacao: "ultimo", perfis, selecionado };
   const restantes = perfis.filter((perfil) => perfil.id !== id);
   return {
     situacao: "excluido",
     perfis: restantes,
-    selecionado: selecionado === id ? (restantes[0]?.id ?? selecionado) : selecionado,
+    selecionado:
+      selecionado === id ? (perfisDaPessoa(restantes)[0]?.id ?? selecionado) : selecionado,
   };
 }
 

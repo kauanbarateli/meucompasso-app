@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./ia": "./ia.ts",
+    "./open-library": "./open-library.ts",
+    "./simulador-open-library": "./simulador-open-library.ts",
     "./simulador-ia": "./simulador-ia.ts",
     "./operacao": "./operacao.ts",
     "./desafio": "./desafio.ts",

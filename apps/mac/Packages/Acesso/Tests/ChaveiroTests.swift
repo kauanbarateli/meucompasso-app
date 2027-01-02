@@ -33,6 +33,36 @@ final class ChaveiroTests: XCTestCase {
         return estado.boolValue
     }
 
+    /// Um item que só outro programa pode abrir é o que a versão nova do app encontra depois de
+    /// uma atualização. O status que o macOS devolve sem poder perguntar decide o aviso da tela.
+    func testItemDeOutroProgramaERecusadoComStatusQueOAppReconhece() throws {
+        let rodar = { (argumentos: [String]) throws -> Int32 in
+            let processo = Process()
+            processo.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+            processo.arguments = argumentos
+            processo.standardOutput = FileHandle.nullDevice
+            processo.standardError = FileHandle.nullDevice
+            try processo.run()
+            processo.waitUntilExit()
+            return processo.terminationStatus
+        }
+        XCTAssertEqual(try rodar(["add-generic-password", "-s", servico, "-a", "de-outro", "-w", "sintetica"]), 0)
+        defer { _ = try? rodar(["delete-generic-password", "-s", servico, "-a", "de-outro"]) }
+
+        let chaveiro = Chaveiro(servico: servico)
+        let fim = expectation(description: "a leitura calada responde sem diálogo")
+        nonisolated(unsafe) var recebido: OSStatus?
+        DispatchQueue.global().async {
+            do { _ = try chaveiro.ler("de-outro"); recebido = errSecSuccess }
+            catch { recebido = (error as? FalhaDoChaveiro)?.status }
+            fim.fulfill()
+        }
+        wait(for: [fim], timeout: 20)
+        let status = try XCTUnwrap(recebido)
+        XCTAssertTrue([errSecInteractionNotAllowed, errSecAuthFailed].contains(status),
+                      "o macOS recusou com o status \(status)")
+    }
+
     func testGuardaLeTrocaEApaga() throws {
         let chaveiro = Chaveiro(servico: servico)
         XCTAssertNil(try chaveiro.ler("acesso"))

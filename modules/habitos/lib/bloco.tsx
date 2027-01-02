@@ -2,18 +2,10 @@
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { useId } from "react";
+import { CartaoDoHabito } from "./cartao.tsx";
 import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
 import { NovoHabito, useAbertura } from "./janelas.tsx";
-import {
-  Avisos,
-  CaixaDoDia,
-  ENDERECO,
-  IconeDoHabito,
-  Pendencias,
-  SemLeitura,
-  TITULO,
-} from "./pecas.tsx";
-import { comecaEm } from "./textos.ts";
+import { Avisos, ENDERECO, Pendencias, SemLeitura, TITULO } from "./pecas.tsx";
 import { CONSULTA, useRotina } from "./usar-rotina.ts";
 
 export function HabitosDoPainel() {
@@ -71,7 +63,21 @@ export function HabitosDoPainel() {
   const { feitos, total } = rotina.meta;
   return (
     <>
-      <Bloco titulo={TITULO} icone="alvo" className="habitos-do-painel" acao={verHabitos}>
+      <Bloco
+        titulo={TITULO}
+        icone="alvo"
+        className="habitos-do-painel"
+        acao={
+          <>
+            {rotina.habitos.length > 0 && (
+              <span className="habitos-andamento">
+                {total ? `${feitos} de ${total} na semana` : "Sem meta nesta semana"}
+              </span>
+            )}
+            {verHabitos}
+          </>
+        }
+      >
         <Avisos
           falha={falha}
           desatualizado={Boolean(erro)}
@@ -93,67 +99,17 @@ export function HabitosDoPainel() {
             </Botao>
           </div>
         ) : (
-          <div className="habitos-panorama">
-            <p className="habitos-andamento">
-              <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-                <title>Semana</title>
-                <circle
-                  cx="20"
-                  cy="20"
-                  r="17"
-                  fill="none"
-                  stroke="var(--mc-superficie-divisor)"
-                  strokeWidth="var(--mc-traco-trilha-semana)"
-                />
-                <circle
-                  cx="20"
-                  cy="20"
-                  r="17"
-                  fill="none"
-                  stroke="var(--mc-acao-horizonte)"
-                  strokeWidth="var(--mc-traco-progresso-semana)"
-                  strokeLinecap="round"
-                  pathLength="100"
-                  strokeDasharray={`${total ? Math.min(100, (feitos * 100) / total) : 0} 100`}
-                  transform="rotate(-90 20 20)"
-                />
-              </svg>
-              {total ? `${feitos} de ${total} na semana` : "Sem meta nesta semana"}
-            </p>
-            <ul aria-label={TITULO}>
-              {rotina.habitos.map((habito) => {
-                const hoje = habito.dias.find((d) => d.dia === rotina.hoje);
-                const feito = hoje?.situacao === "marcado";
-                return (
-                  <li key={habito.id} data-feito={feito}>
-                    <IconeDoHabito habito={habito} />
-                    <div className="habitos-lista-habito">
-                      <strong>{habito.nome}</strong>
-                      <span>
-                        {habito.pausado
-                          ? "Pausado"
-                          : habito.comecaEm
-                            ? comecaEm(habito.comecaEm)
-                            : feito
-                              ? "Feito hoje"
-                              : "Hoje"}{" "}
-                        · {habito.feitas} de {habito.meta} na semana
-                      </span>
-                    </div>
-                    {hoje && (
-                      <CaixaDoDia
-                        habito={habito}
-                        dia={hoje}
-                        hoje={rotina.hoje}
-                        podeMudar
-                        marcar={marcar}
-                      />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          <ul className="habitos-mosaico" aria-label={TITULO}>
+            {rotina.habitos.map((habito, indice) => (
+              <CartaoDoHabito
+                key={habito.id}
+                habito={habito}
+                hoje={rotina.hoje}
+                ilustrado={indice < 4}
+                marcar={marcar}
+              />
+            ))}
+          </ul>
         )}
       </Bloco>
       {criando && (

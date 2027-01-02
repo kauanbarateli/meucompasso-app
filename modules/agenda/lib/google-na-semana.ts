@@ -111,9 +111,10 @@ export function expandirEventosGoogle(
   startsOn: DiaCivil,
   fuso: Fuso,
   categorias: Readonly<Record<string, "meetings" | "work" | "study" | "personal">> = {},
+  dias = 7,
 ) {
   const inicioSemana = intervaloDoDia(startsOn, fuso).inicio;
-  const fimSemana = intervaloDoDia(somarDias(startsOn, 7), fuso).inicio;
+  const fimSemana = intervaloDoDia(somarDias(startsOn, dias), fuso).inicio;
   const ocupados: { busy: true; starts_at: string; ends_at: string }[] = [];
   const fontes: (OrigemDeConvite & {
     dado: Fonte;

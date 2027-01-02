@@ -71,6 +71,12 @@ const GRUPOS: readonly Grupo[] = [
     rotas: ["/api/mcp", "/api/webhooks/clickup/[canal]"],
   },
   {
+    motivo:
+      "Imagem pública de capa servida só a quem tem sessão; o número é do serviço de capas, não de registro de conta.",
+    pedido: "Pedir o mesmo número sem sessão, com cookie inventado e com sessão.",
+    rotas: ["/api/v1/capas/[coverId]"],
+  },
+  {
     motivo: "Operações de conta ou de entidade recebem dados identificáveis.",
     pedido:
       "Semear B; chamar com sessão A e id de B, depois id inexistente; comparar resposta e estado de B.",

@@ -33,6 +33,7 @@ const SEM_FILA = [
   "api/exclusao/route.ts",
   "api/operacao/diagnostico/route.ts",
   "api/v1/arquivos/[...caminho]/route.ts",
+  "api/v1/capas/[coverId]/route.ts",
   "api/v1/extratos/previa/route.ts",
   "api/v1/rascunhos/chave/route.ts",
   "api/v1/timbro/[...caminho]/route.ts",

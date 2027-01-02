@@ -147,6 +147,8 @@ export function entradaDoComando(tipo: z.ZodType, id: string, nome: string) {
       );
     case "registrarAssistido":
       return { work_id: id, season: null, episode: null, minute: 20, confirmed_rewind: false };
+    case "alterarCapaDoLivro":
+      return { photo_id: null };
     case "alterarCapaDoProjeto":
       return { cover_id: null };
     case "iniciarSessaoEstudo":
