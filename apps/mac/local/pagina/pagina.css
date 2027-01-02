@@ -1,0 +1,6 @@
+#app-local > [role="status"] {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  color: var(--mc-texto-apoio);
+}
