@@ -77,9 +77,8 @@ describe("Projetos no app local", () => {
     });
     const lidas = naPasta.length;
     const escolha = async () =>
-      respostaDosRegistros.parse(
-        await porta.consultar("registrosVinculaveis", { id: projeto }),
-      )?.registros;
+      respostaDosRegistros.parse(await porta.consultar("registrosVinculaveis", { id: projeto }))
+        ?.registros;
     const itens = async () =>
       respostaDosItens
         .parse(await porta.consultar("itensDoProjeto", { id: projeto }))

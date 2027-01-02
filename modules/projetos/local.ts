@@ -860,6 +860,8 @@ export function montarAreaDeProjetos(vinculaveis: readonly TipoNoApp[]): AreaLoc
     entidade: EntidadeLocal = entidadeDoProjeto,
     mais: Partial<ComandoLocal> = {},
   ): ComandoLocal => ({ operacao: "editar", entidade, campos: formato, ...mais });
+  /** O nome e a descrição do projeto não ficam no recibo. */
+  const noProjeto = { sigilosos: ["name", "description"] };
   return {
     consultas: {
       projetos: consultaDeProjetos,
@@ -871,7 +873,7 @@ export function montarAreaDeProjetos(vinculaveis: readonly TipoNoApp[]): AreaLoc
     },
     comandos: {
       criarProjeto: { operacao: "criar", entidade: entidadeDoProjeto, campos: novoProjeto },
-      editarProjeto: editar(edicaoDeProjeto),
+      editarProjeto: editar(edicaoDeProjeto, entidadeDoProjeto, noProjeto),
       arquivarProjeto: editar(arquivamentoDeProjeto),
       desarquivarProjeto: editar(desarquivamentoDeProjeto),
       excluirProjeto: { operacao: "excluir", entidade: entidadeDoProjeto },

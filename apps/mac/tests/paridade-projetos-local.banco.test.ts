@@ -153,11 +153,7 @@ async function doisLados() {
     return envelope;
   }
 
-  async function criar(
-    conhecidos: Set<string>,
-    command: string,
-    campos: Record<string, unknown>,
-  ) {
+  async function criar(conhecidos: Set<string>, command: string, campos: Record<string, unknown>) {
     const id = ambiente.novoId();
     conhecidos.add(id);
     const envelope = await passo(command, id, null, novos(campos));
