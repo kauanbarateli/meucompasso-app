@@ -1,0 +1,20 @@
+capturas: 18 · 2.2 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+projetos-agenda/agenda-claro.png
+projetos-agenda/agenda-grafite.png
+projetos-agenda/evento-excluido-claro.png
+projetos-agenda/evento-excluido-grafite.png
+projetos-agenda/painel-claro.png
+projetos-agenda/painel-grafite.png
+projetos-agenda/projeto-claro.png
+projetos-agenda/projeto-excluido-claro.png
+projetos-agenda/projeto-excluido-grafite.png
+projetos-agenda/projeto-grafite.png
+projetos-agenda/recorte-claro.png
+projetos-agenda/recorte-grafite.png
+projetos-agenda/repeticao-claro.png
+projetos-agenda/repeticao-grafite.png
+projetos-agenda/reserva-claro.png
+projetos-agenda/reserva-grafite.png
+projetos-agenda/tarefa-claro.png
+projetos-agenda/tarefa-grafite.png
