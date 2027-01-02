@@ -1,0 +1,4 @@
+provas/foco-ms97bareas (6222f3a80d6016f6b3fa12c3f2abda7671f2ec2c): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 228 s, 48 passaram, 0 falharam, 0 pulados
