@@ -1,0 +1,4 @@
+provas/foco-junta6-financas-b (602b108d55e3d5f0d2774610d451db71aa07ee08): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 171 s, 75 passaram, 0 falharam, 0 pulados
