@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms93-copia-a (1bf7a322ff50719be821fb02a7f8ad24a5e62233): VERDE
+minutos: 13
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 753 s, 487 passaram, 0 falharam, 75 pulados
