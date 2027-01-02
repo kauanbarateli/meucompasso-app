@@ -1,0 +1,8 @@
+provas/foco-ms104modelos (570d9e8092b569fcd0b67a0d8027370548496a4b): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 17 s, 12 passaram, 12 falharam, 0 pulados
+  3x work · cria tudo no mesmo lote e um recibo repetido não duplica ⇒ AssertionError: expected undefined to be 5 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/primeira-abertura.test.ts:47:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  3x school · cria tudo no mesmo lote e um recibo repetido não duplica ⇒ AssertionError: expected undefined to be 3 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/primeira-abertura.test.ts:47:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  3x home · cria tudo no mesmo lote e um recibo repetido não duplica ⇒ AssertionError: expected undefined to be 3 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/primeira-abertura.test.ts:47:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  3x solo · cria tudo no mesmo lote e um recibo repetido não duplica ⇒ AssertionError: expected undefined to be 2 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/primeira-abertura.test.ts:47:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
