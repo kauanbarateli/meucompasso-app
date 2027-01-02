@@ -1,0 +1,6 @@
+provas/foco-junta7-casos-b (14b49c64cccf26b6624959ed96343a5bb6037aea): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 13 s, 2 passaram, 1 falharam, 0 pulados
+  1x três sincronias não mexem no que é local, nem repetem busca e aviso ⇒ AssertionError: expected [ Array(1) ] to deeply equal [ …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/junta7.test.ts:337:29 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.1
+  diferença: -   "01a2d640-02e7-7014-b5af-6a4e3845879a",
