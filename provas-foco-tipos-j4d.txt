@@ -1,0 +1,4 @@
+provas/foco-tipos-j4d (dd27037cc084d2af57c931e2ddb21dcdc8097ab8): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 28 s
