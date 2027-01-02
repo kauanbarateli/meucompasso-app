@@ -1,0 +1,50 @@
+provas/foco-tipos-ms96bpre (0b7840e12cd4459cd078d8982dc8c876c2f2f6e0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 48 s
+  $ tsc -b
+  apps/mac/local/tela/financas-memoria.tsx(178,40): error TS2379: Argument of type '{ colunas: { dia: number; descricao: number; valor: number; }; data: "ano_mes_dia" | "dia_mes_ano" | "mes_dia_ano"; decimal: "," | "."; sinalPositivo: "entrada" | "saida"; primeiraLinha: "cabecalho" | "dados"; separado
+    Types of property 'separador' are incompatible.
+      Type '"\t" | "," | ";" | undefined' is not assignable to type '"\t" | "," | ";"'.
+        Type 'undefined' is not assignable to type '"\t" | "," | ";"'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/financas-memoria.tsx:145:30 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      143 │         nome,
+      144 │         valor,
+    > 145 │         vencimento: diaCivil("2027-01-" + day),
+          │                              ^^^^^^^^^^^^^^^^
+      146 │         sentido,
+      147 │         horaDoAviso: null,
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      143 143 │           nome,
+      144 144 │           valor,
+      145     │ - ········vencimento:·diaCivil("2027-01-"·+·day),
+          145 │ + ········vencimento:·diaCivil(`2027-01-${day}`),
+      146 146 │           sentido,
+      147 147 │           horaDoAviso: null,
+  apps/mac/local/tela/financas-memoria.tsx:81:38 lint/suspicious/useIterableCallbackReturn ━━━━━━━━━━━
+    × This callback passed to forEach() iterable method should not return a value.
+      79 │   ) {
+      80 │     const first = finance.faturaDaCompra(diaCivil(date), card);
+    > 81 │     dividirEmParcelas(amount, parts).forEach((valor, index) =>
+         │                                      ^^^^^^^
+      82 │       items.push({
+      83 │         id: uuid(),
+    i Either remove this return or remove the returned value.
+      80 │     const first = finance.faturaDaCompra(diaCivil(date), card);
+      81 │     dividirEmParcelas(amount, parts).forEach((valor, index) =>
+    > 82 │       items.push({
+         │       ^^^^^^^^^^^^
+    > 83 │         id: uuid(),
+          ...
+    > 94 │         compra: { id, version: 1 },
+    > 95 │       }),
+         │       ^^
+      96 │     );
+      97 │   }
+  Checked 2610 files in 3s. No fixes applied.
+  Found 1 error.
+  Found 1 info.
