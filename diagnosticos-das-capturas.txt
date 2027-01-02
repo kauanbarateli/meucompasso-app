@@ -1,0 +1,31 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto novo-claro
+photoCreate foto novo-grafite
+photoCreate Prova photoCreate: Error: Espera por materia / Estudos
+photoCreate Oficina de gravura
+photoCreate Renomear curso
+photoCreate 
+photoCreate Nenhuma matéria cadastrada
+photoCreate Abrir Notas
+photoCreate Matérias
+photoCreate Sem aulas
+photoCreate Nova matéria
+photoCreate Aulas e revisões
+photoCreate 
+photoCreate Nenhuma aula ou revisão planejada.
+photoCreate Meta semanal
+photoCreate Sem plano de estudos.
+photoCreate Próxima prova
+photoCreate Nenhuma prova próxima.
+photoCreate Materiais de apoio
+photoCreate 
+photoCreate Notas
+photoCreate Vincular a projeto
+photoCreate Oficina de gravura
+photoCreate 
+photoCreate Hábito
+photoCreate Nenhum hábito disponível.
+photoCreate Ver hábitos
+photoCreate Novo cursoExcluir curso

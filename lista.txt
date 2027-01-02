@@ -1,0 +1,11 @@
+capturas: 2 · 0.2 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms88bms97bestudos-estudos-janela.spec.ts › Curso, aulas, plano e restauração após encerrar o app
+Error: início janela aberta página pronta foto novo-claro foto novo-grafite Prova photoCreate: Error: Espera por materia / Estudos Oficina de gravura Renomear curso  Nenhuma matéria cadastrada Abrir Notas Matérias Sem aulas Nova matéria Aulas e revisões  Nenhuma aula ou revisão planejada. Meta semanal Sem plano de estudos. Próxima prova Nenhuma prova próxima. Materiais de apoio  Notas Vincular a projeto Oficina de gravura  Hábito Nenhum hábito disponível. Ver hábitos Novo cursoExcluir curso
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 65
+estudos/novo-claro.png
+estudos/novo-grafite.png
