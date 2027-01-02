@@ -1,0 +1,4 @@
+provas/foco-junta6-casos-b (fb3543253e0b500f33bc7cc9d894f7c008798a81): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 18 s, 6 passaram, 0 falharam, 0 pulados
