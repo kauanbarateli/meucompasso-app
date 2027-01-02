@@ -1,0 +1,68 @@
+noticeProbe início
+noticeProbe janela aberta
+noticeProbe página pronta
+noticeProbe autorização real 0
+noticeProbe macOS real 80 pedidos, aceitos 0, pendentes 0, erro 1
+noticeProbe OK noticeProbe
+noticeCreate início
+noticeCreate janela aberta
+noticeCreate página pronta
+noticeCreate janela 38
+noticeCreate foto preferencias
+noticeCreate OK horários UTC, título, substituição, três origens
+noticeCreate foto proximos
+noticeCreate OK noticeCreate
+noticeTask início
+noticeTask janela aberta
+noticeTask página pronta
+noticeTask janela 43
+noticeTask foto tarefa
+noticeTask OK noticeTask
+noticeEvent início
+noticeEvent janela aberta
+noticeEvent página pronta
+noticeEvent janela 53
+noticeEvent foto compromisso
+noticeEvent OK noticeEvent
+noticeBill início
+noticeBill janela aberta
+noticeBill página pronta
+noticeBill janela 63
+noticeBill foto contaapagar
+noticeBill OK noticeBill
+noticeHide início
+noticeHide janela aberta
+noticeHide página pronta
+noticeHide janela 73
+noticeHide foto ocultos
+noticeHide OK noticeHide
+backupUI início
+backupUI janela aberta
+backupUI página pronta
+backupUI OK backupUI
+noticeDelete início
+noticeDelete janela aberta
+noticeDelete página pronta
+noticeDelete janela 81
+noticeDelete foto exclusao
+noticeDelete OK noticeDelete
+backupUIRestore início
+backupUIRestore janela aberta
+backupUIRestore página pronta
+backupUIRestore fila antes da troca 2
+backupUIRestore fila durante a troca 0
+backupUIRestore ClickUp parado antes da troca
+backupUIRestore OK backupUIRestore
+noticeReopen início
+noticeReopen janela aberta
+noticeReopen página pronta
+noticeReopen janela 90
+noticeReopen foto restaurada
+noticeReopen OK noticeReopen
+noticeDenied início
+noticeDenied janela aberta
+noticeDenied página pronta
+noticeDenied janela 95
+noticeDenied foto negada
+noticeDenied foto sem-permissao
+noticeDenied OK noticeDenied
