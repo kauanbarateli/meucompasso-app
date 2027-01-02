@@ -1,4 +1,4 @@
-provas/foco-tipos-ms-101-a (2a01dfae2dbd72deead3436b75f2e124e8bb162d): VERDE
+provas/foco-tipos-ms-101-a (2efc7e40cc1c8086bf773a96df7840f1ef9cfae6): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 39 s
+tipos: success, 37 s
