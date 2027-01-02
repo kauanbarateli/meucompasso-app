@@ -1,0 +1,206 @@
+/* Gastos acumulados, dos quadros 21-5788 (semana) e 21-2447 (mês). */
+/* Em tela estreita o período desce para a própria linha, sem cortar o título. */
+.bloco.gastos .bloco-cabecalho {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--mc-size-61);
+  padding-block: var(--mc-space-8);
+}
+.gastos-periodo {
+  display: flex;
+  margin: 0;
+  padding: var(--mc-space-4);
+  border: 0;
+  border-radius: var(--mc-radius-11);
+  background: var(--mc-superficie-botao);
+}
+.gastos-periodo button {
+  min-width: 80px;
+  min-height: 28px;
+  padding: var(--mc-space-4) var(--mc-space-10);
+  border: 0;
+  border-radius: var(--mc-radius-8);
+  background: none;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda-forte);
+  cursor: pointer;
+}
+.gastos-periodo button[aria-pressed="true"] {
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-painel);
+  color: var(--mc-texto-principal);
+}
+/* O gráfico e, embaixo, as categorias: o lado é do orçamento. */
+.gastos-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-18);
+}
+.gastos-resumo p {
+  margin: 0;
+}
+.gastos-grafico {
+  margin: var(--mc-space-12) 0;
+}
+.gastos-plano {
+  position: relative;
+  height: 164px;
+}
+.gastos-guias {
+  position: absolute;
+  top: 9px;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 123px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gastos-guias li {
+  position: relative;
+  height: 0;
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+.gastos-guias span {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-metadado);
+}
+.gastos-dias {
+  position: absolute;
+  top: 9px;
+  right: 0;
+  left: 42px;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gastos-dias li {
+  flex: 1;
+  min-width: 0;
+}
+.gastos-dias button {
+  display: grid;
+  grid-template-rows: 123px auto;
+  justify-items: stretch;
+  row-gap: var(--mc-space-10);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mc-radius-4);
+  background: none;
+  cursor: pointer;
+}
+.gastos-periodo button:focus-visible,
+.gastos-dias button:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.gastos-barras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 22px));
+  grid-template-rows: 123px;
+  justify-content: center;
+  align-items: end;
+  column-gap: var(--mc-space-2);
+}
+.gastos-grafico--mes .gastos-barras {
+  grid-template-columns: repeat(2, minmax(0, 11px));
+}
+.gastos-atual {
+  background: var(--mc-acao-horizonte);
+}
+/* O contorno separa a anterior sem depender da cor. */
+.gastos-anterior {
+  border: var(--mc-stroke-1) solid var(--mc-texto-discreto);
+  background: var(--mc-grafico-anterior);
+}
+.gastos-barras span {
+  grid-row: 1;
+  min-height: 2px;
+  height: calc(var(--gastos-altura) * 1%);
+}
+.gastos-barras .gastos-anterior {
+  grid-column: 1;
+}
+.gastos-barras .gastos-atual {
+  grid-column: 2;
+}
+.gastos-rotulo {
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-metadado);
+  text-align: center;
+  white-space: nowrap;
+}
+.gastos-dias li:last-child .gastos-rotulo {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-controle);
+}
+.gastos-grafico figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8) var(--mc-space-18);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.gastos-legenda {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+.gastos-amostra {
+  width: 11px;
+  height: 11px;
+  border-radius: var(--mc-radius-4);
+}
+.gastos-unidade {
+  margin-left: auto;
+  color: var(--mc-texto-discreto);
+}
+.gastos-rolagem {
+  overflow-x: auto;
+  margin: var(--mc-space-12) 0;
+}
+.gastos-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--mc-type-corpo);
+  font-variant-numeric: tabular-nums;
+}
+.gastos-tabela th,
+.gastos-tabela td {
+  padding: var(--mc-space-4) var(--mc-space-8);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  text-align: left;
+}
+.gastos-categorias {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gastos-categorias li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--mc-space-12);
+  padding: var(--mc-space-8) 0;
+  font: var(--mc-type-linha);
+  overflow-wrap: anywhere;
+}
+.gastos-categorias li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+.gastos-categorias strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.gastos-parte {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
