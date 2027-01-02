@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms114b-j3 (def77cedcd4a7d0f17d514590625dbb0b5094889): VERDE
+minutos: 12
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 693 s, 510 passaram, 0 falharam, 74 pulados
