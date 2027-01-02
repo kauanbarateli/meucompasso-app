@@ -1,0 +1,5 @@
+provas/foco-ms90a-3 (e46992ad71bb0aca6f29901b998e3c3f0c1c9621): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 14 s, 20 passaram, 1 falharam, 0 pulados
+  1x busca no app local responde depressa com 10 mil tarefas e mil notas ⇒ Error: promise rejected "FalhaDeDados: O Mac não confirmou a opera… { …(3) }" instead of resolving at Assertion.__VITEST_RESOLVES__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node
