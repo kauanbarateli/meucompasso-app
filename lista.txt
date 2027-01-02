@@ -1,0 +1,13 @@
+capturas: 4 · 0.7 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms8689cb-projetos-agenda-janela.spec.ts › Projeto, tarefa, reserva, série e restauração após encerrar o app
+Error: início janela aberta página pronta foto recorte-claro foto recorte-grafite foto no lugar da gravura foto reserva-claro foto reserva-grafite Prova photoCreate: Error: Espera por reserva / Detalhes da tarefa  Título  Atlas da costa Descrição  Prazo  Hora  A fazer Iniciar Concluir Cancelar tarefa Excluir tarefa Projeto  Reservar tempo Reservar tempo  Desenhar a enseada  Data  Horário  Duração  Cancelar Reservar horário Cancelar Salvar Ver projeto
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 65
+projetos-agenda/recorte-claro.png
+projetos-agenda/recorte-grafite.png
+projetos-agenda/reserva-claro.png
+projetos-agenda/reserva-grafite.png

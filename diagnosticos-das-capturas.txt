@@ -1,0 +1,42 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto recorte-claro
+photoCreate foto recorte-grafite
+photoCreate foto no lugar da gravura
+photoCreate foto reserva-claro
+photoCreate foto reserva-grafite
+photoCreate Prova photoCreate: Error: Espera por reserva / Detalhes da tarefa
+photoCreate 
+photoCreate Título
+photoCreate 
+photoCreate Atlas da costa
+photoCreate Descrição
+photoCreate 
+photoCreate Prazo
+photoCreate 
+photoCreate Hora
+photoCreate 
+photoCreate A fazer
+photoCreate Iniciar
+photoCreate Concluir
+photoCreate Cancelar tarefa
+photoCreate Excluir tarefa
+photoCreate Projeto
+photoCreate 
+photoCreate Reservar tempo
+photoCreate Reservar tempo
+photoCreate 
+photoCreate Desenhar a enseada
+photoCreate 
+photoCreate Data
+photoCreate 
+photoCreate Horário
+photoCreate 
+photoCreate Duração
+photoCreate 
+photoCreate Cancelar
+photoCreate Reservar horário
+photoCreate Cancelar
+photoCreate Salvar
+photoCreate Ver projeto
