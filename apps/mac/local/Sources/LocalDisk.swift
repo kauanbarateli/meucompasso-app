@@ -30,14 +30,6 @@ actor LocalDisk {
             case .ler(let after, let revision):
                 return .dados(try open().read(after: after, revision: revision))
             case .gravar(let revision, let changes):
-                #if PROVA_LOCAL
-                if CommandLine.arguments[1] == "photoStart-work-fail",
-                    var batch = try JSONSerialization.jsonObject(with: changes) as? [[String:Any]],
-                    batch.contains(where: { ($0["id"] as? String)?.hasPrefix("copia.tarefa~") == true }) {
-                    batch.append(["tipo": "simulaFalha"])
-                    return .dados(try open().write(JSONSerialization.data(withJSONObject: batch), revision: revision))
-                }
-                #endif
                 return .dados(try open().write(changes, revision: revision))
             case .receber:
                 return .falha(codigo: "pedido_recusado", mensagem: "Pedido indisponível.")

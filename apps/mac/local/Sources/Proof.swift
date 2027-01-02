@@ -1,6 +1,5 @@
 #if PROVA_LOCAL
 import AppKit
-import LocalBackup
 import Foundation
 import ShellKit
 import WebKit
@@ -82,7 +81,7 @@ extension LocalApp {
                 }
                 let body = try String(contentsOf: url, encoding: .utf8)
                 let result = try await webView.callAsyncJavaScript(
-                    body + "\ntry { return await \(call); } catch (e) { return String(e); }", arguments: ["mode": mode, "port": CommandLine.arguments[2], "synthetic": try WindowTrial.synthetic()],
+                    body + "\ntry { return await \(call); } catch (e) { return String(e); }", arguments: ["mode": mode, "port": CommandLine.arguments[2]],
                     in: nil, contentWorld: .page)
                 guard let mark = result as? String, mark == mode else {
                     print("Prova \(mode): \(result as? String ?? "sem retorno")")
