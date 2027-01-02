@@ -1,0 +1,48 @@
+photoCreate início
+photoCreate janela aberta
+photoCreate página pronta
+photoCreate foto recorte-claro
+photoCreate foto recorte-grafite
+photoCreate foto no lugar da gravura
+photoCreate foto reserva-claro
+photoCreate foto reserva-grafite
+photoCreate foto repeticao-claro
+photoCreate foto repeticao-grafite
+photoCreate reserva e evento nos horários escolhidos
+photoCreate encerrar
+photoRead início
+photoRead janela aberta
+photoRead página pronta
+photoRead Painel com a capa e pelo menos dois dias da série
+photoRead foto painel-claro
+photoRead foto painel-grafite
+photoRead capa e tarefa do projeto após reabrir
+photoRead foto projeto-claro
+photoRead foto projeto-grafite
+photoRead reserva e evento nos horários escolhidos
+photoRead foto agenda-claro
+photoRead foto agenda-grafite
+photoRead projeto e série excluídos
+photoRead encerrar
+photoRestore início
+photoRestore janela aberta
+photoRestore página pronta
+photoRestore foto projeto-excluido-claro
+photoRestore foto projeto-excluido-grafite
+photoRestore foto evento-excluido-claro
+photoRestore foto evento-excluido-grafite
+photoRestore reserva e evento nos horários escolhidos
+photoRestore projeto com foto, tarefa e série restaurados
+photoRestore encerrar
+photoFinal início
+photoFinal janela aberta
+photoFinal página pronta
+photoFinal Painel com a capa e pelo menos dois dias da série
+photoFinal capa e tarefa do projeto após reabrir
+photoFinal reserva e evento nos horários escolhidos
+photoFinal foto tarefa-claro
+photoFinal foto tarefa-grafite
+photoFinal reserva e evento nos horários escolhidos
+photoFinal vínculos ativos após restaurar e reabrir
+photoFinal OK photoFinal
+OK imagem original intacta e 18 capturas
