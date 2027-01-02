@@ -1,0 +1,4 @@
+provas/foco-tipos-ms86b-a (f2991fb022e4b9aaa6e3b6f9d586d6b79173a6ec): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
