@@ -1,0 +1,4 @@
+provas/foco-tipos-ms8689ce (a75e246be11c96d06007535bff460e8030eaaf66): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 46 s
