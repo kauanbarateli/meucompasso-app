@@ -334,7 +334,7 @@ const _check = async (mode, port) => {
     await preencher("nome", projeto);
     await wait(() => !!achar("Salvar", "dialog[open]"), "salvar projeto");
     await pedir(1, () => achar("Salvar", "dialog[open]").click(), () =>
-      !aberto() && !!achar("Nova tarefa") && document.querySelector("main").innerText.includes(projeto),
+      !aberto() && !!achar("Nova tarefa") && !!todos("#projetos h1").some((h) => h.innerText.includes(projeto)),
     );
     if (limite >= 3) {
       await tocar("Nova tarefa");

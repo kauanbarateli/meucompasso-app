@@ -19,6 +19,14 @@ const conferir = (ok: boolean, o_que: string) => {
   if (!ok) falhas.push(o_que);
 };
 
+/** A ponte não garante a ordem dos campos. */
+const canonico = (v: unknown): string =>
+  JSON.stringify(v, (_, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : x,
+  );
+
 interface Linha {
   id: string;
   valor: { version: number; fields: Record<string, unknown> };
@@ -95,8 +103,8 @@ test("Projetos e Agenda encerrados à força no meio de cada comando", async () 
     let antes = await ler();
     conferir(antes.linhas.length === 0, `começa vazio (${antes.linhas.length})`);
     const comparar = (agora: Estado) => {
-      const velhos = new Map(antes.linhas.map((l) => [l.id, JSON.stringify(l.valor)]));
-      const hoje = new Map(agora.linhas.map((l) => [l.id, JSON.stringify(l.valor)]));
+      const velhos = new Map(antes.linhas.map((l) => [l.id, canonico(l.valor)]));
+      const hoje = new Map(agora.linhas.map((l) => [l.id, canonico(l.valor)]));
       return {
         novos: agora.linhas.filter((l) => !velhos.has(l.id)),
         sumidos: antes.linhas.filter((l) => !hoje.has(l.id)),
@@ -154,6 +162,7 @@ test("Projetos e Agenda encerrados à força no meio de cada comando", async () 
     ];
     n++;
     await tentar("sem queda, os nove comandos", "projetos-9");
+    if (falhas.length) throw Error("sem queda já falhou");
     for (let k = 0; k < 9; k++) {
       n++;
       await tentar(`queda dentro da gravação de ${comandos[k]}`, `golpe-${k}-projetos`, undefined, k);
