@@ -1,0 +1,11 @@
+provas/foco-junta6-casos (fab6f044d5bb65800236e7e8c4258265339d89d7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 13 s, 3 passaram, 3 falharam, 0 pulados
+  1x cada área nova, sozinha, já conta como dado e fecha os modelos ⇒ AssertionError: conta a pagar: expected [ [ …(2) ], [ …(2) ], [ …(2) ], …(4) ] to deeply equal [ [ …(2) ], [ …(2) ], [ …(2) ], …(3) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/junta6.test.ts:120:40 at process.processTicksAndRejections (node:internal/process/task_queues:104:
+  1x conta excluída some da fila de avisos e da busca, e volta igual ao restaurar ⇒ AssertionError: expected [] to include '019cae6b-6600-71a3-8ecd-25ae73764e78' at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index
+  1x modelo, dinheiro e extrato no mesmo banco: somas certas e importação repetida recusada ⇒ FalhaDeDados: Não foi possível salvar neste Mac. Tente de novo. at Object.enviar (/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/local.ts:709:15) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.enviar (/home/runner/work/meucompasso-a
+  diferença: +     "copia.recibo~019cae6b-6600-7c2e-84fc-027e3812906c",
+  diferença: +     "{\"type\":\"recibo\",\"entity_id\":\"019cae6b-6600-7c2e-84fc-027e3812906c\",\"version\":1,\"fields\":{\"resumo\":\"326:1vs0e401n15\",\"tipo\":\"primeira_abertura\",\"registro\":\"00000000-0000-
+  diferença: +   ],
+  diferença: +   [
