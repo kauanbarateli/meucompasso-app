@@ -1,0 +1,4 @@
+provas/foco-tipos-ms89-e (b5dde5986a2e3fc320b5565a03da2d65f318fa01): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 45 s
