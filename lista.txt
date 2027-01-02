@@ -1,0 +1,18 @@
+capturas: 16 · 1.2 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+prova/confirmar-claro.png
+prova/confirmar-grafite.png
+prova/excluidas-claro.png
+prova/excluidas-grafite.png
+prova/leitura-claro.png
+prova/leitura-grafite.png
+prova/lista-claro.png
+prova/lista-grafite.png
+prova/outra-codificacao-claro.png
+prova/outra-codificacao-grafite.png
+prova/pasta-ausente-claro.png
+prova/pasta-ausente-grafite.png
+prova/travada-soleitura-claro.png
+prova/travada-soleitura-grafite.png
+prova/travada-travada-claro.png
+prova/travada-travada-grafite.png

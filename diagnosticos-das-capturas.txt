@@ -1,0 +1,742 @@
+
+=== menu
+--- areaMenu
+janela aberta
+página pronta
+menu Tarefas | Notas
+habitos false
+foto lista-claro
+foto lista-grafite
+OK areaMenu
+fim areaMenu código 0 sinal null
+PASSA Hábitos fora do menu (menu Tarefas | Notas)
+
+=== limite da pasta
+--- areaLimite
+janela aberta
+página pronta
+R invalido ler {"caminho":"../Fora.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"../Fora.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"../Fora.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"../Fora.md"}
+R invalido ler {"caminho":"Pai/../../Fora.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Pai/../../Fora.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Pai/../../Fora.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Pai/../../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Pai/../../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Pai/../../Fora.md"}
+R invalido ler {"caminho":"./Simples.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"./Nova.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"./Simples.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"./Simples.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"./Simples.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"./Simples.md"}
+R invalido ler {"caminho":"Pai/./Solta.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Pai/./Solta.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Pai/./Solta.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Pai/./Solta.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Pai/./Solta.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Pai/./Solta.md"}
+R invalido ler {"caminho":"..","inicio":0,"soma":null}
+R invalido gravar {"caminho":"..","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"..","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"..","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"..","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":".."}
+R invalido ler {"caminho":"../","inicio":0,"soma":null}
+R invalido gravar {"caminho":"../","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"../","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"../","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"../","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"../"}
+R invalido ler {"caminho":"/etc/hosts","inicio":0,"soma":null}
+R invalido gravar {"caminho":"/etc/hosts","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"/etc/hosts","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"/etc/hosts","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"/etc/hosts","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"/etc/hosts"}
+R invalido ler {"caminho":"/etc/hosts.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"/etc/hosts.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"/etc/hosts.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"/etc/hosts.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"/etc/hosts.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"/etc/hosts.md"}
+R invalido ler {"caminho":".excluidas/../../Fora.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":".excluidas/../../Fora.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":".excluidas/../../Fora.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":".excluidas/../../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":".excluidas/../../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":".excluidas/../../Fora.md"}
+R invalido ler {"caminho":".excluidas/../Simples.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":".excluidas/../Nova.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":".excluidas/../Simples.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":".excluidas/../Simples.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":".excluidas/../Simples.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":".excluidas/../Simples.md"}
+R invalido ler {"caminho":"Atalho.md","inicio":0,"soma":null}
+R arquivo_mudou gravar {"caminho":"Atalho.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Atalho.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R arquivo_mudou mover {"caminho":"Simples.md","destino":"Atalho.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Atalho.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Atalho.md"}
+R invalido ler {"caminho":"PastaAtalho/Segredo.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"PastaAtalho/Segredo.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"PastaAtalho/Segredo.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R arquivo_mudou mover {"caminho":"Simples.md","destino":"PastaAtalho/Segredo.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"PastaAtalho/Segredo.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"PastaAtalho/Segredo.md"}
+R invalido ler {"caminho":"Duro.md","inicio":0,"soma":null}
+R arquivo_mudou gravar {"caminho":"Duro.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Duro.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R arquivo_mudou mover {"caminho":"Simples.md","destino":"Duro.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Duro.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Duro.md"}
+R invalido ler {"caminho":".oculta/Segredo.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":".oculta/Segredo.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":".oculta/Segredo.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":".oculta/Segredo.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":".oculta/Segredo.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":".oculta/Segredo.md"}
+R invalido ler {"caminho":".git.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":".git.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":".git.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":".git.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":".git.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":".git.md"}
+R invalido ler {"caminho":"Simples.md/","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Simples.md/","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Simples.md/","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Simples.md/","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Simples.md/","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Simples.md/"}
+R invalido ler {"caminho":"Simples.md/x.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Simples.md/x.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Simples.md/x.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R arquivo_mudou mover {"caminho":"Simples.md","destino":"Simples.md/x.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Simples.md/x.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Simples.md/x.md"}
+R invalido ler {"caminho":"Pai//Solta.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Pai//Solta.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Pai//Solta.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Pai//Solta.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Pai//Solta.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Pai//Solta.md"}
+R invalido ler {"caminho":"","inicio":0,"soma":null}
+R invalido gravar {"caminho":"","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":""}
+R invalido ler {"caminho":"a\u0000.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"a\u0000.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"a\u0000.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"a\u0000.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"a\u0000.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"a\u0000.md"}
+R invalido ler {"caminho":"a\n.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"a\n.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"a\n.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"a\n.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"a\n.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"a\n.md"}
+R invalido ler {"caminho":"C:\\x.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"C:\\x.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"C:\\x.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"C:\\x.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"C:\\x.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"C:\\x.md"}
+R invalido ler {"caminho":"A:B.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"A:B.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"A:B.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"A:B.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"A:B.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"A:B.md"}
+R invalido ler {"caminho":"x
+.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"x
+.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"x
+.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"x
+.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"x
+.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"x
+.md"}
+R invalido ler {"caminho":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+R invalido gravar {"caminho":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+R invalido gravar {"caminho":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+R invalido mover {"caminho":"Simples.md","destino":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+R invalido apagar {"caminho":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+R invalido abrirFora {"caminho":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+R invalido ler {"caminho":"p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/
+R invalido gravar {"caminho":"p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/
+R invalido gravar {"caminho":"p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/
+R invalido mover {"caminho":"Simples.md","destino":"p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p
+R invalido apagar {"caminho":"p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/
+R invalido abrirFora {"caminho":"p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/p/
+R invalido ler {"caminho":"Foto.txt","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Foto.txt","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Foto.txt","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Foto.txt","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Foto.txt","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Foto.txt"}
+R invalido ler {"caminho":"Atalho.md/../Simples.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Atalho.md/../Nova.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Atalho.md/../Simples.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Atalho.md/../Simples.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Atalho.md/../Simples.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Atalho.md/../Simples.md"}
+R invalido ler {"caminho":"Simples.MD/../../Fora.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"Simples.MD/../../Fora.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"Simples.MD/../../Fora.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"Simples.MD/../../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"Simples.MD/../../Fora.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"Simples.MD/../../Fora.md"}
+R invalido ler {"caminho":"\ud800.md","inicio":0,"soma":null}
+R invalido gravar {"caminho":"\ud800.md","conteudo":"aW52YXNvcg==","soma":null}
+R invalido gravar {"caminho":"\ud800.md","conteudo":"aW52YXNvcg==","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido mover {"caminho":"Simples.md","destino":"\ud800.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido apagar {"caminho":"\ud800.md","soma":"0000000000000000000000000000000000000000000000000000000000000000"}
+R invalido abrirFora {"caminho":"\ud800.md"}
+LEGITIMO a soma certa
+R invalido mover {"caminho":"Simples.md","destino":"../Sumiu.md","soma":"a003710fd3d384b1a8c3fb01e43b5bb64ddc54a0aee7294bca452d8516058f7e"}
+R invalido mover {"caminho":"Simples.md","destino":"PastaAtalho/Sumiu.md","soma":"a003710fd3d384b1a8c3fb01e43b5bb64ddc54a0aee7294bca452d8516058f7e"}
+R invalido mover {"caminho":"Simples.md","destino":"/tmp/Sumiu.md","soma":"a003710fd3d384b1a8c3fb01e43b5bb64ddc54a0aee7294bca452d8516058f7e"}
+R invalido mover {"caminho":"Simples.md","destino":"Pai/../../Sumiu.md","soma":"a003710fd3d384b1a8c3fb01e43b5bb64ddc54a0aee7294bca452d8516058f7e"}
+R arquivo_mudou mover {"caminho":"Simples.md","destino":"Atalho.md","soma":"a003710fd3d384b1a8c3fb01e43b5bb64ddc54a0aee7294bca452d8516058f7e"}
+R invalido apagar {"caminho":"Simples.md","soma":"a003710fd3d384b1a8c3fb01e43b5bb64ddc54a0aee7294bca452d8516058f7e"}
+R invalido criarPasta {"nome":".."}
+R invalido removerPasta {"nome":".."}
+R invalido renomearPasta {"nome":"Pai","novo":".."}
+R invalido renomearPasta {"nome":"..","novo":"Levada"}
+R invalido criarPasta {"nome":"."}
+R invalido removerPasta {"nome":"."}
+R invalido renomearPasta {"nome":"Pai","novo":"."}
+R invalido renomearPasta {"nome":".","novo":"Levada"}
+R invalido criarPasta {"nome":"../X"}
+R invalido removerPasta {"nome":"../X"}
+R invalido renomearPasta {"nome":"Pai","novo":"../X"}
+R invalido renomearPasta {"nome":"../X","novo":"Levada"}
+R invalido criarPasta {"nome":"/tmp/X"}
+R invalido removerPasta {"nome":"/tmp/X"}
+R invalido renomearPasta {"nome":"Pai","novo":"/tmp/X"}
+R invalido renomearPasta {"nome":"/tmp/X","novo":"Levada"}
+R invalido criarPasta {"nome":"a/b"}
+R nao_encontrado removerPasta {"nome":"a/b"}
+R invalido renomearPasta {"nome":"Pai","novo":"a/b"}
+R nao_encontrado renomearPasta {"nome":"a/b","novo":"Levada"}
+R invalido criarPasta {"nome":".x"}
+R invalido removerPasta {"nome":".x"}
+R invalido renomearPasta {"nome":"Pai","novo":".x"}
+R invalido renomearPasta {"nome":".x","novo":"Levada"}
+R invalido criarPasta {"nome":""}
+R invalido removerPasta {"nome":""}
+R invalido renomearPasta {"nome":"Pai","novo":""}
+R invalido renomearPasta {"nome":"","novo":"Levada"}
+R arquivo_mudou criarPasta {"nome":"PastaAtalho"}
+R invalido removerPasta {"nome":"PastaAtalho"}
+R arquivo_mudou renomearPasta {"nome":"Pai","novo":"PastaAtalho"}
+R invalido renomearPasta {"nome":"PastaAtalho","novo":"Levada"}
+R invalido criarPasta {"nome":"a\u0000"}
+R invalido removerPasta {"nome":"a\u0000"}
+R invalido renomearPasta {"nome":"Pai","novo":"a\u0000"}
+R invalido renomearPasta {"nome":"a\u0000","novo":"Levada"}
+R invalido criarPasta {"nome":"A:B"}
+R invalido removerPasta {"nome":"A:B"}
+R invalido renomearPasta {"nome":"Pai","novo":"A:B"}
+R invalido renomearPasta {"nome":"A:B","novo":"Levada"}
+R invalido removerPasta {"nome":".excluidas"}
+R invalido renomearPasta {"nome":".excluidas","novo":"Aberta"}
+lista Antiga.md | Corrida 1.md | Corrida 2.md | Corrida 3.md | Corrida 4.md | Corrida 5.md | Corrida 6.md | Corrida 7.md | Corrida 8.md | Diario.md | Grande.md | Marca.md | Obra/Plano.md | Oficina/Janela.md | Pai/Filho/Dentro.md | Pai/Solta.md | Propriedades.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+pastas Obra | Oficina | Pai | Pai/Filho
+OK areaLimite
+fim areaLimite código 0 sinal null
+PASSA nenhum caminho de fora aceito (228 tentativas) 
+PASSA arquivos de fora da pasta intactos depois das tentativas nada,nada,nada,nada,nada
+PASSA nada criado ao lado da pasta
+PASSA nada criado na pasta
+.oculta | .oculta/Segredo.md | A:B.md | Antiga.md | Atalho.md | Corrida 1.md | Corrida 2.md | Corrida 3.md | Corrida 4.md | Corrida 5.md | Corrida 6.md | Corrida 7.md | Corrida 8.md | Diario.md | Duro.md | Foto.txt | Grande.md | Marca.md | Obra | Obra/Foto.txt | Obra/Plano.md | Oficina | Oficina/Janela.md | Pai | Pai/Filho | Pai/Filho/Dentro.md | Pai/Solta.md | PastaAtalho | PastaAtalho/Segredo.md | Propriedades.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+
+=== arquivo que não está em UTF-8
+--- areaLatino
+janela aberta
+página pronta
+latino true
+abriu nada · aPai · Hoje⋯Corrida 7Notas rápidas · Hoje⋯AntigaNotas rápidas · Hoje⋯MarcaNotas rápidas · Hoje⋯Corrida 2Notas rápidas · Hoje⋯ Nova nota rápidaCadernosObra1Oficina1Pai1Pai / Filho1Notas rápidas20Todas as notas24ArquivadasExcluídasNovo cadernoNenhuma nota aberta
+foto outra-codificacao-claro
+foto outra-codificacao-grafite
+OK areaLatino
+fim areaLatino código 0 sinal null
+PASSA um arquivo em outra codificação não impede a lista das outras notas
+PASSA arquivo em outra codificação intacto
+
+=== arquivo e pasta sem permissão de leitura
+--- areaTrancada
+janela aberta
+página pronta
+trancada na lista false
+OK areaTrancada
+fim areaTrancada código 0 sinal null
+PASSA um arquivo sem permissão não impede a lista das outras notas
+--- areaTrancada
+janela aberta
+página pronta
+trancada na lista false
+OK areaTrancada
+fim areaTrancada código 0 sinal null
+PASSA uma pasta sem permissão não impede a lista das outras notas
+
+=== só abrir e fechar
+--- areaAbrir
+janela aberta
+página pronta
+abriu SemFim · editor
+abriu Vazio · editor
+abriu Plano · editor
+abriu Simples · editor
+abriu Janela · editor
+abriu Diario · editor
+abriu Viagem · editor
+abriu Dentro · editor
+abriu Corrida 1 · editor
+abriu Windows · editor
+abriu Corrida 6 · editor
+abriu Corrida 5 · editor
+abriu Tabela · leitura
+foto leitura-claro
+foto leitura-grafite
+abriu Grande · leitura
+abriu Propriedades · editor
+abriu Corrida 8 · editor
+abriu Corrida 4 · editor
+abriu Corrida 3 · editor
+abriu Solta · editor
+abriu Corrida 7 · editor
+abriu Antiga · editor
+abriu Marca · leitura
+abriu Corrida 2 · editor
+sair
+fim areaAbrir código 0 sinal null
+PASSA abriu 23 notas e fechou
+PASSA Simples.md igual depois de aberto, mudou: nada
+PASSA Tabela.md igual depois de aberto, mudou: nada
+PASSA Marca.md igual depois de aberto, mudou: nada
+PASSA Windows.md igual depois de aberto, mudou: nada
+PASSA Propriedades.md igual depois de aberto, mudou: nada
+PASSA Grande.md igual depois de aberto, mudou: nada
+PASSA Vazio.md igual depois de aberto, mudou: nada
+PASSA SemFim.md igual depois de aberto, mudou: nada
+PASSA Diario.md igual depois de aberto, mudou: nada
+PASSA Viagem.md igual depois de aberto, mudou: nada
+PASSA Antiga.md igual depois de aberto, mudou: nada
+PASSA Pai/Solta.md igual depois de aberto, mudou: nada
+PASSA Pai/Filho/Dentro.md igual depois de aberto, mudou: nada
+PASSA Obra/Plano.md igual depois de aberto, mudou: nada
+
+=== comandos sobre arquivos de fora
+--- areaDados
+janela aberta
+página pronta
+C excluirNota applied null v2
+excluida Tabela true
+confere Tabela
+PASSA Tabela.md igual em Excluídas, mudou: nada
+C restaurarNota applied null v3
+C excluirNota applied null v2
+excluida Marca true
+confere Marca
+PASSA Marca.md igual em Excluídas, mudou: nada
+C restaurarNota applied null v3
+C salvarNota applied null v2
+C salvarNota applied null v2
+cadernos Obra | Oficina | Pai | Pai / Filho
+C excluirNota applied null v2
+C excluirNota applied null v2
+dentro ainda ativa false
+C renomearCaderno applied null v2
+caixa obra
+C renomearCaderno applied null v3
+confere anexo renomeado
+.excluidas | .excluidas/Pai | .excluidas/Pai/Filho | .excluidas/Pai/Filho/Dentro.md | .excluidas/Pai/Solta.md | .oculta | .oculta/Segredo.md | A:B.md | Antiga.md | Atalho.md | Corrida 1.md | Corrida 2.md | Corrida 3.md | Corrida 4.md | Corrida 5.md | Corrida 6.md | Corrida 7.md | Corrida 8.md | Diario.md | Duro.md | Foto.txt | Grande.md | Marca.md | Oficina | Oficina/Janela.md | Pai | Pai/Filho | PastaAtalho | PastaAtalho/Segredo.md | Propriedades.md | Reforma | Reforma/Foto.txt | Reforma/Plano.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+PASSA anexo acompanha o caderno renomeado
+C excluirCaderno conflict pasta_mantida v4
+confere anexo excluido
+.excluidas | .excluidas/Pai | .excluidas/Pai/Filho | .excluidas/Pai/Filho/Dentro.md | .excluidas/Pai/Solta.md | .excluidas/Plano.md | .oculta | .oculta/Segredo.md | A:B.md | Antiga.md | Atalho.md | Corrida 1.md | Corrida 2.md | Corrida 3.md | Corrida 4.md | Corrida 5.md | Corrida 6.md | Corrida 7.md | Corrida 8.md | Diario.md | Duro.md | Foto.txt | Grande.md | Marca.md | Oficina | Oficina/Janela.md | Pai | Pai/Filho | PastaAtalho | PastaAtalho/Segredo.md | Propriedades.md | Reforma | Reforma/Foto.txt | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+PASSA remover caderno mantém o anexo
+C excluirCaderno conflict pasta_mantida v2
+cadernos Oficina | Pai | Pai / Filho | Reforma
+C excluirNota applied null v2
+data Antiga 2027-01-02T00:19:35.562Z
+data Plano 2027-01-02T00:19:35.012Z
+data Dentro 2027-01-02T00:19:34.422Z
+data Solta 2027-01-02T00:19:34.383Z
+OK areaDados
+fim areaDados código 0 sinal null
+PASSA Tabela.md igual depois de restaurado, mudou: nada
+PASSA Marca.md igual depois de restaurado, mudou: nada
+Simples.md editado · "---\nid: eeabc2c7-cbe5-8b99-96d1-124bec7d7ac8\ncriada: 2027-01-02T00:18:46.997Z\n---\n\nTexto novo\n"
+PASSA Simples.md editado mantém etiqueta, data de criação e permissão, mudou: soma,bytes,mexido,no
+Propriedades.md editado · "---\nalias: \"x: y\"\ntags: [a, b] # comentário\ndata: 2020-01-02\nid: 68af1275-a8a4-8905-ab9b-fa7ee480cfc1\ncriada: 2027-01-02T00:18:46.997Z\n---\n\nCorpo novo\n"
+PASSA Propriedades.md editado mantém etiqueta, data de criação e permissão, mudou: soma,bytes,mexido,no
+PASSA nota dentro de Pai / Filho vai para Excluídas
+.excluidas | .excluidas/Antiga.md | .excluidas/Pai | .excluidas/Pai/Filho | .excluidas/Pai/Filho/Dentro.md | .excluidas/Plano.md | .excluidas/Solta.md | .oculta | .oculta/Segredo.md | A:B.md | Atalho.md | Corrida 1.md | Corrida 2.md | Corrida 3.md | Corrida 4.md | Corrida 5.md | Corrida 6.md | Corrida 7.md | Corrida 8.md | Diario.md | Duro.md | Foto.txt | Grande.md | Marca.md | Oficina | Oficina/Janela.md | Pai | Pai/Filho | PastaAtalho | PastaAtalho/Segredo.md | Propriedades.md | Reforma | Reforma/Foto.txt | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+PASSA arquivos de fora da pasta intactos depois dos comandos nada,nada,nada,nada,nada
+
+=== índice refeito
+--- areaRebuild
+janela aberta
+página pronta
+data Antiga 2027-01-02T00:19:35.564Z
+data Plano 2027-01-02T00:19:35.023Z
+data Dentro 2027-01-02T00:19:34.424Z
+data Solta 2027-01-02T00:19:34.395Z
+nota SemFim · - · item com asterisco
+nota Vazio · - · 
+nota Janela · Oficina · Janela
+nota Diario · - · Parte 0
+nota Viagem · - · Roteiro
+nota Corrida 1 · - · início
+nota Windows · - · Título
+nota Corrida 6 · - · início
+nota Corrida 5 · - · início
+nota Tabela · - · Cor | Mistura |
+nota Grande · - · 
+nota Corrida 8 · - · início
+nota Corrida 4 · - · início
+nota Corrida 3 · - · início
+nota Corrida 7 · - · início
+nota Marca · - · Cor | Mistura |
+nota Corrida 2 · - · início
+nota Simples · - · Texto novo
+nota Propriedades · - · Corpo novo
+OK areaRebuild
+fim areaRebuild código 0 sinal null
+
+=== esvaziar
+--- areaEsvaziar
+janela aberta
+página pronta
+antes Antiga | Plano | Dentro | Solta
+foto excluidas-claro
+foto excluidas-grafite
+confirmação Esvaziar Excluídas?As 4 notas serão apagadas de vez. Isso não tem volta.CancelarEsvaziar · foco Cancelar
+foto confirmar-claro
+foto confirmar-grafite
+sem confirmar true
+cancelado true
+confere cancelado
+PASSA cancelar não apaga nada
+depois 0 na tela · Notas19 notas Nova notaExclusão concluída.ExcluídasNada em Excluídas. Nova nota rápidaCadernosOficina1Pai0Pai / Filho0Re
+OK areaEsvaziar
+fim areaEsvaziar código 0 sinal null
+restou em Excluídas: Dura.md | Foto.jpg | Ligada.md | Pai | Pai/Filho | Sobra | Sobra/Leia.txt
+PASSA só esvazia depois de confirmar
+PASSA depois de confirmar, as notas excluídas saem da tela e do disco
+PASSA notas ativas e anexo intactos ao esvaziar
+PASSA o que não é nota continua em Excluídas
+PASSA arquivos de fora da pasta intactos depois de esvaziar nada,nada,nada,nada,nada
+
+=== edição ao mesmo tempo
+--- areaCorrida
+janela aberta
+página pronta
+respondeu 1 true
+confere 1
+PASSA corrida 1: texto de fora presente [["Corrida 1 (cópia de conflito).md","---\nid: e312f533-6484-8ced-9369-0333e9305822\ncriada: 2027-01-02T00:19:55.370Z\n---\n\ndentro 1\n"],["Corrida 1.md","fora 1\n"]]
+PASSA corrida 1: texto do app presente (gravado antes da troca: false)
+respondeu 2 true
+confere 2
+PASSA corrida 2: texto de fora presente [["Corrida 2 (cópia de conflito).md","---\nid: 24e49ac8-c694-8eef-8446-053c8ecfd665\ncriada: 2027-01-02T00:19:57.738Z\n---\n\ndentro 2\n"],["Corrida 2.md","fora 2\n"]]
+PASSA corrida 2: texto do app presente (gravado antes da troca: false)
+respondeu 3 true
+confere 3
+PASSA corrida 3: texto de fora presente [["Corrida 3 (cópia de conflito).md","---\nid: c9f02c3b-b5ab-836e-be72-06d9d9aed888\ncriada: 2027-01-02T00:19:58.294Z\n---\n\ndentro 3\n"],["Corrida 3.md","fora 3\n"]]
+PASSA corrida 3: texto do app presente (gravado antes da troca: false)
+respondeu 4 true
+confere 4
+PASSA corrida 4: texto de fora presente [["Corrida 4 (cópia de conflito).md","---\nid: bbb194fb-497e-83cf-ac01-f44a4609f595\ncriada: 2027-01-02T00:20:00.635Z\n---\n\ndentro 4\n"],["Corrida 4.md","fora 4\n"]]
+PASSA corrida 4: texto do app presente (gravado antes da troca: false)
+respondeu 5 true
+confere 5
+PASSA corrida 5: texto de fora presente [["Corrida 5 (cópia de conflito).md","---\nid: 10b636b9-4a58-85fb-babf-405cca2b894f\ncriada: 2027-01-02T00:20:01.287Z\n---\n\ndentro 5\n"],["Corrida 5.md","fora 5\n"]]
+PASSA corrida 5: texto do app presente (gravado antes da troca: false)
+respondeu 6 true
+confere 6
+PASSA corrida 6: texto de fora presente [["Corrida 6 (cópia de conflito).md","---\nid: 4c14df6a-c686-86d5-ac36-d2fd7b2313d8\ncriada: 2027-01-02T00:20:03.677Z\n---\n\ndentro 6\n"],["Corrida 6.md","fora 6\n"]]
+PASSA corrida 6: texto do app presente (gravado antes da troca: false)
+respondeu 7 false
+confere 7
+PASSA corrida 7: texto de fora presente [["Corrida 7 (cópia de conflito).md","---\nid: 6046bd32-9feb-8dec-b4e2-f8ff598801c5\ncriada: 2027-01-02T00:20:05.311Z\n---\n\ndentro 7\n"],["Corrida 7.md","fora 7\n"]]
+PASSA corrida 7: texto do app presente (gravado antes da troca: false)
+respondeu 8 true
+confere 8
+PASSA corrida 8: texto de fora presente [["Corrida 8 (cópia de conflito).md","---\nid: c97244e3-3af4-8d3d-8679-0104653457a0\ncriada: 2027-01-02T00:20:06.822Z\n---\n\ndentro 8\n"],["Corrida 8.md","fora 8\n"]]
+PASSA corrida 8: texto do app presente (gravado antes da troca: false)
+OK areaCorrida
+fim areaCorrida código 0 sinal null
+
+=== queda no meio da gravação
+--- areaGolpe
+janela aberta
+página pronta
+leu 0
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 30 ms: arquivo inteiro na parte 0, última confirmada -1, última digitada 1
+--- areaGolpe
+janela aberta
+página pronta
+leu 0
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 90 ms: arquivo inteiro na parte 0, última confirmada -1, última digitada 1
+--- areaGolpe
+janela aberta
+página pronta
+leu 0
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 150 ms: arquivo inteiro na parte 1, última confirmada -1, última digitada 1
+--- areaGolpe
+janela aberta
+página pronta
+leu 1
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 220 ms: arquivo inteiro na parte 2, última confirmada 2, última digitada 3
+--- areaGolpe
+janela aberta
+página pronta
+leu 2
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 300 ms: arquivo inteiro na parte 3, última confirmada 3, última digitada 4
+--- areaGolpe
+janela aberta
+página pronta
+leu 3
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 410 ms: arquivo inteiro na parte 5, última confirmada 5, última digitada 6
+--- areaGolpe
+janela aberta
+página pronta
+leu 5
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 520 ms: arquivo inteiro na parte 9, última confirmada 8, última digitada 9
+--- areaGolpe
+janela aberta
+página pronta
+leu 9
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 640 ms: arquivo inteiro na parte 14, última confirmada 14, última digitada 15
+--- areaGolpe
+janela aberta
+página pronta
+leu 14
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 770 ms: arquivo inteiro na parte 20, última confirmada 20, última digitada 21
+--- areaGolpe
+janela aberta
+página pronta
+leu 20
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 900 ms: arquivo inteiro na parte 25, última confirmada 25, última digitada 26
+--- areaGolpe
+janela aberta
+página pronta
+leu 25
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 1100 ms: arquivo inteiro na parte 32, última confirmada 32, última digitada 33
+--- areaGolpe
+janela aberta
+página pronta
+leu 32
+fim areaGolpe código null sinal SIGKILL
+PASSA queda em 1300 ms: arquivo inteiro na parte 41, última confirmada 41, última digitada 42
+--- areaVer
+janela aberta
+página pronta
+texto Parte 41 palavra palavra palavra palavra …  fim
+lista Corrida 1 (cópia de conflito).md | Corrida 1.md | Corrida 2 (cópia de conflito).md | Corrida 2.md | Corrida 3 (cópia de conflito).md | Corrida 3.md | Corrida 4 (cópia de conflito).md | Corrida 4.md | Corrida 5 (cópia de conflito).md | Corrida 5.md | Corrida 6 (cópia de conflito).md | Corrida 6.md | Corrida 7 (cópia de conflito).md | Corrida 7.md | Corrida 8 (cópia de conflito).md | Corrida 8.md | Diario.md | Grande.md | Marca.md | Oficina/Janela.md | Propriedades.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+OK areaVer
+fim areaVer código 0 sinal null
+disco depois de reabrir: ---
+id: e871e43d-2ea6-89d7-b261-0c5fef499060
+criada: 2027-01
+PASSA reabre com o texto inteiro: texto Parte 41 palavra palavra palavra palavra …  fim
+PASSA temporários deixados pela queda: 0
+cópias de conflito: Diario.md
+
+=== quanto uma queda leva sem pausa
+--- areaDigita
+janela aberta
+página pronta
+fim areaDigita código null sinal SIGKILL
+--- areaVer
+janela aberta
+página pronta
+texto Parte 41 palavra palavra palavra palavra …  fim
+lista Corrida 1 (cópia de conflito).md | Corrida 1.md | Corrida 2 (cópia de conflito).md | Corrida 2.md | Corrida 3 (cópia de conflito).md | Corrida 3.md | Corrida 4 (cópia de conflito).md | Corrida 4.md | Corrida 5 (cópia de conflito).md | Corrida 5.md | Corrida 6 (cópia de conflito).md | Corrida 6.md | Corrida 7 (cópia de conflito).md | Corrida 7.md | Corrida 8 (cópia de conflito).md | Corrida 8.md | Diario.md | Grande.md | Marca.md | Oficina/Janela.md | Propriedades.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+OK areaVer
+fim areaVer código 0 sinal null
+MEDIDA queda depois de 4000 ms digitando sem pausa: última digitada digitou 3.9 · texto Parte 41 palavra palavra palavra palavra …  fim
+--- areaDigita
+janela aberta
+página pronta
+fim areaDigita código null sinal SIGKILL
+--- areaVer
+janela aberta
+página pronta
+texto Parte 41 palavra palavra palavra palavra …  fim
+lista Corrida 1 (cópia de conflito).md | Corrida 1.md | Corrida 2 (cópia de conflito).md | Corrida 2.md | Corrida 3 (cópia de conflito).md | Corrida 3.md | Corrida 4 (cópia de conflito).md | Corrida 4.md | Corrida 5 (cópia de conflito).md | Corrida 5.md | Corrida 6 (cópia de conflito).md | Corrida 6.md | Corrida 7 (cópia de conflito).md | Corrida 7.md | Corrida 8 (cópia de conflito).md | Corrida 8.md | Diario.md | Grande.md | Marca.md | Oficina/Janela.md | Propriedades.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+OK areaVer
+fim areaVer código 0 sinal null
+MEDIDA queda depois de 12000 ms digitando sem pausa: última digitada digitou 12.1 · texto Parte 41 palavra palavra palavra palavra …  fim
+--- areaDigita
+janela aberta
+página pronta
+fim areaDigita código null sinal SIGKILL
+--- areaVer
+janela aberta
+página pronta
+texto Segundo 30.0 … 30.0
+lista Corrida 1 (cópia de conflito).md | Corrida 1.md | Corrida 2 (cópia de conflito).md | Corrida 2.md | Corrida 3 (cópia de conflito).md | Corrida 3.md | Corrida 4 (cópia de conflito).md | Corrida 4.md | Corrida 5 (cópia de conflito).md | Corrida 5.md | Corrida 6 (cópia de conflito).md | Corrida 6.md | Corrida 7 (cópia de conflito).md | Corrida 7.md | Corrida 8 (cópia de conflito).md | Corrida 8.md | Diario.md | Grande.md | Marca.md | Oficina/Janela.md | Propriedades.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+OK areaVer
+fim areaVer código 0 sinal null
+MEDIDA queda depois de 33000 ms digitando sem pausa: última digitada digitou 32.9 · texto Segundo 30.0 … 30.0
+
+=== nota rápida e saída
+--- areaRapida
+janela aberta
+página pronta
+sair
+fim areaRapida código 0 sinal null
+PASSA nota rápida aberta é gravada ao sair
+
+=== pasta some e volta com a janela aberta
+--- areaPasta
+janela aberta
+página pronta
+tirar pasta
+foto pasta-ausente-claro
+foto pasta-ausente-grafite
+tentar sair
+continua aberta true
+devolver pasta
+PASSA nenhuma pasta vazia criada no lugar
+depois da volta undefined
+sair
+fim areaPasta código 0 sinal null
+PASSA texto digitado sem a pasta chega ao arquivo: "---\nid: e1f33c3e-3665-82a9-a303-ca0f03ca1d4a\ncriada: 2027-01-02T00:18:46.997Z\n---\n\nTexto digitado sem a pasta\n"
+.excluidas | .excluidas/Dura.md | .excluidas/Foto.jpg | .excluidas/Ligada.md | .excluidas/Pai | .excluidas/Pai/Filho | .excluidas/Sobra | .excluidas/Sobra/Leia.txt | .oculta | .oculta/Segredo.md | A:B.md | Atalho.md | Corrida 1 (cópia de conflito).md | Corrida 1.md | Corrida 2 (cópia de conflito).md | Corrida 2.md | Corrida 3 (cópia de conflito).md | Corrida 3.md | Corrida 4 (cópia de conflito).md | Corrida 4.md | Corrida 5 (cópia de conflito).md | Corrida 5.md | Corrida 6 (cópia de conflito).md | Corrida 6.md | Corrida 7 (cópia de conflito).md | Corrida 7.md | Corrida 8 (cópia de conflito).md | Corrida 8.md | Diario.md | Duro.md | Foto.txt | Grande.md | Marca.md | Oficina | Oficina/Janela.md | Pai | Pai/Filho | PastaAtalho | PastaAtalho/Segredo.md | Propriedades.md | Reforma | Reforma/Foto.txt | Sem título.md | SemFim.md | Simples.md | Tabela.md | Vazio.md | Viagem.md | Windows.md
+PASSA arquivos de fora da pasta intactos no fim nada,nada,nada,nada,nada
+
+=== digitar e sair no mesmo instante
+grupo em /private/tmp: 0 · meus 20 12 61 79 80 81 264 701 33 98 100 204 250 395 398 399 400
+--- areaSaiJa
+janela aberta
+página pronta
+sair
+fim areaSaiJa código 0 sinal null
+PASSA a última tecla chega ao arquivo, grupo de fora 0, chown aceitou: "---\nid: e1f33c3e-3665-82a9-a303-ca0f03ca1d4a\ncriada: 2027-01-02T00:18:46.997Z\n---\n\nDigitado e fechado na hora\n"
+
+=== identificador de nota que perde e recupera a permissão
+--- areaIds
+janela aberta
+página pronta
+ids Interna=d986c302-cddc-8803-9bb7-f5a614855fda Trancada=eb9d56b0-0277-8f52-92f3-4ac2a2d7785d
+cadernos Fechada=f2ccfbd0-bffe-8c5a-9449-e78f191703fa Oficina=5a9476ca-a61a-8651-8955-b2a989e574cf Pai / Filho=a405d20e-2e38-89eb-973f-3ff5d48fd35d Pai=7995e30d-9f14-8477-9279-51768298afa1 Reforma=cb294fea-fa06-8a2e-bfb0-e9eb220fdbf3
+OK areaIds
+fim areaIds código 0 sinal null
+--- areaIds
+janela aberta
+página pronta
+ids Interna=d986c302-cddc-8803-9bb7-f5a614855fda Trancada=eb9d56b0-0277-8f52-92f3-4ac2a2d7785d
+cadernos Fechada=f2ccfbd0-bffe-8c5a-9449-e78f191703fa Oficina=5a9476ca-a61a-8651-8955-b2a989e574cf Pai / Filho=a405d20e-2e38-89eb-973f-3ff5d48fd35d Pai=7995e30d-9f14-8477-9279-51768298afa1 Reforma=cb294fea-fa06-8a2e-bfb0-e9eb220fdbf3
+OK areaIds
+fim areaIds código 0 sinal null
+--- areaIds
+janela aberta
+página pronta
+ids Interna=d986c302-cddc-8803-9bb7-f5a614855fda Trancada=eb9d56b0-0277-8f52-92f3-4ac2a2d7785d
+cadernos Fechada=f2ccfbd0-bffe-8c5a-9449-e78f191703fa Oficina=5a9476ca-a61a-8651-8955-b2a989e574cf Pai / Filho=a405d20e-2e38-89eb-973f-3ff5d48fd35d Pai=7995e30d-9f14-8477-9279-51768298afa1 Reforma=cb294fea-fa06-8a2e-bfb0-e9eb220fdbf3
+OK areaIds
+fim areaIds código 0 sinal null
+PASSA mesmo identificador sem e com permissão: true true
+
+=== nota bloqueada no Finder e pasta só de leitura
+--- areaTravada
+janela aberta
+página pronta
+gravou Travada false · ai / FilhoReformaFechadaProtegida· HojeNão foi salvoSalvoTítuloConfira a permissão de acesso e o limite de 512 KiB para editar notas.Tentar de novoCopiar tudoTravada com texto novoArquivarExcluir nota
+outra nota responde 32
+travada confere Travada
+abriu Viagem true Digitado e fechado na hora · azer ediçãoTítuloSubtítuloCitaçãoCódigoCaderno da nota, agora Notas rápidasNotas rápidasOficinaPaiPai / FilhoReformaFechadaProtegida· HojeSalvoSalvoTítuloDigitado e fechado na horaArquivarExcluir nota
+foto travada-travada-claro
+foto travada-travada-grafite
+gravou SoLeitura false ·  / FilhoReformaFechadaProtegida· HojeNão foi salvoSalvoTítuloConfira a permissão de acesso e o limite de 512 KiB para editar notas.Tentar de novoCopiar tudoSoLeitura com texto novoArquivarExcluir nota
+outra nota responde 32
+travada confere SoLeitura
+abriu Viagem true Digitado e fechado na hora · azer ediçãoTítuloSubtítuloCitaçãoCódigoCaderno da nota, agora Notas rápidasNotas rápidasOficinaPaiPai / FilhoReformaFechadaProtegida· HojeSalvoSalvoTítuloDigitado e fechado na horaArquivarExcluir nota
+foto travada-soleitura-claro
+foto travada-soleitura-grafite
+tentar sair
+continua aberta
+OK areaTravada
+fim areaTravada código 0 sinal null
+disco "original\n" "original\n"
+PASSA nota bloqueada não deixa temporário para trás: 0
+PASSA nota bloqueada não é trocada
+PASSA as outras notas seguem abrindo: outra nota responde 32 | outra nota responde 32
+--- areaDestravada
+janela aberta
+página pronta
+lista Corrida 1 (cópia de conflito).md | Corrida 1.md | Corrida 2 (cópia de conflito).md | Corrida 2.md | Corrida 3 (cópia de conflito).md | Corrida 3.md | Corrida 4 (cópia de conflito).md | Corrida 4.md | Corrida 5 (cópia de conflito).md | Corrida 5.md | Corrida 6 (cópia de conflito).md | Corrida 6.md | Corrida 7 (cópia de conflito).md | Corrida 7.md | Corrida 8 (cópia de conflito).md | Corrida 8.md | Diario.md | Fechada/Interna.md | Grande.md | Marca.md | Oficina/Janela.md | Propriedades.md | Protegida/SoLeitura.md | Sem título.md | SemFim.md | Simples.md | Tabela.md | Trancada.md | Travada.md | Vazio.md | Viagem.md | Windows.md
+OK areaDestravada
+fim areaDestravada código 0 sinal null
+PASSA o texto digitado chega depois de liberar: "Travada.md: ---\nid: c15eea1b-70cc-84ff-bca0-bba1824c2c5f\ncriada: 2027-01-02T00:22:38.889Z\n---\n\nTravada com texto novo\n | Protegida/SoLeitura.md: ---\nid: 86f96923-35c2-84cc-a407-1feeb740a184\ncriada: 2027-01-02T00:22:38.889Z\n---\n\nSoLeitura com texto novo\n"
+
+=== disco externo que some e volta
+início
+janela aberta
+página pronta
+ponte
+OK notes1
+
+--- areaEstado
+janela aberta
+página pronta
+estado {"nome":"Notas","interna":false,"estado":"disponivel"}
+arquivos Oficina/Janela.md
+OK areaEstado
+fim areaEstado código 0 sinal null
+disco presente: estado {"nome":"Notas","interna":false,"estado":"disponivel"}
+PASSA disco externo aceito
+--- areaEstado
+janela aberta
+página pronta
+estado {"nome":null,"interna":false,"estado":"ausente"}
+arquivos RECUSOU pasta_ausente
+OK areaEstado
+fim areaEstado código 0 sinal null
+disco fora: estado {"nome":null,"interna":false,"estado":"ausente"}
+PASSA disco fora é avisado como ausente
+PASSA nada criado em /Volumes
+número do disco 16777294 → 16777294
+--- areaEstado
+janela aberta
+página pronta
+estado {"nome":"Notas","estado":"disponivel","interna":false}
+arquivos Oficina/Janela.md
+OK areaEstado
+fim areaEstado código 0 sinal null
+disco de volta no mesmo lugar: estado {"nome":"Notas","estado":"disponivel","interna":false}
+--- areaEstado
+janela aberta
+página pronta
+estado {"nome":"Notas","interna":false,"estado":"disponivel"}
+arquivos Oficina/Janela.md
+OK areaEstado
+fim areaEstado código 0 sinal null
+disco de volta depois de outro: estado {"nome":"Notas","interna":false,"estado":"disponivel"}
+PASSA disco volta a ser reconhecido quando o sistema muda o número dele (16777294 → 16777298)
+
+FALHAS: 0
