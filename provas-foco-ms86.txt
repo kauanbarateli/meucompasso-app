@@ -1,4 +1,5 @@
-provas/foco-ms86 (2c07a86f3ded4e4afc271ceb24e2b8280deabb2d): VERDE
+provas/foco-ms86 (02147c9b4d7bb6c899091062261e3c3ef8240d24): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 46 s, 516 passaram, 0 falharam, 0 pulados
+foco: success, 18 s, 67 passaram, 0 falharam, 0 pulados
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":91,"hoje_ms":27,"criar_ms":13,"editar_ms":14,"mover_ms":47}
