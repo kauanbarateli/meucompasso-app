@@ -1,0 +1,6 @@
+provas/foco-ms89-final (4d541a3a1dab4a80881444d88100407a8e20c8d1): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 60 s, 283 passaram, 0 falharam, 0 pulados
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":224,"hoje_ms":64,"criar_ms":25,"editar_ms":23,"mover_ms":103}
+  medida 1x {"eventos":10000,"semana_ms":141,"mes_ms":362,"painel_ms":76,"criar_ms":17,"editar_ms":18,"excluir_ms":28,"reservar_ms":12,"excluidas_ms":16}
